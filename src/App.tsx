@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { Header, type PageView } from './components/Header';
 import { Footer } from './components/Footer';
+import { LoadingScreen } from './components/LoadingScreen';
 import { HomePage } from './pages/HomePage';
 import { ProgrammePage } from './pages/ProgrammePage';
 import { WorkshopsPage } from './pages/WorkshopsPage';
@@ -42,16 +43,26 @@ export function App() {
   const [routeFilter, setRouteFilter] = useState<string>('');
   const [posterModalOpen, setPosterModalOpen] = useState(false);
   const [activeMessage, setActiveMessage] = useState<LeadershipMessage | null>(null);
-  const [heroReady, setHeroReady] = useState<boolean>(
-    () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
+  const [assetsLoaded, setAssetsLoaded] = useState(false);
+  const [showLoader, setShowLoader] = useState(true);
+  const [heroReady, setHeroReady] = useState<boolean>(false);
 
   useSectionReveal(view);
 
+  const handleLoaderComplete = useCallback(() => {
+    setAssetsLoaded(true);
+    window.setTimeout(() => setShowLoader(false), 480);
+  }, []);
+
   useEffect(() => {
-    if (heroReady) return;
+    if (!assetsLoaded || heroReady) return;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      setHeroReady(true);
+      return;
+    }
     let raf1 = 0;
     let raf2 = 0;
     raf1 = window.requestAnimationFrame(() => {
@@ -63,7 +74,7 @@ export function App() {
       if (raf1) window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
     };
-  }, [heroReady]);
+  }, [assetsLoaded, heroReady]);
 
   useEffect(() => {
     const onPopState = () => setView(getInitialView());
@@ -95,6 +106,7 @@ export function App() {
 
   return (
     <div>
+      {showLoader && <LoadingScreen onComplete={handleLoaderComplete} />}
       <Header currentView={view} onNavigate={navigate} heroReady={heroReady} />
 
       <main key={view} className={view === 'home' ? undefined : 'view-enter'}>

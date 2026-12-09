@@ -1,5 +1,5 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { useCallback, useEffect, useRef, type CSSProperties } from 'react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 
 interface HeroProps {
@@ -73,7 +73,6 @@ export function Hero({ heroReady, onRegister }: HeroProps) {
     let isAutoScrolling = false;
     let autoScrollRaf = 0;
     let touchStartY: number | null = null;
-    let prevScrollY = window.scrollY;
 
     const cancelAutoScroll = () => {
       isAutoScrolling = false;
@@ -83,32 +82,30 @@ export function Hero({ heroReady, onRegister }: HeroProps) {
       }
     };
 
-    const scrollToGuests = () => {
-      const guestsEl = document.getElementById('guests');
-      if (!guestsEl || isAutoScrolling) return;
-
-      const targetY = Math.max(0, heroEl.offsetHeight || window.innerHeight || 800);
+    const animateScrollTo = (targetY: number) => {
+      const clampedTarget = Math.max(0, Math.round(targetY));
+      if (isAutoScrolling) return;
 
       if (reduceMotion) {
-        window.scrollTo({ top: targetY, behavior: 'auto' });
+        window.scrollTo({ top: clampedTarget, behavior: 'auto' });
         return;
       }
 
       const startY = window.scrollY;
-      const distance = targetY - startY;
+      const distance = clampedTarget - startY;
       if (Math.abs(distance) < 4) return;
 
       isAutoScrolling = true;
-      const duration = 740;
+      const duration = 620;
       const startTime = performance.now();
-      const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+      const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
 
       const step = (now: number) => {
         if (!isAutoScrolling) return;
         const elapsed = now - startTime;
         const progress = Math.min(1, elapsed / duration);
         window.scrollTo({
-          top: startY + distance * easeOutCubic(progress),
+          top: startY + distance * easeOutQuart(progress),
           behavior: 'instant' as ScrollBehavior,
         });
         if (progress < 1) {
@@ -126,10 +123,17 @@ export function Hero({ heroReady, onRegister }: HeroProps) {
 
     const onWheel = (e: WheelEvent) => {
       const heroHeight = getHeroHeight();
-      if (e.deltaY > 4 && window.scrollY < heroHeight * 0.55) {
+      const y = window.scrollY;
+      if (e.deltaY > 4 && y < heroHeight * 0.55) {
         e.preventDefault();
-        scrollToGuests();
+        animateScrollTo(heroHeight);
+      } else if (e.deltaY < -4 && y > 12 && y <= heroHeight + 180) {
+        e.preventDefault();
+        if (isAutoScrolling) cancelAutoScroll();
+        animateScrollTo(0);
       } else if (e.deltaY < -4 && isAutoScrolling) {
+        cancelAutoScroll();
+      } else if (e.deltaY > 4 && isAutoScrolling && y > heroHeight * 0.6) {
         cancelAutoScroll();
       }
     };
@@ -144,46 +148,48 @@ export function Hero({ heroReady, onRegister }: HeroProps) {
     const onTouchMove = (e: TouchEvent) => {
       if (touchStartY === null || e.touches.length !== 1) return;
       const heroHeight = getHeroHeight();
+      const y = window.scrollY;
       const deltaY = touchStartY - e.touches[0].clientY;
-      if (deltaY > 24 && window.scrollY < heroHeight * 0.55) {
+      if (deltaY > 24 && y < heroHeight * 0.55) {
         e.preventDefault();
         touchStartY = null;
-        scrollToGuests();
+        animateScrollTo(heroHeight);
+      } else if (deltaY < -24 && y > 12 && y <= heroHeight + 180) {
+        e.preventDefault();
+        touchStartY = null;
+        animateScrollTo(0);
       }
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
       const heroHeight = getHeroHeight();
-      if (window.scrollY >= heroHeight * 0.35) return;
+      const y = window.scrollY;
       const activeTag = document.activeElement?.tagName;
-      const isInteractive =
-        activeTag === 'INPUT' ||
-        activeTag === 'TEXTAREA' ||
-        activeTag === 'SELECT' ||
-        activeTag === 'BUTTON' ||
-        activeTag === 'A';
+      const isFormEl =
+        activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+      if (isFormEl) return;
 
-      if (e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !isInteractive)) {
-        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+      const isInteractive = activeTag === 'BUTTON' || activeTag === 'A';
+      if (
+        y < heroHeight * 0.35 &&
+        (e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !isInteractive))
+      ) {
         e.preventDefault();
-        scrollToGuests();
+        animateScrollTo(heroHeight);
+      } else if (
+        y > 12 &&
+        y <= heroHeight + 180 &&
+        (e.key === 'ArrowUp' || e.key === 'PageUp')
+      ) {
+        e.preventDefault();
+        animateScrollTo(0);
       }
-    };
-
-    const onWindowScroll = () => {
-      const currentY = window.scrollY;
-      const heroHeight = getHeroHeight();
-      if (!isAutoScrolling && prevScrollY < 16 && currentY >= 16 && currentY < heroHeight * 0.45) {
-        scrollToGuests();
-      }
-      prevScrollY = currentY;
     };
 
     window.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('touchstart', onTouchStart, { passive: true });
     window.addEventListener('touchmove', onTouchMove, { passive: false });
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('scroll', onWindowScroll, { passive: true });
 
     return () => {
       cancelAutoScroll();
@@ -191,8 +197,32 @@ export function Hero({ heroReady, onRegister }: HeroProps) {
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('scroll', onWindowScroll);
     };
+  }, []);
+
+  const handleScrollDown = useCallback(() => {
+    const heroH = heroRef.current?.offsetHeight || window.innerHeight || 800;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      window.scrollTo({ top: heroH, behavior: 'auto' });
+      return;
+    }
+    const startY = window.scrollY;
+    const distance = heroH - startY;
+    const duration = 620;
+    const startTime = performance.now();
+    const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
+    const step = (now: number) => {
+      const p = Math.min(1, (now - startTime) / duration);
+      window.scrollTo({
+        top: startY + distance * easeOutQuart(p),
+        behavior: 'instant' as ScrollBehavior,
+      });
+      if (p < 1) window.requestAnimationFrame(step);
+    };
+    window.requestAnimationFrame(step);
   }, []);
 
   return (
@@ -287,6 +317,16 @@ export function Hero({ heroReady, onRegister }: HeroProps) {
               </span>
             </p>
           </div>
+
+          <button
+            type="button"
+            className="tana-hero-scroll-btn"
+            aria-label="Scroll down to Invited Guests"
+            onClick={handleScrollDown}
+          >
+            <ChevronDown size={20} className="tana-hero-scroll-chevron" aria-hidden="true" />
+            <span>SCROLL</span>
+          </button>
         </div>
       </div>
     </section>

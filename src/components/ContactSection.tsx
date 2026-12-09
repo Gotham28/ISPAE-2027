@@ -23,9 +23,6 @@ export function ContactSection() {
   const [isMember, setIsMember] = useState<'Yes' | 'No'>('Yes');
   const [membershipNo, setMembershipNo] = useState('');
   const [dietary, setDietary] = useState<'Veg' | 'Non Veg'>('Veg');
-  const [amountPaid, setAmountPaid] = useState('');
-  const [utrNo, setUtrNo] = useState('');
-  const [paymentDate, setPaymentDate] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
   const handleSubmit = (e: FormEvent) => {
@@ -47,9 +44,6 @@ export function ContactSection() {
     setIsMember('Yes');
     setMembershipNo('');
     setDietary('Veg');
-    setAmountPaid('');
-    setUtrNo('');
-    setPaymentDate('');
   };
 
   const summaryBody = [
@@ -64,9 +58,6 @@ export function ContactSection() {
     `Registration Category: ${category}`,
     `ISPAE Member: ${isMember}${membershipNo ? ` (Membership No.: ${membershipNo})` : ''}`,
     `Dietary Choice: ${dietary}`,
-    `Amount Paid: ₹${amountPaid}`,
-    `Transaction ID / UTR No.: ${utrNo}`,
-    `Date of Payment: ${paymentDate}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -92,8 +83,8 @@ export function ContactSection() {
               <div>
                 <h3>Registration Details Prepared for {name}</h3>
                 <p>
-                  Review your submitted delegate details and UTR payment record below. Send a copy
-                  to the secretariat or print for your records.
+                  Review your submitted delegate details below. Send a copy to the secretariat or
+                  print for your records.
                 </p>
               </div>
             </div>
@@ -118,13 +109,6 @@ export function ContactSection() {
                 <span>
                   ISPAE Member: {isMember}
                   {membershipNo ? ` · #${membershipNo}` : ''} · Diet: {dietary}
-                </span>
-              </div>
-              <div>
-                <small>7. Payment Confirmation</small>
-                <strong>Amount: {amountPaid ? `₹${amountPaid}` : '—'}</strong>
-                <span>
-                  UTR: {utrNo || '—'} · Date: {paymentDate || '—'}
                 </span>
               </div>
             </div>
@@ -348,45 +332,6 @@ export function ContactSection() {
                     <dd>Axis Bank, Sreekariyam, Thiruvananthapuram, Keralam</dd>
                   </div>
                 </dl>
-              </div>
-            </fieldset>
-
-            {/* 7. Payment Confirmation */}
-            <fieldset className="reg-fieldset">
-              <legend className="reg-legend">7. Payment Confirmation</legend>
-              <div className="form-grid-3">
-                <div className="form-field">
-                  <label htmlFor="reg-amount">Amount Paid (₹) *</label>
-                  <input
-                    id="reg-amount"
-                    type="text"
-                    required
-                    placeholder="e.g. 9000"
-                    value={amountPaid}
-                    onChange={(e) => setAmountPaid(e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label htmlFor="reg-utr">Transaction ID / UTR No. *</label>
-                  <input
-                    id="reg-utr"
-                    type="text"
-                    required
-                    placeholder="Bank UTR / Reference No."
-                    value={utrNo}
-                    onChange={(e) => setUtrNo(e.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label htmlFor="reg-paydate">Date of Payment *</label>
-                  <input
-                    id="reg-paydate"
-                    type="date"
-                    required
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                  />
-                </div>
               </div>
             </fieldset>
 

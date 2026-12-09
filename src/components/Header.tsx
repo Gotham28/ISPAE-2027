@@ -21,9 +21,35 @@ const NAV_ITEMS: { view: PageView; label: string }[] = [
 
 export function Header({ currentView, onNavigate, heroReady = true }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (currentView !== 'home') {
+      setScrolledPastHero(false);
+      return;
+    }
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const heroEl = document.querySelector('.tana-hero');
+      const heroH = heroEl ? heroEl.clientHeight : window.innerHeight || 800;
+      setScrolledPastHero(window.scrollY >= heroH * 0.72);
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [currentView]);
 
   useEffect(() => {
     if (mobileOpen) {
@@ -59,7 +85,7 @@ export function Header({ currentView, onNavigate, heroReady = true }: HeaderProp
   return (
     <>
       <header
-        className={`tana-header ${isHeroOverlay ? 'is-overlay' : 'is-solid'}`}
+        className={`tana-header ${isHeroOverlay ? (scrolledPastHero ? 'is-scrolled' : 'is-overlay') : 'is-solid'}`}
         data-hero-ready={heroReady ? 'true' : 'false'}
       >
         <div className="tana-header-inner">

@@ -13,13 +13,23 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
     <footer className="tana-footer" data-reveal="footer">
       <div className="tana-shell tana-footer-columns">
         <div className="tana-footer-brand-col">
-          <button
-            type="button"
-            className="tana-footer-wordmark"
-            onClick={() => onNavigate('home')}
-          >
-            ISPAE 2027
-          </button>
+          <div className="tana-footer-brand-top">
+            <button
+              type="button"
+              className="tana-footer-wordmark"
+              onClick={() => onNavigate('home')}
+            >
+              ISPAE 2027
+              <br />
+              <span>KERALAM</span>
+            </button>
+            <img
+              src="/images/mascot/mascot-namaste.png"
+              alt=""
+              aria-hidden="true"
+              className="tana-footer-brand-mascot"
+            />
+          </div>
           <p className="tana-footer-blurb">
             {EVENT_2027.title} &amp; residential PET programme along Kovalam and Poovar, hosted by
             KAPE &amp; IAP TVM.
@@ -101,7 +111,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
 
       <div className="tana-footer-scenic">
         <img
-          src="/images/footer-keralam-backwaters.jpg"
+          src="/images/footer-bg.jpg"
           alt="Kerala backwaters houseboat, palm canopy, and Chinese fishing nets at dawn"
           className="tana-footer-scenic-img"
         />
