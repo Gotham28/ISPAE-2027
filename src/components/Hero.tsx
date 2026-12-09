@@ -203,6 +203,12 @@ export function Hero({ heroReady, onRegister }: HeroProps) {
       aria-label="10th ISPAE Biennial Meeting 2027"
     >
       <div className="tana-hero-stage">
+        <img
+          src={EVENT_2027.heroBgPath}
+          alt="Kovalam coastline and lighthouse in Keralam"
+          className="tana-hero-bg-img"
+        />
+
         <div className="tana-hero-wordmark-wrap" aria-hidden="true">
           <div className="tana-hero-wordmark">
             {WORDMARK_TOKENS.map((item, i) =>
@@ -221,14 +227,6 @@ export function Hero({ heroReady, onRegister }: HeroProps) {
               ),
             )}
           </div>
-        </div>
-
-        <div className="tana-hero-dancer-wrap">
-          <img
-            src={EVENT_2027.kathakaliPath}
-            alt="Kathakali performer representing the 10th ISPAE Biennial Meeting 2027 in Keralam"
-            className="tana-hero-dancer"
-          />
         </div>
 
         <div className="tana-hero-overlays">

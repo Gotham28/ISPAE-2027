@@ -64,6 +64,7 @@ export const EVENT_2027 = {
   petVenue: 'Poovar Island Resort, Poovar',
   societyFull: 'Indian Society for Pediatric and Adolescent Endocrinology (ISPAE)',
   posterPath: '/images/ispae-2027-poster.jpg',
+  heroBgPath: '/images/hero-kovalam.jpg',
   kathakaliPath: '/images/kathakali-hero.png',
   registrationStatus:
     'Online registration and abstract submission for the 10th ISPAE Biennial Meeting 2027 (Keralam) will open soon. The 2026 Ahmedabad registration portal has closed.',

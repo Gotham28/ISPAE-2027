@@ -162,8 +162,21 @@ svg {
 }
 
 .tana-header.is-overlay .tana-nav-link {
+  color: #0f141a;
+  text-decoration-color: rgba(15, 20, 26, 0.7);
   transition: color 0.2s ease, opacity 0.48s var(--ease-out) calc(1.15s + var(--nav-idx, 0) * 45ms),
     transform 0.48s var(--ease-out) calc(1.15s + var(--nav-idx, 0) * 45ms);
+}
+
+.tana-header.is-overlay .tana-nav-link:hover,
+.tana-header.is-overlay .tana-nav-link.is-active {
+  color: #000000;
+  text-decoration-color: #000000;
+}
+
+.tana-header.is-overlay :focus-visible {
+  outline: 2px solid #0f141a;
+  outline-offset: 3px;
 }
 
 .tana-header[data-hero-ready='false'].is-overlay .tana-nav-link {
@@ -264,7 +277,7 @@ svg {
   padding-bottom: clamp(660px, 100svh, 920px);
 }
 
-/* Hero Section (Crimson & Gold staged entrance) */
+/* Hero Section (Kovalam coastal full-screen stage + staged typography) */
 .tana-hero {
   position: absolute;
   top: 0;
@@ -275,39 +288,57 @@ svg {
   height: 100svh;
   min-height: 660px;
   max-height: 920px;
-  background: var(--crimson-top);
+  background: #0c1b29;
   overflow: hidden;
-  box-shadow: 0 24px 60px rgba(24, 2, 6, 0.24);
+  box-shadow: 0 24px 60px rgba(8, 19, 30, 0.28);
 }
 
 .tana-hero-stage {
   position: relative;
   width: 100%;
   height: 100%;
-  background:
-    radial-gradient(ellipse 66% 58% at 50% 42%, rgba(208, 32, 54, 0.56) 0%, rgba(184, 24, 43, 0) 72%),
-    linear-gradient(156deg, var(--crimson-top) 0%, #8e1220 26%, var(--crimson-mid) 54%, #720d19 82%, var(--crimson-deep) 100%);
+  background: #0c1b29;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
 }
 
+.tana-hero-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
+  filter: brightness(1.08) saturate(1.06);
+  z-index: 0;
+  pointer-events: none;
+}
+
 .tana-hero-stage::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(45, 4, 10, 0) 60%, rgba(36, 3, 8, 0.36) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(8, 22, 34, 0.24) 0%,
+    rgba(8, 22, 34, 0) 30%,
+    rgba(8, 22, 34, 0.04) 68%,
+    rgba(6, 16, 26, 0.42) 100%
+  );
   pointer-events: none;
-  z-index: 3;
+  z-index: 2;
 }
 
 .tana-hero-wordmark-wrap {
   position: relative;
-  z-index: 1;
-  width: min(1360px, 95vw);
-  text-align: center;
-  transform: translateY(calc(-10vh + var(--hero-scroll, 0) * 42px)) scale(calc(1 - var(--hero-scroll, 0) * 0.035));
+  z-index: 3;
+  width: min(1320px, calc(100% - 64px));
+  margin-inline: auto;
+  text-align: left;
+  transform: translateY(calc(-11vh + var(--hero-scroll, 0) * 42px)) scale(calc(1 - var(--hero-scroll, 0) * 0.035));
+  transform-origin: left center;
   user-select: none;
   pointer-events: none;
   will-change: transform;
@@ -316,14 +347,15 @@ svg {
 .tana-hero-wordmark {
   display: inline-flex;
   align-items: baseline;
-  justify-content: center;
+  justify-content: flex-start;
   font-family: var(--font-display);
-  font-size: clamp(78px, 19.5vw, 290px);
-  line-height: 0.86;
+  font-size: clamp(58px, 11.5vw, 172px);
+  line-height: 0.88;
   letter-spacing: -0.02em;
   color: var(--hero-gold);
   text-transform: uppercase;
   white-space: nowrap;
+  text-shadow: 0 4px 24px rgba(6, 18, 28, 0.45), 0 1px 4px rgba(6, 18, 28, 0.35);
 }
 
 .tana-hero-char,
@@ -341,35 +373,6 @@ svg {
 .tana-hero[data-hero-ready='false'] .tana-hero-char {
   opacity: 0;
   transform: translateY(16px);
-}
-
-.tana-hero-dancer-wrap {
-  position: absolute;
-  bottom: -6px;
-  left: 50%;
-  transform: translateX(-50%) translateY(calc(var(--hero-scroll, 0) * 26px));
-  z-index: 2;
-  pointer-events: none;
-  will-change: transform;
-}
-
-.tana-hero-dancer {
-  display: block;
-  height: clamp(480px, 89vh, 830px);
-  width: auto;
-  max-width: min(56vw, 660px);
-  object-fit: contain;
-  object-position: bottom center;
-  pointer-events: none;
-  filter: drop-shadow(0 18px 36px rgba(32, 3, 8, 0.34));
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  transition: opacity 0.65s var(--ease-out) 1.12s, transform 0.78s var(--ease-out) 1.12s;
-}
-
-.tana-hero[data-hero-ready='false'] .tana-hero-dancer {
-  opacity: 0;
-  transform: translateY(22%) scale(1.03);
 }
 
 .tana-hero-overlays {
@@ -393,7 +396,21 @@ svg {
 .tana-hero-bottom-left {
   position: absolute;
   left: 0;
-  bottom: 34px;
+  bottom: 30px;
+  padding: 14px 20px;
+  background: rgba(8, 22, 34, 0.42);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(6, 15, 24, 0.22);
+  opacity: 1;
+  transition: opacity 0.48s var(--ease-out) 1.2s;
+}
+
+.tana-hero[data-hero-ready='false'] .tana-hero-bottom-left {
+  opacity: 0;
+  transition: none;
 }
 
 .tana-hero-bottom-left h1 {
@@ -403,7 +420,7 @@ svg {
   letter-spacing: -0.01em;
   color: var(--hero-gold);
   text-transform: uppercase;
-  text-shadow: 0 2px 18px rgba(32, 3, 8, 0.45);
+  text-shadow: 0 2px 14px rgba(6, 15, 24, 0.35);
 }
 
 .tana-hero-bottom-left .tana-line-inner {
@@ -417,7 +434,6 @@ svg {
 }
 
 .tana-hero[data-hero-ready='false'] .tana-hero-char,
-.tana-hero[data-hero-ready='false'] .tana-hero-dancer,
 .tana-hero[data-hero-ready='false'] .tana-hero-bottom-left .tana-line-inner,
 .tana-hero[data-hero-ready='false'] .tana-hero-mid-right .tana-line-sub,
 .tana-hero[data-hero-ready='false'] .tana-hero-register-btn,
@@ -428,23 +444,37 @@ svg {
 .tana-hero-mid-right {
   position: absolute;
   right: 0;
-  top: 60%;
+  top: 56%;
   text-align: right;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 14px;
+  gap: 12px;
   pointer-events: auto;
 }
 
 .tana-hero-venue-text {
+  padding: 10px 16px;
+  background: rgba(8, 22, 34, 0.42);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(6, 15, 24, 0.22);
   font-family: var(--font-display);
   font-size: clamp(18px, 1.55vw, 22px);
   line-height: 1.08;
   letter-spacing: 0.02em;
   color: var(--hero-gold);
   text-transform: uppercase;
-  text-shadow: 0 2px 14px rgba(32, 3, 8, 0.48);
+  text-shadow: 0 2px 12px rgba(6, 15, 24, 0.35);
+  opacity: 1;
+  transition: opacity 0.48s var(--ease-out) 1.28s;
+}
+
+.tana-hero[data-hero-ready='false'] .tana-hero-venue-text {
+  opacity: 0;
+  transition: none;
 }
 
 .tana-hero-mid-right .tana-line-sub {
@@ -492,8 +522,22 @@ svg {
 .tana-hero-bottom-right {
   position: absolute;
   right: 0;
-  bottom: 24px;
+  bottom: 30px;
   text-align: right;
+  padding: 14px 20px;
+  background: rgba(8, 22, 34, 0.42);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(6, 15, 24, 0.22);
+  opacity: 1;
+  transition: opacity 0.48s var(--ease-out) 1.32s;
+}
+
+.tana-hero[data-hero-ready='false'] .tana-hero-bottom-right {
+  opacity: 0;
+  transition: none;
 }
 
 .tana-hero-bottom-right p {
@@ -503,7 +547,7 @@ svg {
   letter-spacing: -0.01em;
   color: var(--hero-gold);
   text-transform: uppercase;
-  text-shadow: 0 2px 18px rgba(32, 3, 8, 0.45);
+  text-shadow: 0 2px 14px rgba(6, 15, 24, 0.35);
 }
 
 .tana-hero-bottom-right .tana-line-right {
@@ -2536,49 +2580,45 @@ svg {
     cursor: pointer;
   }
 
+  .tana-header.is-overlay .tana-mobile-bar,
+  .tana-header.is-overlay .tana-mobile-brand {
+    color: #0f141a;
+  }
+
+  .tana-header.is-overlay .tana-mobile-menu-btn {
+    background: rgba(255, 255, 255, 0.42);
+    border-color: rgba(15, 20, 26, 0.3);
+    color: #0f141a;
+  }
+
   .tana-hero {
-    min-height: 0;
-    height: auto;
+    height: 100svh;
+    min-height: 660px;
+    max-height: 920px;
   }
 
   .tana-hero-stage {
-    padding-top: 108px;
+    padding-top: 96px;
     flex-direction: column;
-    justify-content: flex-end;
+    justify-content: space-between;
   }
 
   .tana-hero-wordmark-wrap {
     transform: none;
-    margin-bottom: -14vw;
+    margin-block: auto;
   }
 
   .tana-hero-wordmark {
     font-size: clamp(54px, 16.5vw, 110px);
   }
 
-  .tana-hero-dancer-wrap {
-    position: relative;
-    bottom: auto;
-    left: auto;
-    transform: none;
-    width: 100%;
-    display: flex;
-    justify-content: center;
-  }
-
-  .tana-hero-dancer {
-    height: auto;
-    width: min(94vw, 390px);
-    max-width: 100%;
-  }
-
   .tana-hero-overlays {
     position: relative;
     inset: auto;
     width: 100%;
-    background: var(--crimson-bottom);
-    border-top: 1px solid rgba(255, 214, 92, 0.24);
-    padding: 16px;
+    background: transparent;
+    border-top: none;
+    padding: 18px 18px 26px;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
