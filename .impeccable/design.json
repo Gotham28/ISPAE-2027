@@ -1,0 +1,757 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T04:30:00.000Z",
+  "title": "Design System: ISPAE 2027 Keralam",
+  "extensions": {
+    "colorMeta": {
+      "crimson-top": {
+        "role": "primary",
+        "displayName": "Crimson Top",
+        "canonical": "oklch(24.7% 0.088 18.7)",
+        "tonalRamp": [
+          "oklch(15% 0.088 18.7)",
+          "oklch(26% 0.088 18.7)",
+          "oklch(38% 0.088 18.7)",
+          "oklch(50% 0.088 18.7)",
+          "oklch(62% 0.088 18.7)",
+          "oklch(74% 0.088 18.7)",
+          "oklch(86% 0.088 18.7)",
+          "oklch(95% 0.088 18.7)"
+        ]
+      },
+      "crimson-mid": {
+        "role": "primary",
+        "displayName": "Crimson Mid",
+        "canonical": "oklch(48.9% 0.188 22.8)",
+        "tonalRamp": [
+          "oklch(15% 0.188 22.8)",
+          "oklch(26% 0.188 22.8)",
+          "oklch(38% 0.188 22.8)",
+          "oklch(50% 0.188 22.8)",
+          "oklch(62% 0.188 22.8)",
+          "oklch(74% 0.188 22.8)",
+          "oklch(86% 0.188 22.8)",
+          "oklch(95% 0.188 22.8)"
+        ]
+      },
+      "crimson-bottom": {
+        "role": "primary",
+        "displayName": "Crimson Bottom",
+        "canonical": "oklch(31.2% 0.114 20.5)",
+        "tonalRamp": [
+          "oklch(15% 0.114 20.5)",
+          "oklch(26% 0.114 20.5)",
+          "oklch(38% 0.114 20.5)",
+          "oklch(50% 0.114 20.5)",
+          "oklch(62% 0.114 20.5)",
+          "oklch(74% 0.114 20.5)",
+          "oklch(86% 0.114 20.5)",
+          "oklch(95% 0.114 20.5)"
+        ]
+      },
+      "crimson-deep": {
+        "role": "primary",
+        "displayName": "Crimson Deep",
+        "canonical": "oklch(23.2% 0.085 18.2)",
+        "tonalRamp": [
+          "oklch(15% 0.085 18.2)",
+          "oklch(26% 0.085 18.2)",
+          "oklch(38% 0.085 18.2)",
+          "oklch(50% 0.085 18.2)",
+          "oklch(62% 0.085 18.2)",
+          "oklch(74% 0.085 18.2)",
+          "oklch(86% 0.085 18.2)",
+          "oklch(95% 0.085 18.2)"
+        ]
+      },
+      "crimson-ink": {
+        "role": "primary",
+        "displayName": "Crimson Ink",
+        "canonical": "oklch(15.4% 0.048 14.6)",
+        "tonalRamp": [
+          "oklch(15% 0.048 14.6)",
+          "oklch(26% 0.048 14.6)",
+          "oklch(38% 0.048 14.6)",
+          "oklch(50% 0.048 14.6)",
+          "oklch(62% 0.048 14.6)",
+          "oklch(74% 0.048 14.6)",
+          "oklch(86% 0.048 14.6)",
+          "oklch(95% 0.048 14.6)"
+        ]
+      },
+      "hero-gold": {
+        "role": "primary",
+        "displayName": "Hero Gold",
+        "canonical": "oklch(88.9% 0.145 90.5)",
+        "tonalRamp": [
+          "oklch(15% 0.145 90.5)",
+          "oklch(26% 0.145 90.5)",
+          "oklch(38% 0.145 90.5)",
+          "oklch(50% 0.145 90.5)",
+          "oklch(62% 0.145 90.5)",
+          "oklch(74% 0.145 90.5)",
+          "oklch(86% 0.145 90.5)",
+          "oklch(95% 0.145 90.5)"
+        ]
+      },
+      "hero-gold-hover": {
+        "role": "primary",
+        "displayName": "Hero Gold Hover",
+        "canonical": "oklch(91.4% 0.125 92.4)",
+        "tonalRamp": [
+          "oklch(15% 0.125 92.4)",
+          "oklch(26% 0.125 92.4)",
+          "oklch(38% 0.125 92.4)",
+          "oklch(50% 0.125 92.4)",
+          "oklch(62% 0.125 92.4)",
+          "oklch(74% 0.125 92.4)",
+          "oklch(86% 0.125 92.4)",
+          "oklch(95% 0.125 92.4)"
+        ]
+      },
+      "coral-red": {
+        "role": "primary",
+        "displayName": "Coral Red",
+        "canonical": "oklch(67% 0.218 29.4)",
+        "tonalRamp": [
+          "oklch(15% 0.218 29.4)",
+          "oklch(26% 0.218 29.4)",
+          "oklch(38% 0.218 29.4)",
+          "oklch(50% 0.218 29.4)",
+          "oklch(62% 0.218 29.4)",
+          "oklch(74% 0.218 29.4)",
+          "oklch(86% 0.218 29.4)",
+          "oklch(95% 0.218 29.4)"
+        ]
+      },
+      "coral-text": {
+        "role": "primary",
+        "displayName": "Coral Text",
+        "canonical": "oklch(53.7% 0.195 30.1)",
+        "tonalRamp": [
+          "oklch(15% 0.195 30.1)",
+          "oklch(26% 0.195 30.1)",
+          "oklch(38% 0.195 30.1)",
+          "oklch(50% 0.195 30.1)",
+          "oklch(62% 0.195 30.1)",
+          "oklch(74% 0.195 30.1)",
+          "oklch(86% 0.195 30.1)",
+          "oklch(95% 0.195 30.1)"
+        ]
+      },
+      "coral-soft": {
+        "role": "primary",
+        "displayName": "Coral Soft",
+        "canonical": "oklch(67.2% 0.157 27.6)",
+        "tonalRamp": [
+          "oklch(15% 0.157 27.6)",
+          "oklch(26% 0.157 27.6)",
+          "oklch(38% 0.157 27.6)",
+          "oklch(50% 0.157 27.6)",
+          "oklch(62% 0.157 27.6)",
+          "oklch(74% 0.157 27.6)",
+          "oklch(86% 0.157 27.6)",
+          "oklch(95% 0.157 27.6)"
+        ]
+      },
+      "acid-chartreuse": {
+        "role": "secondary",
+        "displayName": "Acid Chartreuse",
+        "canonical": "oklch(94.1% 0.203 117.1)",
+        "tonalRamp": [
+          "oklch(15% 0.203 117.1)",
+          "oklch(26% 0.203 117.1)",
+          "oklch(38% 0.203 117.1)",
+          "oklch(50% 0.203 117.1)",
+          "oklch(62% 0.203 117.1)",
+          "oklch(74% 0.203 117.1)",
+          "oklch(86% 0.203 117.1)",
+          "oklch(95% 0.203 117.1)"
+        ]
+      },
+      "lime-sweep": {
+        "role": "secondary",
+        "displayName": "Lime Sweep",
+        "canonical": "oklch(95.6% 0.170 115.6)",
+        "tonalRamp": [
+          "oklch(15% 0.170 115.6)",
+          "oklch(26% 0.170 115.6)",
+          "oklch(38% 0.170 115.6)",
+          "oklch(50% 0.170 115.6)",
+          "oklch(62% 0.170 115.6)",
+          "oklch(74% 0.170 115.6)",
+          "oklch(86% 0.170 115.6)",
+          "oklch(95% 0.170 115.6)"
+        ]
+      },
+      "editorial-lime": {
+        "role": "secondary",
+        "displayName": "Editorial Lime",
+        "canonical": "oklch(54.5% 0.155 133.5)",
+        "tonalRamp": [
+          "oklch(15% 0.155 133.5)",
+          "oklch(26% 0.155 133.5)",
+          "oklch(38% 0.155 133.5)",
+          "oklch(50% 0.155 133.5)",
+          "oklch(62% 0.155 133.5)",
+          "oklch(74% 0.155 133.5)",
+          "oklch(86% 0.155 133.5)",
+          "oklch(95% 0.155 133.5)"
+        ]
+      },
+      "inline-lime": {
+        "role": "secondary",
+        "displayName": "Inline Lime",
+        "canonical": "oklch(49.9% 0.142 133.5)",
+        "tonalRamp": [
+          "oklch(15% 0.142 133.5)",
+          "oklch(26% 0.142 133.5)",
+          "oklch(38% 0.142 133.5)",
+          "oklch(50% 0.142 133.5)",
+          "oklch(62% 0.142 133.5)",
+          "oklch(74% 0.142 133.5)",
+          "oklch(86% 0.142 133.5)",
+          "oklch(95% 0.142 133.5)"
+        ]
+      },
+      "faq-lime": {
+        "role": "secondary",
+        "displayName": "FAQ Lime",
+        "canonical": "oklch(54.1% 0.137 125.6)",
+        "tonalRamp": [
+          "oklch(15% 0.137 125.6)",
+          "oklch(26% 0.137 125.6)",
+          "oklch(38% 0.137 125.6)",
+          "oklch(50% 0.137 125.6)",
+          "oklch(62% 0.137 125.6)",
+          "oklch(74% 0.137 125.6)",
+          "oklch(86% 0.137 125.6)",
+          "oklch(95% 0.137 125.6)"
+        ]
+      },
+      "lime-ink": {
+        "role": "secondary",
+        "displayName": "Lime Ink",
+        "canonical": "oklch(23.1% 0.045 127.7)",
+        "tonalRamp": [
+          "oklch(15% 0.045 127.7)",
+          "oklch(26% 0.045 127.7)",
+          "oklch(38% 0.045 127.7)",
+          "oklch(50% 0.045 127.7)",
+          "oklch(62% 0.045 127.7)",
+          "oklch(74% 0.045 127.7)",
+          "oklch(86% 0.045 127.7)",
+          "oklch(95% 0.045 127.7)"
+        ]
+      },
+      "heritage-gold": {
+        "role": "secondary",
+        "displayName": "Heritage Gold",
+        "canonical": "oklch(54.1% 0.104 84.4)",
+        "tonalRamp": [
+          "oklch(15% 0.104 84.4)",
+          "oklch(26% 0.104 84.4)",
+          "oklch(38% 0.104 84.4)",
+          "oklch(50% 0.104 84.4)",
+          "oklch(62% 0.104 84.4)",
+          "oklch(74% 0.104 84.4)",
+          "oklch(86% 0.104 84.4)",
+          "oklch(95% 0.104 84.4)"
+        ]
+      },
+      "cobalt-top": {
+        "role": "secondary",
+        "displayName": "Cobalt Top (Legacy)",
+        "canonical": "oklch(45.4% 0.112 262.3)",
+        "tonalRamp": [
+          "oklch(15% 0.112 262.3)",
+          "oklch(26% 0.112 262.3)",
+          "oklch(38% 0.112 262.3)",
+          "oklch(50% 0.112 262.3)",
+          "oklch(62% 0.112 262.3)",
+          "oklch(74% 0.112 262.3)",
+          "oklch(86% 0.112 262.3)",
+          "oklch(95% 0.112 262.3)"
+        ]
+      },
+      "cobalt-mid": {
+        "role": "secondary",
+        "displayName": "Cobalt Mid (Legacy)",
+        "canonical": "oklch(49.6% 0.115 262.2)",
+        "tonalRamp": [
+          "oklch(15% 0.115 262.2)",
+          "oklch(26% 0.115 262.2)",
+          "oklch(38% 0.115 262.2)",
+          "oklch(50% 0.115 262.2)",
+          "oklch(62% 0.115 262.2)",
+          "oklch(74% 0.115 262.2)",
+          "oklch(86% 0.115 262.2)",
+          "oklch(95% 0.115 262.2)"
+        ]
+      },
+      "cobalt-bottom": {
+        "role": "secondary",
+        "displayName": "Cobalt Bottom (Legacy)",
+        "canonical": "oklch(40.8% 0.105 263.4)",
+        "tonalRamp": [
+          "oklch(15% 0.105 263.4)",
+          "oklch(26% 0.105 263.4)",
+          "oklch(38% 0.105 263.4)",
+          "oklch(50% 0.105 263.4)",
+          "oklch(62% 0.105 263.4)",
+          "oklch(74% 0.105 263.4)",
+          "oklch(86% 0.105 263.4)",
+          "oklch(95% 0.105 263.4)"
+        ]
+      },
+      "duotone-olive": {
+        "role": "tertiary",
+        "displayName": "Duotone Olive",
+        "canonical": "oklch(69.8% 0.152 113.6)",
+        "tonalRamp": [
+          "oklch(15% 0.152 113.6)",
+          "oklch(26% 0.152 113.6)",
+          "oklch(38% 0.152 113.6)",
+          "oklch(50% 0.152 113.6)",
+          "oklch(62% 0.152 113.6)",
+          "oklch(74% 0.152 113.6)",
+          "oklch(86% 0.152 113.6)",
+          "oklch(95% 0.152 113.6)"
+        ]
+      },
+      "duotone-lime": {
+        "role": "tertiary",
+        "displayName": "Duotone Lime",
+        "canonical": "oklch(73.5% 0.209 134.6)",
+        "tonalRamp": [
+          "oklch(15% 0.209 134.6)",
+          "oklch(26% 0.209 134.6)",
+          "oklch(38% 0.209 134.6)",
+          "oklch(50% 0.209 134.6)",
+          "oklch(62% 0.209 134.6)",
+          "oklch(74% 0.209 134.6)",
+          "oklch(86% 0.209 134.6)",
+          "oklch(95% 0.209 134.6)"
+        ]
+      },
+      "duotone-coral": {
+        "role": "tertiary",
+        "displayName": "Duotone Coral",
+        "canonical": "oklch(65.3% 0.177 29.9)",
+        "tonalRamp": [
+          "oklch(15% 0.177 29.9)",
+          "oklch(26% 0.177 29.9)",
+          "oklch(38% 0.177 29.9)",
+          "oklch(50% 0.177 29.9)",
+          "oklch(62% 0.177 29.9)",
+          "oklch(74% 0.177 29.9)",
+          "oklch(86% 0.177 29.9)",
+          "oklch(95% 0.177 29.9)"
+        ]
+      },
+      "duotone-teal": {
+        "role": "tertiary",
+        "displayName": "Duotone Teal",
+        "canonical": "oklch(61.7% 0.103 216.6)",
+        "tonalRamp": [
+          "oklch(15% 0.103 216.6)",
+          "oklch(26% 0.103 216.6)",
+          "oklch(38% 0.103 216.6)",
+          "oklch(50% 0.103 216.6)",
+          "oklch(62% 0.103 216.6)",
+          "oklch(74% 0.103 216.6)",
+          "oklch(86% 0.103 216.6)",
+          "oklch(95% 0.103 216.6)"
+        ]
+      },
+      "duotone-amber": {
+        "role": "tertiary",
+        "displayName": "Duotone Amber",
+        "canonical": "oklch(71% 0.134 85.6)",
+        "tonalRamp": [
+          "oklch(15% 0.134 85.6)",
+          "oklch(26% 0.134 85.6)",
+          "oklch(38% 0.134 85.6)",
+          "oklch(50% 0.134 85.6)",
+          "oklch(62% 0.134 85.6)",
+          "oklch(74% 0.134 85.6)",
+          "oklch(86% 0.134 85.6)",
+          "oklch(95% 0.134 85.6)"
+        ]
+      },
+      "pure-white": {
+        "role": "neutral",
+        "displayName": "Pure White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(62% 0 0)",
+          "oklch(74% 0 0)",
+          "oklch(86% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "paper-subtle": {
+        "role": "neutral",
+        "displayName": "Paper Subtle",
+        "canonical": "oklch(97.3% 0.002 247.8)",
+        "tonalRamp": [
+          "oklch(15% 0.002 247.8)",
+          "oklch(26% 0.002 247.8)",
+          "oklch(38% 0.002 247.8)",
+          "oklch(50% 0.002 247.8)",
+          "oklch(62% 0.002 247.8)",
+          "oklch(74% 0.002 247.8)",
+          "oklch(86% 0.002 247.8)",
+          "oklch(95% 0.002 247.8)"
+        ]
+      },
+      "hairline-gray": {
+        "role": "neutral",
+        "displayName": "Hairline Gray",
+        "canonical": "oklch(88.7% 0.004 247.9)",
+        "tonalRamp": [
+          "oklch(15% 0.004 247.9)",
+          "oklch(26% 0.004 247.9)",
+          "oklch(38% 0.004 247.9)",
+          "oklch(50% 0.004 247.9)",
+          "oklch(62% 0.004 247.9)",
+          "oklch(74% 0.004 247.9)",
+          "oklch(86% 0.004 247.9)",
+          "oklch(95% 0.004 247.9)"
+        ]
+      },
+      "ink-border": {
+        "role": "neutral",
+        "displayName": "Ink Border",
+        "canonical": "oklch(26.2% 0.003 164.8)",
+        "tonalRamp": [
+          "oklch(15% 0.003 164.8)",
+          "oklch(26% 0.003 164.8)",
+          "oklch(38% 0.003 164.8)",
+          "oklch(50% 0.003 164.8)",
+          "oklch(62% 0.003 164.8)",
+          "oklch(74% 0.003 164.8)",
+          "oklch(86% 0.003 164.8)",
+          "oklch(95% 0.003 164.8)"
+        ]
+      },
+      "charcoal-ink": {
+        "role": "neutral",
+        "displayName": "Charcoal Ink",
+        "canonical": "oklch(20.3% 0.008 248.2)",
+        "tonalRamp": [
+          "oklch(15% 0.008 248.2)",
+          "oklch(26% 0.008 248.2)",
+          "oklch(38% 0.008 248.2)",
+          "oklch(50% 0.008 248.2)",
+          "oklch(62% 0.008 248.2)",
+          "oklch(74% 0.008 248.2)",
+          "oklch(86% 0.008 248.2)",
+          "oklch(95% 0.008 248.2)"
+        ]
+      },
+      "muted-slate": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "oklch(47.1% 0.014 248.1)",
+        "tonalRamp": [
+          "oklch(15% 0.014 248.1)",
+          "oklch(26% 0.014 248.1)",
+          "oklch(38% 0.014 248.1)",
+          "oklch(50% 0.014 248.1)",
+          "oklch(62% 0.014 248.1)",
+          "oklch(74% 0.014 248.1)",
+          "oklch(86% 0.014 248.1)",
+          "oklch(95% 0.014 248.1)"
+        ]
+      },
+      "charcoal-btn": {
+        "role": "neutral",
+        "displayName": "Charcoal Button",
+        "canonical": "oklch(29.5% 0.003 164.8)",
+        "tonalRamp": [
+          "oklch(15% 0.003 164.8)",
+          "oklch(26% 0.003 164.8)",
+          "oklch(38% 0.003 164.8)",
+          "oklch(50% 0.003 164.8)",
+          "oklch(62% 0.003 164.8)",
+          "oklch(74% 0.003 164.8)",
+          "oklch(86% 0.003 164.8)",
+          "oklch(95% 0.003 164.8)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Monumental Wordmark (Anton 400)",
+        "purpose": "Edge-to-edge hero (ISPAE 2027 sequential char reveal) and primary home section anchors."
+      },
+      "headline": {
+        "displayName": "Section Headline (Anton 400)",
+        "purpose": "Spotlight track headings, coral editorial quote framing, and subpage hero h1 headers."
+      },
+      "title": {
+        "displayName": "Editorial Subhead (Anton 400)",
+        "purpose": "Subpage section headings, Heritage Gold event heading, hero callouts, hero REGISTER NOW CTA, registration legends, and Did-You-Know box titles."
+      },
+      "body": {
+        "displayName": "Enlarged Body Copy (Manrope 400)",
+        "purpose": "18px body base (1.65) scaling across 19px guests intro, 18.5px spotlight copy, 20px leadership quote, 18px event lead, 17.5px event sub, 17px FAQ answers, and 15.5px DYK/footer blurbs."
+      },
+      "label": {
+        "displayName": "Control & Navigation Label (Manrope 700–800)",
+        "purpose": "Bold 800-weight Hero Gold underlined top navigation (clamp(15px, 1.25vw, 18px)) ending in REGISTER, plus 700-weight rectangular CTAs, edition badges, and metadata sublines."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-float",
+        "value": "0 20px 50px rgba(15, 20, 26, 0.16)",
+        "purpose": "Floating autocomplete search dropdown and centered modal lightboxes."
+      },
+      {
+        "name": "footer-pill-float",
+        "value": "0 14px 34px rgba(15, 20, 26, 0.14)",
+        "purpose": "Floats the Solytes-inspired .tana-footer-pill action bar over the Kerala backwaters photograph."
+      },
+      {
+        "name": "hero-dancer-drop",
+        "value": "drop-shadow(0 18px 36px rgba(32, 3, 8, 0.34))",
+        "purpose": "Separates the transparent full-skirt kathakali-hero.png cutout cleanly in front of the Hero Gold wordmark over crimson."
+      },
+      {
+        "name": "hero-cta-hover",
+        "value": "0 12px 26px rgba(18, 2, 5, 0.36)",
+        "purpose": "Hover elevation shadow beneath .tana-hero-register-btn over the crimson hero stage."
+      },
+      {
+        "name": "hero-text-legibility",
+        "value": "0 2px 18px rgba(32, 3, 8, 0.45)",
+        "purpose": "Deep crimson-black text shadow preserving corner hero callout legibility (0 2px 14px rgba(32, 3, 8, 0.48) on mid-right venue copy and 0 2px 12px rgba(0, 0, 0, 0.78) on guest hover names)."
+      },
+      {
+        "name": "hero-bottom-scrim",
+        "value": "linear-gradient(180deg, rgba(45, 4, 10, 0) 60%, rgba(36, 3, 8, 0.36) 100%)",
+        "purpose": "Stage ::after bottom legibility wash behind .tana-hero-overlays."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Primary exponential deceleration curve (--ease-out) for sequential hero char/dancer/callout rises, move-to-top/scale-up reveal, FAQ accordion, and portrait hover."
+      },
+      {
+        "name": "ease-wipe",
+        "value": "cubic-bezier(0.76, 0, 0.24, 1)",
+        "purpose": "Editorial curtain wipe curve (--ease-wipe) driving clip-path inset masks across the 8-column portrait ribbon, search banner, coral headlines, and FAQ poster."
+      },
+      {
+        "name": "dur-fast",
+        "value": "240ms",
+        "purpose": "Fast interaction token (--dur-fast) anchoring micro color/hover transitions and dropdown pop-in."
+      },
+      {
+        "name": "dur-medium",
+        "value": "540ms",
+        "purpose": "Medium choreography token (--dur-medium) anchoring staggered line, nav, and editorial block transitions."
+      },
+      {
+        "name": "dur-reveal",
+        "value": "760ms",
+        "purpose": "Long editorial reveal token (--dur-reveal) anchoring clip-path unmasks, portrait settling, and move-to-top/scale-up section reveals."
+      },
+      {
+        "name": "hero-to-guests-transition",
+        "value": ".tana-hero-stage --hero-scroll (0..1) + [data-reveal='guests'] translateY(80px) scale(0.93) -> translateY(0) scale(1)",
+        "purpose": "App.tsx double-rAF [data-hero-ready] drives t=0ms static crimson -> 0.14s-1.08s char reveal -> >=1.12s dancer/nav/CTA; scroll then scales .tana-hero-stage (-40px, 0.965) into Section 2's move-to-top / scale-up entrance."
+      },
+      {
+        "name": "spotlight-auto-advance",
+        "value": "6000ms rotation + @keyframes spotlight-progress-fill (scaleY 0->1)",
+        "purpose": "Section 3 Spotlight auto-advances every 6000ms, pausing on hover/focus (.is-paused), tracked by .tana-spotlight-progress-col (flips to scaleX at <=1024px)."
+      },
+      {
+        "name": "section-reveal-observer",
+        "value": "IntersectionObserver(0.08, -4%) + scroll <= 0.96*vh",
+        "purpose": "useSectionReveal(view) in App.tsx reveals [data-reveal] sections across all routes and pairs with 0.34s view-enter route transitions."
+      },
+      {
+        "name": "faq-accordion-grid",
+        "value": "grid-template-rows 0fr->1fr (0.34s var(--ease-out))",
+        "purpose": "Smooth height collapse/expansion on .tana-faq-answer-wrap paired with 0.28s icon rotation."
+      },
+      {
+        "name": "reduced-motion-override",
+        "value": "0.01ms !important; clip-path: none !important; opacity: 1 !important; transform: none !important",
+        "purpose": "Media query + App.tsx/Hero.tsx/HomePage.tsx/useSectionReveal JS checks set heroReady=true immediately with --hero-scroll: 0, disable Spotlight auto-advance, and force all elements visible."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tablet",
+        "value": "1024px"
+      },
+      {
+        "name": "mobile",
+        "value": "760px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Hero Register CTA",
+      "kind": "button",
+      "refersTo": "button-hero-register",
+      "description": "High-contrast 0px Hero Gold CTA button with Crimson Ink Anton typography (14.11:1 contrast) routing from the crimson hero mid-right overlay to the Registration view.",
+      "html": "<button type=\"button\" class=\"ds-btn-hero-register\"><span>REGISTER NOW</span><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-hero-register { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 13px 24px; background: var(--hero-gold, #ffd65c); color: var(--crimson-ink, #1c0306); border: 2px solid var(--hero-gold, #ffd65c); border-radius: 0; font-family: var(--font-display, 'Anton', sans-serif); font-size: clamp(18px, 1.5vw, 22px); letter-spacing: 0.03em; line-height: 1; text-transform: uppercase; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; } .ds-btn-hero-register:hover { background: var(--hero-gold-hover, #ffe17d); border-color: var(--hero-gold-hover, #ffe17d); box-shadow: 0 12px 26px rgba(18, 2, 5, 0.36); } .ds-btn-hero-register:focus-visible { outline: 2px solid var(--hero-gold, #ffd65c); outline-offset: 3px; }"
+    },
+    {
+      "name": "Dark Editorial CTA",
+      "kind": "button",
+      "refersTo": "button-dark",
+      "description": "Sharp 0px charcoal primary button used across Spotlight track CTAs.",
+      "html": "<button type=\"button\" class=\"ds-btn-dark\">EXPLORE SCIENTIFIC PROGRAMME</button>",
+      "css": ".ds-btn-dark { padding: 13px 24px; background: var(--charcoal-btn, #2b2d2c); color: #ffffff; border: 1px solid var(--charcoal-btn, #2b2d2c); border-radius: 0; font-family: var(--font-body, 'Manrope', sans-serif); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: background-color 0.2s ease, transform 0.2s ease; } .ds-btn-dark:hover { background: #111312; transform: translateY(-1px); } .ds-btn-dark:active { transform: translateY(0); } .ds-btn-dark:focus-visible { outline: 2px solid var(--ring, #630914); outline-offset: 3px; }"
+    },
+    {
+      "name": "Acid-Chartreuse Action Button",
+      "kind": "button",
+      "refersTo": "button-lime",
+      "description": "High-visibility 0px Acid Chartreuse button for schedule downloads and delegate registration submission.",
+      "html": "<button type=\"button\" class=\"ds-btn-lime\"><span>Submit Delegate Registration</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-lime { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; background: var(--lime-hero, #e3fc38); color: var(--lime-ink, #172108); border: 1px solid #cce625; border-radius: 0; font-family: var(--font-body, 'Manrope', sans-serif); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; transition: background-color 0.2s ease, transform 0.2s ease; } .ds-btn-lime:hover { background: #d5f128; transform: translateY(-1px); } .ds-btn-lime:active { transform: translateY(0); } .ds-btn-lime:focus-visible { outline: 2px solid var(--ring, #630914); outline-offset: 3px; }"
+    },
+    {
+      "name": "Sharp Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "White 0px secondary CTA with a strong 1px charcoal border for official flyers and workshop shortcuts.",
+      "html": "<button type=\"button\" class=\"ds-btn-outline\">VIEW OFFICIAL 2027 FLYER</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 22px; background: var(--surface, #ffffff); color: var(--foreground, #14171a); border: 1px solid var(--border-strong, #232524); border-radius: 0; font-family: var(--font-body, 'Manrope', sans-serif); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: background-color 0.2s ease; } .ds-btn-outline:hover { background: var(--surface-subtle, #f5f6f7); } .ds-btn-outline:focus-visible { outline: 2px solid var(--ring, #630914); outline-offset: 3px; }"
+    },
+    {
+      "name": "Edition Badge & Filter Tabs",
+      "kind": "chip",
+      "refersTo": "seg-pill-active",
+      "description": "Sharp 0px metadata badge paired with charcoal-and-chartreuse segmented timetable filter tabs.",
+      "html": "<div class=\"ds-chip-stack\"><span class=\"ds-badge\">15–17 OCT 2027 · KOVALAM</span><div class=\"ds-seg-group\" role=\"tablist\" aria-label=\"Select conference day\"><button type=\"button\" role=\"tab\" aria-selected=\"true\" class=\"ds-seg-tab is-active\">Day 1 · 2026 Reference</button><button type=\"button\" role=\"tab\" aria-selected=\"false\" class=\"ds-seg-tab\">Day 2 · 2026 Reference</button></div></div>",
+      "css": ".ds-chip-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; font-family: var(--font-body, 'Manrope', sans-serif); } .ds-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--surface-subtle, #f5f6f7); border: 1px solid var(--border, #d8dadc); border-radius: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--foreground, #14171a); } .ds-seg-group { display: inline-flex; flex-wrap: wrap; gap: 8px; } .ds-seg-tab { padding: 9px 16px; border: 1px solid var(--border, #d8dadc); border-radius: 0; background: var(--surface, #ffffff); font-size: 13px; font-weight: 600; color: var(--muted, #555c63); cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease; } .ds-seg-tab:hover { background: var(--surface-subtle, #f5f6f7); color: var(--foreground, #14171a); } .ds-seg-tab.is-active { background: var(--charcoal-btn, #2b2d2c); border-color: var(--charcoal-btn, #2b2d2c); color: var(--lime-hero, #e3fc38); } .ds-seg-tab:focus-visible { outline: 2px solid var(--ring, #630914); outline-offset: 3px; }"
+    },
+    {
+      "name": "Crimson & Gold Bold Navigation",
+      "kind": "nav",
+      "refersTo": "nav-header-solid",
+      "description": "Single-row bold 800-weight Hero Gold underlined navigation bar on Crimson Top (#4b0710) ground ending in REGISTER with bright gold active underline and focus ring.",
+      "html": "<header class=\"ds-header\"><nav class=\"ds-nav\" aria-label=\"Primary navigation\"><button type=\"button\" class=\"ds-nav-link is-active\">HOME</button><button type=\"button\" class=\"ds-nav-link\">PROGRAMME</button><button type=\"button\" class=\"ds-nav-link\">WORKSHOPS</button><button type=\"button\" class=\"ds-nav-link\">FACULTY</button><button type=\"button\" class=\"ds-nav-link\">VENUE</button><button type=\"button\" class=\"ds-nav-link\">ABOUT</button><button type=\"button\" class=\"ds-nav-link\">REGISTER</button></nav></header>",
+      "css": ".ds-header { width: 100%; background: var(--crimson-top, #4b0710); border-bottom: 1px solid rgba(255, 214, 92, 0.24); padding: 20px 28px; } .ds-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; } .ds-nav-link { background: none; border: none; padding: 6px 2px; color: var(--hero-gold, #ffd65c); font-family: var(--font-body, 'Manrope', sans-serif); font-size: clamp(15px, 1.25vw, 18px); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; text-decoration: underline; text-decoration-color: rgba(255, 214, 92, 0.68); text-underline-offset: 5px; text-decoration-thickness: 2px; cursor: pointer; transition: color 0.2s ease, opacity 0.2s ease, text-decoration-color 0.2s ease; } .ds-nav-link:hover, .ds-nav-link.is-active { color: var(--hero-gold-hover, #ffe17d); text-decoration-color: var(--hero-gold-hover, #ffe17d); text-decoration-thickness: 3px; } .ds-nav-link:focus-visible { outline: 2px solid var(--hero-gold, #ffd65c); outline-offset: 3px; }"
+    },
+    {
+      "name": "8-Column Duotone Guest Portrait Card",
+      "kind": "card",
+      "refersTo": "card-guest",
+      "description": "4/4.8 grayscale portrait card in an 8-column margin-to-margin ribbon overlaid with a multiply tint wash that clears to 0 opacity on hover/focus with solid #e3fc38 role and Anton name overlays.",
+      "html": "<div class=\"ds-guest-grid\"><button type=\"button\" class=\"ds-guest-card ds-tint-olive\"><svg class=\"ds-guest-photo\" viewBox=\"0 0 240 288\" aria-hidden=\"true\"><rect width=\"240\" height=\"288\" fill=\"#e2e5e8\"/><circle cx=\"120\" cy=\"96\" r=\"44\" fill=\"#666c73\"/><path d=\"M42 272 C46 196 82 164 120 164 C158 164 194 196 198 272 Z\" fill=\"#3f444a\"/></svg><span class=\"ds-guest-wash\" aria-hidden=\"true\"></span><span class=\"ds-guest-hover-scrim\" aria-hidden=\"true\"></span><span class=\"ds-guest-hover-role\" aria-hidden=\"true\">Chief Patron</span><strong class=\"ds-guest-hover-name\" aria-hidden=\"true\">Dr. PSN Menon</strong></button><button type=\"button\" class=\"ds-guest-card ds-tint-coral\"><svg class=\"ds-guest-photo\" viewBox=\"0 0 240 288\" aria-hidden=\"true\"><rect width=\"240\" height=\"288\" fill=\"#e2e5e8\"/><circle cx=\"120\" cy=\"96\" r=\"44\" fill=\"#666c73\"/><path d=\"M42 272 C46 196 82 164 120 164 C158 164 194 196 198 272 Z\" fill=\"#3f444a\"/></svg><span class=\"ds-guest-wash\" aria-hidden=\"true\"></span><span class=\"ds-guest-hover-scrim\" aria-hidden=\"true\"></span><span class=\"ds-guest-hover-role\" aria-hidden=\"true\">ISPAE Leadership</span><strong class=\"ds-guest-hover-name\" aria-hidden=\"true\">Dr. Vaman Khadilkar</strong></button></div>",
+      "css": ".ds-guest-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 170px)); gap: 12px; font-family: var(--font-body, 'Manrope', sans-serif); } .ds-guest-card { position: relative; aspect-ratio: 4 / 4.8; padding: 0; border: none; border-radius: 0; overflow: hidden; cursor: pointer; background: var(--surface, #ffffff); text-align: left; } .ds-guest-photo { width: 100%; height: 100%; display: block; filter: grayscale(100%) brightness(1.18) contrast(1.08); transition: filter 0.36s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.68s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)); } .ds-guest-wash { position: absolute; inset: 0; mix-blend-mode: multiply; opacity: 0.78; transition: opacity 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)); pointer-events: none; } .ds-tint-olive .ds-guest-wash { background: var(--duotone-olive, #9ea714); } .ds-tint-coral .ds-guest-wash { background: var(--duotone-coral, #e85c4a); } .ds-guest-card:hover .ds-guest-photo, .ds-guest-card:focus-visible .ds-guest-photo { filter: grayscale(0%) contrast(1.04); transform: scale(1.05); transition: filter 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.45s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)); } .ds-guest-card:hover .ds-guest-wash, .ds-guest-card:focus-visible .ds-guest-wash { opacity: 0; } .ds-guest-hover-scrim { position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(10, 14, 18, 0.78) 0%, rgba(10, 14, 18, 0.08) 42%, rgba(10, 14, 18, 0.88) 100%); opacity: 0; transition: opacity 0.28s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)); pointer-events: none; } .ds-guest-hover-role { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 3; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.3; color: var(--lime-hero, #e3fc38); opacity: 0; transform: translateY(-6px); transition: opacity 0.28s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.32s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)); pointer-events: none; } .ds-guest-hover-name { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 3; font-family: var(--font-display, 'Anton', sans-serif); font-size: clamp(16px, 1.35vw, 22px); font-weight: 400; line-height: 0.96; letter-spacing: 0.01em; text-transform: uppercase; color: var(--lime-hero, #e3fc38); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.78); opacity: 0; transform: translateY(10px); transition: opacity 0.28s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), transform 0.34s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)); pointer-events: none; } .ds-guest-card:hover .ds-guest-hover-scrim, .ds-guest-card:focus-visible .ds-guest-hover-scrim, .ds-guest-card:hover .ds-guest-hover-role, .ds-guest-card:focus-visible .ds-guest-hover-role, .ds-guest-card:hover .ds-guest-hover-name, .ds-guest-card:focus-visible .ds-guest-hover-name { opacity: 1; transform: translateY(0); } .ds-guest-card:focus-visible { outline: 2px solid var(--ring, #630914); outline-offset: 3px; } @media (hover: none) { .ds-guest-hover-scrim, .ds-guest-hover-role, .ds-guest-hover-name { opacity: 1; transform: translateY(0); } }"
+    },
+    {
+      "name": "Spotlight Track, Progress Rail & Coral Callout",
+      "kind": "custom",
+      "refersTo": "card-dyk",
+      "description": "5-track horizontal selector strip paired with the vertical 6000ms auto-advance progress bar, 15.5px coral-bordered Did-You-Know box, and animated dual-tone lime underline.",
+      "html": "<div class=\"ds-spotlight-pair\"><div class=\"ds-track-strip\" role=\"tablist\" aria-label=\"Select conference track\"><button type=\"button\" role=\"tab\" aria-selected=\"true\" class=\"ds-track-card is-active\"><span class=\"ds-track-num\">01</span><strong>PET Poovar</strong></button><button type=\"button\" role=\"tab\" aria-selected=\"false\" class=\"ds-track-card\"><span class=\"ds-track-num\">02</span><strong>Kovalam</strong></button></div><aside class=\"ds-dyk-box\"><h3>DID YOU KNOW?</h3><p>Poovar Island Resort hosts the 3-day residential <span class=\"ds-inline-lime\">PET Programme</span> ahead of the main Kovalam congress.</p></aside><div class=\"ds-progress-col\" aria-label=\"Automatic track rotation progress\"><span class=\"ds-progress-num\">01</span><div class=\"ds-progress-track\"><span class=\"ds-progress-fill\"></span></div><span class=\"ds-progress-total\">05</span></div></div>",
+      "css": ".ds-spotlight-pair { display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; font-family: var(--font-body, 'Manrope', sans-serif); } .ds-track-strip { display: flex; flex-direction: column; gap: 10px; min-width: 170px; } .ds-track-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border, #d8dadc); border-radius: 0; background: var(--surface, #ffffff); cursor: pointer; text-align: left; } .ds-track-card.is-active { background: var(--charcoal-btn, #2b2d2c); border-color: var(--charcoal-btn, #2b2d2c); color: #ffffff; } .ds-track-num { font-size: 11px; font-weight: 700; color: var(--muted, #555c63); } .ds-track-card.is-active .ds-track-num { color: var(--lime-hero, #e3fc38); } .ds-track-card strong { font-size: 13px; font-weight: 700; } .ds-dyk-box { max-width: 280px; border: 1px solid var(--coral-soft, #e66a5e); border-radius: 0; padding: 16px 20px; background: var(--surface, #ffffff); } .ds-dyk-box h3 { margin: 0 0 8px; font-family: var(--font-display, 'Anton', sans-serif); font-size: 26px; font-weight: 400; line-height: 1; color: var(--coral, #ff4c3b); text-transform: uppercase; } .ds-dyk-box p { margin: 0; font-size: 15.5px; line-height: 1.58; color: var(--foreground, #14171a); } .ds-inline-lime { color: var(--lime-inline, #3f7300); font-weight: 700; background-image: linear-gradient(90deg, var(--lime-editorial, #488200), var(--duotone-lime, #6bc413)); background-repeat: no-repeat; background-position: 0 100%; background-size: 100% 2px; padding-bottom: 1px; } .ds-progress-col { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; } .ds-progress-num { font-size: 12px; font-weight: 800; color: var(--lime-inline, #3f7300); font-variant-numeric: tabular-nums; } .ds-progress-total { font-size: 12px; font-weight: 700; color: var(--muted, #555c63); font-variant-numeric: tabular-nums; } .ds-progress-track { position: relative; flex: 1; width: 4px; min-height: 96px; background: var(--border, #d8dadc); overflow: hidden; } .ds-progress-fill { position: absolute; inset: 0; background: var(--lime-editorial, #488200); transform-origin: top center; animation: ds-progress-y 6000ms linear infinite; } @keyframes ds-progress-y { from { transform: scaleY(0); } to { transform: scaleY(1); } } .ds-track-card:focus-visible { outline: 2px solid var(--ring, #630914); outline-offset: 3px; }"
+    },
+    {
+      "name": "Banner Search & Form Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Frosted dark banner search field (#e3fc38 focus ring) with floating #ffffff results dropdown (#630914 inset focus ring) paired with sharp 0px registration form inputs.",
+      "html": "<div class=\"ds-input-stack\"><div class=\"ds-banner-search-wrap\"><div class=\"ds-banner-input-box\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input type=\"search\" aria-label=\"Search 106+ faculty or sessions\" placeholder=\"Search 106+ faculty, sessions, or workshops...\" /></div><ul class=\"ds-search-results\" role=\"listbox\"><li><button type=\"button\"><strong>Dr. Sudha Rao</strong><span>2026 Reference Faculty</span></button></li></ul></div><div class=\"ds-field\"><label for=\"ds-reg-email\">Email *</label><input id=\"ds-reg-email\" type=\"email\" placeholder=\"doctor@hospital.org\" /></div></div>",
+      "css": ".ds-input-stack { display: flex; flex-direction: column; gap: 18px; max-width: 440px; font-family: var(--font-body, 'Manrope', sans-serif); } .ds-banner-search-wrap { position: relative; padding: 14px; background: #14171a; } .ds-banner-input-box { display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: rgba(38, 41, 44, 0.84); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 0; color: #ffffff; transition: border-color 0.2s ease; } .ds-banner-input-box input, .ds-banner-input-box input:focus-visible { width: 100%; border: none; background: transparent; color: #ffffff; font-family: inherit; font-size: 14px; outline: none; } .ds-banner-input-box input::placeholder { color: rgba(255, 255, 255, 0.72); } .ds-banner-input-box:focus-within { outline: 2px solid var(--lime-hero, #e3fc38); outline-offset: 2px; border-color: var(--lime-hero, #e3fc38); } .ds-search-results { margin: 8px 0 0; list-style: none; padding: 6px; background: #ffffff; border: 1px solid var(--border-strong, #232524); box-shadow: var(--shadow-float, 0 20px 50px rgba(15, 20, 26, 0.16)); } .ds-search-results button { width: 100%; padding: 10px 12px; background: none; border: none; display: flex; justify-content: space-between; gap: 12px; text-align: left; cursor: pointer; font-size: 13px; color: var(--foreground, #14171a); } .ds-search-results button:hover { background: var(--surface-subtle, #f5f6f7); } .ds-search-results button:focus-visible { outline: 2px solid var(--ring, #630914); outline-offset: -2px; } .ds-search-results span { color: var(--muted, #555c63); white-space: nowrap; } .ds-field label { display: block; font-size: 12px; font-weight: 700; color: var(--foreground, #14171a); margin-bottom: 6px; } .ds-field input { width: 100%; padding: 10px 12px; border: 1px solid var(--border, #d8dadc); border-radius: 0; background: var(--surface, #ffffff); font-family: inherit; font-size: 14px; color: var(--foreground, #14171a); } .ds-field input:focus-visible { outline: 2px solid var(--ring, #630914); outline-offset: 2px; border-color: var(--crimson-bottom, #630914); }"
+    },
+    {
+      "name": "FAQ Accordion Item",
+      "kind": "custom",
+      "refersTo": "faq-item",
+      "description": "Sharp hairline-divided FAQ row using CSS grid-template-rows 0fr->1fr smooth height transition, 17px answer copy, and rotating trigger icon.",
+      "html": "<div class=\"ds-faq-list\"><div class=\"ds-faq-item is-open\"><button type=\"button\" class=\"ds-faq-trigger\" aria-expanded=\"true\"><span>When and where is the 10th ISPAE Biennial Meeting 2027?</span><span class=\"ds-faq-icon\" aria-hidden=\"true\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/></svg></span></button><div class=\"ds-faq-answer-wrap is-open\"><div class=\"ds-faq-answer-inner\"><p class=\"ds-faq-answer\">The main congress takes place 15–17 October 2027 at Hotel Udayasamudra, Kovalam, preceded by the PET Programme from 12–15 October 2027 at Poovar Island Resort.</p></div></div></div><div class=\"ds-faq-item\"><button type=\"button\" class=\"ds-faq-trigger\" aria-expanded=\"false\"><span>Who is hosting the 2027 Keralam meeting?</span><span class=\"ds-faq-icon\" aria-hidden=\"true\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg></span></button><div class=\"ds-faq-answer-wrap\" aria-hidden=\"true\"><div class=\"ds-faq-answer-inner\"><p class=\"ds-faq-answer\">Hosted by KAPE &amp; IAP TVM.</p></div></div></div></div>",
+      "css": ".ds-faq-list { border-top: 1px solid #c9cacc; max-width: 560px; font-family: var(--font-body, 'Manrope', sans-serif); } .ds-faq-item { border-bottom: 1px solid #c9cacc; } .ds-faq-trigger { width: 100%; background: none; border: none; padding: 20px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; font-family: inherit; font-size: 18px; font-weight: 700; color: var(--foreground, #14171a); cursor: pointer; } .ds-faq-trigger:focus-visible { outline: 2px solid var(--ring, #630914); outline-offset: 3px; } .ds-faq-icon { flex-shrink: 0; display: inline-flex; transition: transform 0.28s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)); } .ds-faq-item.is-open .ds-faq-icon { transform: rotate(180deg); } .ds-faq-answer-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.34s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)), opacity 0.28s ease; opacity: 0; } .ds-faq-answer-wrap.is-open { grid-template-rows: 1fr; opacity: 1; } .ds-faq-answer-inner { overflow: hidden; } .ds-faq-answer { margin: 0; padding: 0 36px 20px 0; font-size: 17px; line-height: 1.64; color: var(--muted, #555c63); }"
+    },
+    {
+      "name": "Official 7-Section Registration Card",
+      "kind": "custom",
+      "refersTo": "reg-form-card",
+      "description": "Sharp 0px registration container on the REGISTER route featuring Anton fieldset legends, selected crimson-tinted radio tiles, and Axis Bank KAPE account details.",
+      "html": "<div class=\"ds-reg-card\"><fieldset class=\"ds-reg-fieldset\"><legend class=\"ds-reg-legend\">3. Registration Category</legend><div class=\"ds-reg-choices\"><label class=\"ds-reg-choice is-selected\"><input type=\"radio\" name=\"dsCat\" checked /><span>ISPAE Member</span></label><label class=\"ds-reg-choice\"><input type=\"radio\" name=\"dsCat\" /><span>Trainees / PGs</span></label></div></fieldset><fieldset class=\"ds-reg-fieldset ds-reg-bank\"><legend class=\"ds-reg-legend\">6. Payment Details</legend><dl class=\"ds-reg-dl\"><div><dt>Account Name</dt><dd>Kairali Association of Pediatric Endocrinology (KAPE)</dd></div><div><dt>Account / IFSC</dt><dd>926010030121515 · UTIB0002746</dd></div></dl></fieldset></div>",
+      "css": ".ds-reg-card { border: 1px solid var(--border-strong, #232524); background: var(--surface, #ffffff); padding: 24px; display: flex; flex-direction: column; gap: 16px; max-width: 520px; font-family: var(--font-body, 'Manrope', sans-serif); } .ds-reg-fieldset { border: 1px solid var(--border, #d8dadc); padding: 16px 18px; margin: 0; background: var(--surface, #ffffff); } .ds-reg-bank { background: var(--surface-subtle, #f5f6f7); } .ds-reg-legend { padding-inline: 8px; font-family: var(--font-display, 'Anton', sans-serif); font-size: 18px; letter-spacing: 0.03em; text-transform: uppercase; color: var(--foreground, #14171a); } .ds-reg-choices { display: flex; gap: 10px; flex-wrap: wrap; } .ds-reg-choice { display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border, #d8dadc); background: var(--surface-subtle, #f5f6f7); font-size: 14px; font-weight: 600; cursor: pointer; } .ds-reg-choice.is-selected { border-color: var(--crimson-bottom, #630914); background: #fdf2f3; color: var(--crimson-ink, #1c0306); } .ds-reg-choice input { accent-color: var(--crimson-bottom, #630914); margin: 0; } .ds-reg-dl { margin: 0; display: grid; gap: 10px; } .ds-reg-dl dt { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted, #555c63); } .ds-reg-dl dd { margin: 2px 0 0; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--foreground, #14171a); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Keralam Cultural Editorial Theatre",
+    "overview": "ISPAE 2027 Keralam swaps calm botanical SaaS cards for high-impact cultural editorial theatre. The first viewport opens immediately at t=0ms on a static full-bleed deep crimson sky gradient (#4b0710 → #8e1220 → #b8182b → #720d19 → #47050c, backed by a centered radial crimson glow), orchestrated from App.tsx via a double-requestAnimationFrame heroReady state ([data-hero-ready]) shared across Header and Hero. Rather than zooming or clipping the background box at t=0ms, the entrance begins with a sequential character-by-character reveal of monumental Hero Gold (#ffd65c) Anton typography (I S P A E 2027, starting at 0.14s with +90ms per character and finishing around 1.08s), strictly followed at >= 1.12s by the full-skirted transparent Kathakali dancer cutout (public/images/kathakali-hero.png), bold 800-weight gold single-row underlined navigation ending in REGISTER (1.15s+), masked bottom-left and bottom-right venue/host callouts (1.24s+, 1.38s+), mid-right venue copy (1.32s+), and a high-contrast REGISTER NOW CTA button (1.44s) routing to the contact registration view. On scroll, passive --hero-scroll transforms on .tana-hero-stage (translateY(-40px) + scale(0.965)) hand off directly into Section 2's [data-reveal=\"guests\"] \"Move to top / scale up\" entrance (translateY(80px) scale(0.93) → translateY(0) scale(1)).\n\nBelow the hero, the canvas shifts abruptly to pure white paper (#ffffff) and sharp 0px rectangular structure across 84px vertical section bands with enlarged 18px body typography (15.5px–20px across editorial paragraphs). A root-level useSectionReveal(view) hook (IntersectionObserver paired with an above-the-fold scroll fallback across all routes) orchestrates clip-path wipes and staggered entrances through an 8-column margin-to-margin duotone guest portrait ribbon (repeat(8, minmax(0, 1fr))), an auto-advancing 6000ms 5-track spotlight showcase with a vertical side progress bar (.tana-spotlight-progress-col), a full-width dark search banner with live autocomplete, a leadership quote and Hotel Udayasamudra event split, grid-template-rows FAQ accordions, and a Solytes-inspired 4-column directory footer (public/images/footer-keralam-backwaters.jpg) anchored by a floating white pill action bar. On the REGISTER route (ContactPage / ContactSection), delegates complete an Official 7-Section ISPAE 2027 Registration Form with KAPE Axis Bank details and UTR confirmation.\n\nThe system explicitly rejects calm rounded-pill content cards, outer presentation frames or zoom/clip-path boxes wrapping the hero at initial load, and unbadged mixing of 2026 Ahmedabad reference schedules with confirmed 2027 Kovalam and Poovar commitments.",
+    "keyCharacteristics": [
+      "Static full-bleed Crimson & Gold hero (#4b0710–#b8182b–#47050c with #ffd65c wordmark, overlays, and REGISTER NOW CTA) governed by App.tsx double-rAF heroReady choreography (I S P A E 2027 sequential reveal 0.14s–1.08s, followed at >= 1.12s by dancer, header nav, callouts, and CTA) and scroll-linked .tana-hero-stage --hero-scroll scaling into Section 2's [data-reveal=\"guests\"] move-to-top / scale-up reveal.",
+      "Bold 800-weight Hero Gold navigation (clamp(15px, 1.25vw, 18px), 0.06em uppercase, underlined, ending in REGISTER) across both the overlay home header and sticky #4b0710 subpage header, backed by self-hosted @fontsource/manrope/800.css.",
+      "Enlarged 18px body base (line-height: 1.65) and generous editorial paragraph scale (19px guests intro, 18.5px spotlight copy, 20px leadership quote, 18px event lead, 17.5px event sub-copy, 17px FAQ answers, 15.5px DYK & footer blurb) paired with single-weight (400) condensed uppercase Anton display statements.",
+      "High-contrast multi-surface accent system: Hero Gold (#ffd65c / #ffe17d) and Crimson Ink (#1c0306, 14.11:1 CTA contrast) on crimson surfaces; Acid Chartreuse (#e3fc38 and --lime-sweep #ecfe6c on dark surfaces and guest hover overlays, stepping to #488200/#3f7300/#5c7c00 on white) balanced against Coral Red (#ff4c3b display / #c62819 body accents) and Heritage Gold (#8b6914).",
+      "Strict 0px sharp square corners across buttons, cards, badges, inputs, 7-section registration fieldsets, modals, and portrait frames bounded by 1px hairlines, paired with an 8-column mix-blend-mode: multiply duotone portrait ribbon (@media (hover: none) touch fallback), surface-aware :focus-visible rings (#ffd65c, #e3fc38, #630914), and the 6000ms auto-advancing Spotlight progress rail."
+    ],
+    "rules": [
+      {
+        "name": "The High-Luminance Contrast Split Rule",
+        "body": "Hero Gold (#ffd65c / #ffe17d) commands dark crimson hero and header surfaces (paired with #1c0306 Crimson Ink at 14.11:1 on button fills), electric Acid Chartreuse (#e3fc38) and --lime-sweep (#ecfe6c) command dark search, guest hover scrims, and active filter surfaces, and bright Coral Red (#ff4c3b) drives monumental white-paper headings, while white-ground small text and inline highlights step down automatically to #488200/#3f7300/#5c7c00 and #c62819 so copy remains legible.",
+        "section": "colors"
+      },
+      {
+        "name": "The Multiply Duotone Portrait Rule",
+        "body": "Landing guest portraits render as high-contrast grayscale (brightness(1.18) contrast(1.08)) under a 0.78-opacity mix-blend-mode: multiply tint from the 5 duotone washes, clearing completely (opacity: 0) to full photographic color beneath a dark top/bottom scrim with solid #e3fc38 role and Anton name overlays on :hover, :focus-visible, or @media (hover: none) touch devices.",
+        "section": "colors"
+      },
+      {
+        "name": "The Monumental Single-Weight Display Rule",
+        "body": "Anton display headings remain permanently at font-weight: 400, text-transform: uppercase, tight line-height (0.86–0.96), and negative tracking (-0.015em to -0.02em) on oversized headlines; hierarchy is driven by extreme scale rather than bold weight variations.",
+        "section": "typography"
+      },
+      {
+        "name": "The Enlarged Editorial Copy Rule",
+        "body": "Body prose sets an 18px (1.65 line-height) baseline across the app, stepping up to 18.5px–20px for spotlight narratives, guest intros, leadership quotes, and event leads, and never dropping below 15.5px on compact callout boxes (.tana-dyk-box p) or footer blurbs (.tana-footer-blurb).",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Schedule Rule",
+        "body": "Scientific session timestamps (.session-time) and .tabular data elements (including bank account numbers and IFSC codes in .reg-bank-dl and Spotlight progress indices) enforce font-variant-numeric: tabular-nums so multi-session timetable grids and numeric identifiers align cleanly without jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-Paper, Floating-Overlay Rule",
+        "body": "Inline cards, portrait grids, schedule rows, registration fieldsets, and containers sit flush (0 box-shadow) with 1px structural hairlines; --shadow-float and backdrop blur appear only on floating search popovers, modals, the frosted banner search field, and the floating footer pill, with hover lift shadows restricted to the hero REGISTER NOW CTA.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do enforce 0px square geometry across every button, badge, filter tab, card, registration fieldset, input, and modal (reserving pill rounding solely for the scenic .tana-footer-pill bar).",
+      "Do keep Anton display headlines uppercase at weight 400 with tight line-heights (0.86–0.96), reserving Manrope 800 for bold gold header navigation links and 18px body base (15.5px–20px editorial copy) for high-legibility reading.",
+      "Do preserve the surface-aware color polarity: #ffd65c Hero Gold (and #1c0306 Crimson Ink at 14.11:1 on REGISTER NOW) on #4b0710–#47050c crimson surfaces, #e3fc38 / #ecfe6c / #ff4c3b on dark/display theatre and guest hover overlays, and contrast-safe #488200 / #3f7300 / #5c7c00 / #c62819 on #ffffff.",
+      "Do keep the heroReady double-rAF entrance anchored on a static crimson ground (transition: none at false), finish the sequential I S P A E 2027 character reveal (0.14s + 90ms per index) before starting the dancer (1.12s), header nav (1.15s+), and overlays/CTA (1.24s–1.44s), and pair .tana-hero-stage --hero-scroll with Section 2's [data-reveal=\"guests\"] move-to-top / scale-up reveal.",
+      "Do apply the 5 duotone mix-blend-mode: multiply washes over grayscale(100%) brightness(1.18) contrast(1.08) portraits in the 8-column guest ribbon, clearing wash opacity to 0 beneath .tana-guest-hover-scrim and #e3fc38 role/name overlays on hover, :focus-visible, and @media (hover: none).",
+      "Do pause the 6000ms Spotlight auto-advance on hover/focus (is-paused on .tana-spotlight-progress-fill) and trigger [data-reveal] across all routes via useSectionReveal(view) with the rect.top <= 0.96 * innerHeight fallback.",
+      "Do label imported ispae2026.com schedules, workshops, 106-speaker rosters, and stay tariffs explicitly as 2026 Reference alongside confirmed 2027 Kovalam & Poovar dates and the KAPE Axis Bank registration account (926010030121515 / UTIB0002746).",
+      "Do keep prefers-reduced-motion: reduce safeguards active across CSS and JS hooks, and enforce surface-aware :focus-visible outlines (#ffd65c in crimson header & hero, #e3fc38 in dark search banner + :focus-within, and #630914 --ring default and -2px inset inside #ffffff .tana-search-results)."
+    ],
+    "donts": [
+      "Don't add border-radius pills, soft rounded cards, or zoom/clip-path expand boxes around the static full-bleed crimson hero ground at t=0ms.",
+      "Don't reveal the hero Kathakali dancer, header navigation, overlays, or REGISTER NOW CTA before the I S P A E 2027 character-by-character sequence completes at ~1.08s.",
+      "Don't place bright #e3fc38 Acid Chartreuse, #ecfe6c Lime Sweep, or pale #ffd65c Hero Gold text directly on #ffffff backgrounds where contrast fails; always switch to #488200, #3f7300, #5c7c00, #8b6914, or #c62819.",
+      "Don't apply drop shadows to resting editorial cards, schedule rows, registration fieldsets, or guest portraits; keep surface elevation reserved strictly for --shadow-float popovers/modals, .tana-footer-pill, .tana-hero-register-btn:hover, and hero cutout/callout legibility.",
+      "Don't hardcode fixed pixel max-height values on FAQ accordions or rely solely on IntersectionObserver without the above-the-fold scroll fallback.",
+      "Don't add eyebrow or kicker labels above h1 or h2 headings, replace Lucide SVG icons with emoji/Unicode glyphs, or rely on system fallback display faces instead of self-hosted Anton and Manrope.",
+      "Don't drop the solid #630914 mobile hero bottom callout bar (with the full-width REGISTER NOW CTA) or let hero corner text become unbacked on narrow viewports."
+    ]
+  }
+}
