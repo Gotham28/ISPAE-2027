@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 
@@ -22,6 +22,31 @@ const WORDMARK_TOKENS: { char: string; idx: number | null }[] = [
 
 export function Hero({ heroReady, onRegister }: HeroProps) {
   const heroRef = useRef<HTMLElement | null>(null);
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [shouldAutoplay, setShouldAutoplay] = useState(
+    () => typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+
+  useEffect(() => {
+    const video = heroVideoRef.current;
+    if (!video) return;
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncPlayback = () => {
+      const autoplay = !motionQuery.matches;
+      setShouldAutoplay(autoplay);
+      video.muted = true;
+      if (autoplay) {
+        void video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    };
+
+    syncPlayback();
+    motionQuery.addEventListener('change', syncPlayback);
+    return () => motionQuery.removeEventListener('change', syncPlayback);
+  }, []);
 
   useEffect(() => {
     const el = heroRef.current;
@@ -233,11 +258,20 @@ export function Hero({ heroReady, onRegister }: HeroProps) {
       aria-label="10th ISPAE Biennial Meeting 2027"
     >
       <div className="tana-hero-stage">
-        <img
-          src={EVENT_2027.heroBgPath}
-          alt="Kovalam coastline and lighthouse in Keralam"
+        <video
+          ref={heroVideoRef}
+          autoPlay={shouldAutoplay}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          poster={EVENT_2027.heroPosterPath}
+          aria-hidden="true"
           className="tana-hero-bg-img"
-        />
+        >
+          <source src={EVENT_2027.heroVideo720Path} type="video/mp4" media="(max-width: 768px)" />
+          <source src={EVENT_2027.heroVideo1080Path} type="video/mp4" />
+        </video>
 
         <div className="tana-hero-wordmark-wrap" aria-hidden="true">
           <div className="tana-hero-wordmark">

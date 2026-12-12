@@ -69,6 +69,9 @@ export const EVENT_2027 = {
   societyFull: 'Indian Society for Pediatric and Adolescent Endocrinology (ISPAE)',
   posterPath: '/images/ispae-2027-poster.jpg',
   heroBgPath: '/images/hero-kovalam.jpg',
+  heroVideo1080Path: '/video/hero-varkala-1080.mp4',
+  heroVideo720Path: '/video/hero-varkala-720.mp4',
+  heroPosterPath: '/video/hero-varkala-poster.jpg',
   kathakaliPath: '/images/kathakali-hero.png',
   registrationStatus:
     'Online registration and abstract submission for the 10th ISPAE Biennial Meeting 2027 (Keralam) will open soon. The 2026 Ahmedabad registration portal has closed.',
