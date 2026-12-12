@@ -4,3 +4,7 @@ dist/
 .impeccable/review/
 *.mp4
 !public/video/*.mp4
+.env
+.env.*
+!.env.example
+.neon
