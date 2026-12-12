@@ -41,7 +41,7 @@
   --ring: #630914;
 
   --font-display: 'Anton', sans-serif;
-  --font-body: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-body: 'Roboto', system-ui, -apple-system, sans-serif;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-wipe: cubic-bezier(0.76, 0, 0.24, 1);

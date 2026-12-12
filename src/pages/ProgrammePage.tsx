@@ -58,7 +58,15 @@ export function ProgrammePage({ onNavigate, initialQuery = '' }: ProgrammePagePr
       <section className="subpage-hero">
         <div className="subpage-hero-grid">
           <div>
-            <h1>Scientific Programme</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+              <h1>Scientific Programme</h1>
+              <img
+                src="/images/mascot/mascot-doctor.png"
+                alt=""
+                aria-hidden="true"
+                className="tana-mascot-inline tana-mascot-doctor"
+              />
+            </div>
             <div style={{ marginTop: '12px' }}>
               <span className="pill-badge">
                 {EVENT_2027.mainDates} · {EVENT_2027.mainVenue}

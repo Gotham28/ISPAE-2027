@@ -66,12 +66,20 @@ export function ContactSection() {
     <section className="tana-section tana-shell" aria-label="ISPAE 2027 delegate registration form">
       <div className="reg-form-card">
         <div className="reg-form-banner">
-          <div>
-            <h2>ISPAE 2027 · Registration Form</h2>
-            <p>
-              {EVENT_2027.title} · {EVENT_2027.mainDates} · {EVENT_2027.mainVenue},{' '}
-              {EVENT_2027.mainCity}
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+            <img
+              src="/images/mascot/mascot-scroll.png"
+              alt=""
+              aria-hidden="true"
+              className="tana-mascot-inline tana-mascot-scroll"
+            />
+            <div>
+              <h2>ISPAE 2027 · Registration Form</h2>
+              <p>
+                {EVENT_2027.title} · {EVENT_2027.mainDates} · {EVENT_2027.mainVenue},{' '}
+                {EVENT_2027.mainCity}
+              </p>
+            </div>
           </div>
           <span className="pill-badge">{EVENT_2027.hosts}</span>
         </div>

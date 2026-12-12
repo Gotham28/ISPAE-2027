@@ -359,9 +359,17 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
 
           <div className="tana-experience-right tana-experience-quote-center">
             <div className="tana-quote-block">
-              <span className="tana-quote-mark" aria-hidden="true">
-                “
-              </span>
+              <div className="tana-quote-top-row">
+                <span className="tana-quote-mark" aria-hidden="true">
+                  “
+                </span>
+                <img
+                  src="/images/mascot/mascot-present.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="tana-mascot-inline tana-mascot-present"
+                />
+              </div>
               <p className="tana-quote-body">{leader.paragraphs[1]}</p>
               <div className="tana-quote-meta-row">
                 <span className="tana-quote-author">— {leader.name}, {leader.role}</span>

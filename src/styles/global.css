@@ -18,7 +18,10 @@ html {
 body {
   margin: 0;
   overscroll-behavior-y: none;
-  background: var(--background);
+  background-color: var(--background);
+  background-image: url('/images/kerala-texture.svg');
+  background-repeat: repeat;
+  background-size: 160px 160px;
   color: var(--foreground);
   font-family: var(--font-body);
   font-size: 18px;
@@ -331,7 +334,10 @@ svg {
 /* Hero Curtain Stage: Hero sits over sticky Invited Guests and lifts up to uncover it */
 .tana-curtain-stage {
   position: relative;
-  background: #ffffff;
+  background-color: #ffffff;
+  background-image: url('/images/kerala-texture.svg');
+  background-repeat: repeat;
+  background-size: 160px 160px;
   padding-bottom: clamp(660px, 100svh, 920px);
 }
 
@@ -762,7 +768,10 @@ svg {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  background: #ffffff;
+  background-color: #ffffff;
+  background-image: url('/images/kerala-texture.svg');
+  background-repeat: repeat;
+  background-size: 160px 160px;
   opacity: 1;
   transform: translate3d(0, var(--curtain-y, 0px), 0);
   will-change: transform;
@@ -775,9 +784,10 @@ svg {
 
 .tana-guests-header {
   position: relative;
+  width: min(860px, 100%);
   display: flex;
   align-items: flex-end;
-  justify-content: flex-start;
+  justify-content: space-between;
   gap: 24px;
   margin-bottom: 24px;
   opacity: 0;
@@ -798,6 +808,12 @@ svg {
   color: var(--coral);
   text-transform: uppercase;
   white-space: nowrap;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.68s var(--ease-wipe) 0.1s;
+}
+
+[data-reveal='guests'][data-guests-visible='true'] .tana-guests-title {
+  clip-path: inset(0 0% 0 0);
 }
 
 .tana-reveal-line {
@@ -807,11 +823,12 @@ svg {
 }
 
 .tana-guests-intro {
-  margin-left: 12px;
-  margin-bottom: 8px;
-  max-width: 48ch;
-  font-size: 19px;
-  line-height: 1.56;
+  margin-left: 0;
+  margin-bottom: 6px;
+  max-width: 38ch;
+  text-align: right;
+  font-size: 18px;
+  line-height: 1.54;
   color: var(--foreground);
   opacity: 1;
   transform: none;
@@ -1355,6 +1372,12 @@ svg {
   letter-spacing: -0.015em;
   color: var(--lime-editorial);
   text-transform: uppercase;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.72s var(--ease-wipe) 0.06s;
+}
+
+[data-reveal='trivandrum'][data-revealed='true'] .tana-trivandrum-title {
+  clip-path: inset(0 0% 0 0);
 }
 
 .tana-trivandrum-sub {
@@ -1363,12 +1386,28 @@ svg {
   font-size: 17px;
   line-height: 1.54;
   color: var(--muted);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.56s var(--ease-out) 0.14s, transform 0.56s var(--ease-out) 0.14s;
+}
+
+[data-reveal='trivandrum'][data-revealed='true'] .tana-trivandrum-sub {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .tana-trivandrum-head-actions {
   display: flex;
   align-items: center;
   gap: 16px;
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.56s var(--ease-out) 0.18s, transform 0.56s var(--ease-out) 0.18s;
+}
+
+[data-reveal='trivandrum'][data-revealed='true'] .tana-trivandrum-head-actions {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .tana-mascot-inline {
@@ -1387,6 +1426,14 @@ svg {
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 18px;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.52s var(--ease-out) 0.2s, transform 0.52s var(--ease-out) 0.2s;
+}
+
+[data-reveal='trivandrum'][data-revealed='true'] .tana-trivandrum-tabs {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .tana-trivandrum-tab {
@@ -1442,12 +1489,24 @@ svg {
   max-height: 440px;
   overflow: hidden;
   background: var(--surface-subtle);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.72s var(--ease-wipe) 0.24s;
+}
+
+[data-reveal='trivandrum'][data-revealed='true'] .tana-trivandrum-stage-media {
+  clip-path: inset(0 0% 0 0);
 }
 
 .tana-trivandrum-stage-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transform: scale(1.06);
+  transition: transform 0.85s var(--ease-out) 0.24s;
+}
+
+[data-reveal='trivandrum'][data-revealed='true'] .tana-trivandrum-stage-media img {
+  transform: scale(1);
 }
 
 .tana-trivandrum-stage-body {
@@ -1608,13 +1667,6 @@ svg {
   flex-direction: column;
   justify-content: space-between;
   overflow: visible;
-  background: #14171a;
-  clip-path: inset(4% 4% 4% 4%);
-  transition: clip-path 0.8s var(--ease-wipe);
-}
-
-[data-reveal='banner'][data-revealed='true'] .tana-search-banner {
-  clip-path: inset(0% 0% 0% 0%);
 }
 
 .tana-search-banner-media {
@@ -1623,6 +1675,13 @@ svg {
   overflow: hidden;
   z-index: 0;
   pointer-events: none;
+  background: #14171a;
+  clip-path: inset(4% 4% 4% 4%);
+  transition: clip-path 0.8s var(--ease-wipe);
+}
+
+[data-reveal='banner'][data-revealed='true'] .tana-search-banner-media {
+  clip-path: inset(0% 0% 0% 0%);
 }
 
 .tana-search-banner-bg {
@@ -2003,14 +2062,16 @@ svg {
 
 /* Section 6: About the Venue + Map */
 [data-reveal='venue'] {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.6s var(--ease-out), transform 0.6s var(--ease-out);
+  opacity: 1;
 }
 
-[data-reveal='venue'][data-revealed='true'] {
-  opacity: 1;
-  transform: translateY(0);
+.tana-venue-head h2 {
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.72s var(--ease-wipe) 0.06s;
+}
+
+[data-reveal='venue'][data-revealed='true'] .tana-venue-head h2 {
+  clip-path: inset(0 0% 0 0);
 }
 
 .tana-venue-head {
@@ -2027,6 +2088,14 @@ svg {
   font-size: 18.5px;
   line-height: 1.62;
   color: var(--muted);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.56s var(--ease-out) 0.14s, transform 0.56s var(--ease-out) 0.14s;
+}
+
+[data-reveal='venue'][data-revealed='true'] .tana-venue-intro {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .tana-mascot-namaste {
@@ -2046,18 +2115,38 @@ svg {
   flex-direction: column;
   border: 1px solid var(--border);
   background: #ffffff;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s var(--ease-out) 0.18s, transform 0.64s var(--ease-out) 0.18s;
+}
+
+[data-reveal='venue'][data-revealed='true'] .tana-venue-info-card {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .tana-venue-photo {
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
+  clip-path: inset(10% 0 0 0);
+  transition: clip-path 0.72s var(--ease-wipe) 0.22s;
+}
+
+[data-reveal='venue'][data-revealed='true'] .tana-venue-photo {
+  clip-path: inset(0% 0 0 0);
 }
 
 .tana-venue-photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transform: scale(1.06);
+  transition: transform 0.85s var(--ease-out) 0.22s;
+}
+
+[data-reveal='venue'][data-revealed='true'] .tana-venue-photo img {
+  transform: scale(1);
 }
 
 .tana-venue-copy {
@@ -2073,6 +2162,14 @@ svg {
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   min-height: 440px;
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.62s var(--ease-out) 0.28s, transform 0.66s var(--ease-out) 0.28s;
+}
+
+[data-reveal='venue'][data-revealed='true'] .tana-venue-map-card {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .tana-venue-map-frame {
@@ -2267,6 +2364,7 @@ svg {
   position: relative;
   padding-top: 96px;
   background: #ffffff;
+  background-image: none;
   border-top: 1px solid var(--border);
   overflow: hidden;
 }
@@ -2475,18 +2573,53 @@ svg {
   align-items: end;
 }
 
+@keyframes title-wipe-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0% 0 0);
+  }
+}
+
+@keyframes reveal-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes image-settle-in {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
 .subpage-hero h1 {
   font-family: var(--font-display);
   font-size: clamp(46px, 6vw, 84px);
   line-height: 0.92;
   color: var(--coral);
   text-transform: uppercase;
+  animation: title-wipe-in 0.7s var(--ease-wipe) 0.08s both;
 }
 
 .subpage-hero p {
   font-size: 18px;
   line-height: 1.66;
   color: var(--muted);
+  animation: reveal-fade-up 0.56s var(--ease-out) 0.16s both;
+}
+
+.subpage-banner-media img {
+  animation: image-settle-in 0.88s var(--ease-out) 0.18s both;
 }
 
 .pill-badge {
@@ -3119,12 +3252,14 @@ svg {
 /* Responsive */
 @media (max-width: 1024px) {
   .tana-guests-header {
+    width: 100%;
     flex-direction: column;
     align-items: flex-start;
   }
 
   .tana-guests-intro {
     margin-left: 0;
+    text-align: left;
     padding: 0;
   }
 
@@ -3430,6 +3565,55 @@ svg {
   }
 }
 
+/* Smooth button & control corners across the site */
+.tana-hero-register-btn,
+.tana-dark-cta,
+.tana-outline-cta,
+.btn-lime,
+.btn-outline,
+.reg-submit-btn {
+  border-radius: 10px;
+}
+
+.tana-trivandrum-tab,
+.tana-trivandrum-arrow-btn,
+.tana-quote-switch button,
+.seg-pill,
+.drawer-close,
+.tana-mobile-menu-btn,
+.reg-choice-box,
+.reg-choice-chip,
+.pill-badge {
+  border-radius: 8px;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea,
+.search-input-wrap input {
+  border-radius: 8px;
+}
+
+.tana-quote-top-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.tana-mascot-present {
+  width: 118px;
+}
+
+.tana-mascot-doctor {
+  width: 116px;
+}
+
+.tana-mascot-scroll {
+  width: 102px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -3441,12 +3625,20 @@ svg {
 
   [data-reveal],
   .tana-reveal-line,
+  .tana-guests-title,
   .tana-guests-intro,
   .tana-guest-card,
   .tana-guest-photo,
+  .tana-trivandrum-title,
+  .tana-trivandrum-sub,
+  .tana-trivandrum-head-actions,
+  .tana-trivandrum-tabs,
+  .tana-trivandrum-stage-media,
+  .tana-trivandrum-stage-media img,
   .tana-track-card,
   .tana-spotlight-swap,
   .tana-search-banner,
+  .tana-search-banner-media,
   .tana-banner-top-title,
   .tana-banner-mid-right,
   .tana-banner-bottom,
@@ -3456,6 +3648,15 @@ svg {
   .tana-coral-bottom,
   .tana-quote-block,
   .tana-event-spotlight,
+  .tana-venue-head h2,
+  .tana-venue-intro,
+  .tana-venue-info-card,
+  .tana-venue-photo,
+  .tana-venue-photo img,
+  .tana-venue-map-card,
+  .subpage-hero h1,
+  .subpage-hero p,
+  .subpage-banner-media img,
   .tana-faq-item,
   .tana-faq-big-title,
   .tana-faq-poster-frame,
@@ -3466,9 +3667,18 @@ svg {
   .tana-hero-wordmark,
   .tana-hero-char,
   .tana-hero-dancer,
-  .tana-hero-register-btn {
+  .tana-hero-register-btn,
+  .tana-mascot-wave,
+  .tana-mascot-explore,
+  .tana-mascot-banner,
+  .tana-mascot-namaste,
+  .tana-mascot-present,
+  .tana-mascot-doctor,
+  .tana-mascot-scroll,
+  .tana-footer-brand-mascot,
+  .tana-faq-title-footer .tana-mascot-inline {
     opacity: 1 !important;
     clip-path: none !important;
-    transform: none !important;
+    animation: none !important;
   }
 }

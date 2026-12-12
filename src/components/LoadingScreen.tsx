@@ -17,6 +17,9 @@ const STATIC_PRELOAD_ASSETS = [
   '/images/mascot/mascot-explore.png',
   '/images/mascot/mascot-search.png',
   '/images/mascot/mascot-laptop.png',
+  '/images/mascot/mascot-present.png',
+  '/images/mascot/mascot-doctor.png',
+  '/images/mascot/mascot-scroll.png',
 ];
 
 export function LoadingScreen({ onComplete }: LoadingScreenProps) {
