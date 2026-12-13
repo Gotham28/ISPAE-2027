@@ -1,52 +1,38 @@
+@font-face {
+  font-family: 'EB Garamond';
+  src: url('/fonts/eb-garamond.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Great Vibes';
+  src: url('/fonts/great-vibes.woff2') format('woff2');
+  font-display: swap;
+}
+
 :root {
-  --background: #ffffff;
-  --surface: #ffffff;
-  --surface-subtle: #f5f6f7;
-  --foreground: #14171a;
-  --muted: #555c63;
-  --border: #d8dadc;
-  --border-strong: #232524;
-
-  --cobalt-top: #335494;
-  --cobalt-mid: #3d60a3;
-  --cobalt-bottom: #2b4782;
-
-  --crimson-top: #4b0710;
-  --crimson-mid: #b8182b;
-  --crimson-bottom: #630914;
-  --crimson-deep: #47050c;
-  --crimson-ink: #1c0306;
-  --hero-gold: #ffd65c;
-  --hero-gold-hover: #ffe17d;
-
-  --lime-hero: #e3fc38;
-  --lime-editorial: #488200;
-  --lime-inline: #3f7300;
-  --lime-faq: #5c7c00;
-  --lime-ink: #172108;
-  --lime-sweep: #ecfe6c;
-
-  --coral: #ff4c3b;
-  --coral-text: #c62819;
-  --coral-soft: #e66a5e;
-  --gold-title: #8b6914;
-  --charcoal-btn: #2b2d2c;
-
-  --duotone-olive: #9ea714;
-  --duotone-lime: #6bc413;
-  --duotone-coral: #e85c4a;
-  --duotone-teal: #2094ad;
-  --duotone-amber: #c79a26;
-
-  --ring: #630914;
-
-  --font-display: 'Anton', sans-serif;
-  --font-body: 'Roboto', system-ui, -apple-system, sans-serif;
-
+  --background: #fff9ec;
+  --surface: #fffdf6;
+  --surface-subtle: #fbf1d9;
+  --foreground: #113c2f;
+  --muted: #52584b;
+  --border: #c29b513f;
+  --border-strong: #ac8239;
+  --crimson-bottom: #802522;
+  --crimson-ink: #4a1912;
+  --hero-gold: #ffdb91;
+  --lime-hero: #ffe2a5;
+  --lime-inline: #18503b;
+  --lime-ink: #33280e;
+  --coral: #802522;
+  --coral-text: #802522;
+  --coral-soft: #b87450;
+  --charcoal-btn: #133e31;
+  --ring: #922f1e;
+  --font-display: 'EB Garamond', Georgia, serif;
+  --font-script: 'Great Vibes', cursive;
+  --font-body: 'Roboto', system-ui, sans-serif;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-wipe: cubic-bezier(0.76, 0, 0.24, 1);
-  --dur-fast: 240ms;
-  --dur-medium: 540ms;
-  --dur-reveal: 760ms;
-  --shadow-float: 0 20px 50px rgba(15, 20, 26, 0.16);
+  --shadow-float: 0 16px 44px #51340914;
 }

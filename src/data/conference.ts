@@ -68,13 +68,11 @@ export const EVENT_2027 = {
   petVenue: 'Poovar Island Resort, Poovar',
   societyFull: 'Indian Society for Pediatric and Adolescent Endocrinology (ISPAE)',
   posterPath: '/images/ispae-2027-poster.jpg',
-  heroBgPath: '/images/hero-kovalam.jpg',
-  heroVideo1080Path: '/video/hero-varkala-1080.mp4',
-  heroVideo720Path: '/video/hero-varkala-720.mp4',
-  heroPosterPath: '/video/hero-varkala-poster.jpg',
+  heroVideoPath: '/video/keralam-beach.mp4',
+  heroPosterPath: '/video/keralam-beach.jpg',
   kathakaliPath: '/images/kathakali-hero.png',
   registrationStatus:
-    'Online registration and abstract submission for the 10th ISPAE Biennial Meeting 2027 (Keralam) will open soon. The 2026 Ahmedabad registration portal has closed.',
+    'Visit Registration for delegate details and Abstracts to submit research or check a decision.',
 } as const;
 
 export const SPOTLIGHT_TRACKS: SpotlightTrack[] = [
@@ -273,9 +271,9 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: 'registration-abstracts',
-    question: 'When do registration and abstract submissions open for 2027?',
+    question: 'How can I submit an abstract and check the decision?',
     answer:
-      'The 2026 Ahmedabad registration and accommodation portals on rxregistrations.com have closed. Links and fee slabs for 2027 Keralam will be announced on this portal once released.',
+      'Open Abstracts to submit your research. Save the private tracking code shown on your receipt. Choose Check status and enter that code to read feedback or submit a requested revision.',
   },
   {
     id: 'accommodation-guide',

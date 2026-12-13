@@ -69,6 +69,8 @@ export function WorkshopsPage({ initialTrackId = '' }: WorkshopsPageProps) {
         </div>
 
         <div
+          key={track.id}
+          className="selection-content"
           style={{
             background: 'var(--surface-subtle)',
             border: '1px solid var(--border)',
@@ -81,7 +83,7 @@ export function WorkshopsPage({ initialTrackId = '' }: WorkshopsPageProps) {
           <p style={{ marginTop: '8px', color: 'var(--muted)' }}>{track.subtitle}</p>
         </div>
 
-        <div className="session-list">
+        <div key={`sessions-${track.id}`} className="session-list selection-content">
           {track.segments.map((seg, i) => (
             <article key={i} className="session-row">
               <div className="session-time">{seg.time}</div>

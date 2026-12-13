@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Header, type PageView } from './components/Header';
 import { Footer } from './components/Footer';
-import { LoadingScreen } from './components/LoadingScreen';
+import { AbstractsPage } from './pages/AbstractsPage';
 import { HomePage } from './pages/HomePage';
 import { ProgrammePage } from './pages/ProgrammePage';
 import { WorkshopsPage } from './pages/WorkshopsPage';
@@ -12,6 +12,7 @@ import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { EVENT_2027, type LeadershipMessage } from './data/conference';
 import { useSectionReveal } from './hooks/useSectionReveal';
+import { transitionView } from './transitionView';
 
 const PATH_TO_VIEW: Record<string, PageView> = {
   '/': 'home',
@@ -19,6 +20,7 @@ const PATH_TO_VIEW: Record<string, PageView> = {
   '/workshops': 'workshops',
   '/faculty': 'faculty',
   '/venue': 'venue',
+  '/abstracts': 'abstracts',
   '/about': 'about',
   '/contact': 'contact',
 };
@@ -29,6 +31,7 @@ const VIEW_TO_PATH: Record<PageView, string> = {
   workshops: '/workshops',
   faculty: '/faculty',
   venue: '/venue',
+  abstracts: '/abstracts',
   about: '/about',
   contact: '/contact',
 };
@@ -41,81 +44,58 @@ function getInitialView(): PageView {
 export function App() {
   const [view, setView] = useState<PageView>(getInitialView);
   const [routeFilter, setRouteFilter] = useState<string>('');
-  const [posterModalOpen, setPosterModalOpen] = useState(false);
+  const poster = useRef<HTMLDialogElement>(null);
+  const letter = useRef<HTMLDialogElement>(null);
   const [activeMessage, setActiveMessage] = useState<LeadershipMessage | null>(null);
-  const [assetsLoaded, setAssetsLoaded] = useState(false);
-  const [showLoader, setShowLoader] = useState(true);
-  const [heroReady, setHeroReady] = useState<boolean>(false);
-
   useSectionReveal(view);
 
-  const handleLoaderComplete = useCallback(() => {
-    setAssetsLoaded(true);
-    window.setTimeout(() => setShowLoader(false), 480);
-  }, []);
-
   useEffect(() => {
-    if (!assetsLoaded || heroReady) return;
-    const reduceMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) {
-      setHeroReady(true);
-      return;
-    }
-    let raf1 = 0;
-    let raf2 = 0;
-    raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
-        setHeroReady(true);
+    const onPopState = (event: PopStateEvent) => {
+      const nextView = getInitialView();
+      poster.current?.close();
+      letter.current?.close();
+      transitionView(() => {
+        setView(nextView);
+        setRouteFilter(event.state?.filterQuery ?? '');
       });
-    });
-    return () => {
-      if (raf1) window.cancelAnimationFrame(raf1);
-      if (raf2) window.cancelAnimationFrame(raf2);
     };
-  }, [assetsLoaded, heroReady]);
-
-  useEffect(() => {
-    const onPopState = () => setView(getInitialView());
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  useEffect(() => {
-    if (!posterModalOpen && !activeMessage) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPosterModalOpen(false);
-        setActiveMessage(null);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [posterModalOpen, activeMessage]);
-
   const navigate = (nextView: PageView, filterQuery = '') => {
-    setView(nextView);
-    setRouteFilter(filterQuery);
     const nextPath = VIEW_TO_PATH[nextView];
-    if (window.location.pathname !== nextPath) {
-      window.history.pushState(null, '', nextPath);
+    if (nextView === view && filterQuery === routeFilter && window.location.pathname === nextPath) {
+      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      return;
     }
-    window.scrollTo(0, 0);
+    if (window.location.pathname === nextPath) {
+      window.history.replaceState({ filterQuery }, '', nextPath);
+    } else {
+      window.history.pushState({ filterQuery }, '', nextPath);
+    }
+    transitionView(() => {
+      setView(nextView);
+      setRouteFilter(filterQuery);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
   };
+
+  const openPoster = () => poster.current?.showModal();
 
   return (
     <div>
-      {showLoader && <LoadingScreen onComplete={handleLoaderComplete} />}
-      <Header currentView={view} onNavigate={navigate} heroReady={heroReady} />
+      <Header currentView={view} onNavigate={navigate} />
 
       <main key={view} className={view === 'home' ? undefined : 'view-enter'}>
         {view === 'home' && (
           <HomePage
-            heroReady={heroReady}
             onNavigate={navigate}
-            onOpenPoster={() => setPosterModalOpen(true)}
-            onOpenMessage={(msg) => setActiveMessage(msg)}
+            onOpenPoster={openPoster}
+            onOpenMessage={(msg) => {
+              setActiveMessage(msg);
+              letter.current?.showModal();
+            }}
           />
         )}
         {view === 'programme' && (
@@ -123,50 +103,50 @@ export function App() {
         )}
         {view === 'workshops' && <WorkshopsPage initialTrackId={routeFilter} />}
         {view === 'faculty' && <FacultyPage initialQuery={routeFilter} />}
+        {view === 'abstracts' && <AbstractsPage />}
         {view === 'venue' && <VenuePage />}
-        {view === 'about' && <AboutPage onOpenPoster={() => setPosterModalOpen(true)} />}
+        {view === 'about' && <AboutPage onOpenPoster={openPoster} />}
         {view === 'contact' && <ContactPage />}
       </main>
 
-      <Footer onNavigate={navigate} onOpenPoster={() => setPosterModalOpen(true)} />
+      <Footer onNavigate={navigate} onOpenPoster={openPoster} />
 
-      {posterModalOpen && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Official 2027 Conference Poster"
-          onClick={() => setPosterModalOpen(false)}
-        >
-          <div className="modal-card" style={{ maxWidth: '640px' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head">
-              <h3>{EVENT_2027.title} — Official Flyer</h3>
-              <button
-                type="button"
-                className="drawer-close"
-                aria-label="Close poster modal"
-                onClick={() => setPosterModalOpen(false)}
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <img
-              src={EVENT_2027.posterPath}
-              alt="10th ISPAE Biennial Meeting 2027 Official Flyer"
-              style={{ width: '100%', borderRadius: '0px' }}
-            />
+      <dialog
+        ref={poster}
+        className="modal-backdrop"
+        aria-label="Official 2027 Conference Poster"
+        onClick={() => poster.current?.close()}
+      >
+        <div className="modal-card" style={{ maxWidth: '640px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-head">
+            <h3>{EVENT_2027.title} — Official Flyer</h3>
+            <button
+              type="button"
+              className="drawer-close"
+              aria-label="Close poster modal"
+              onClick={() => poster.current?.close()}
+            >
+              <X size={20} />
+            </button>
           </div>
+          <img
+            src={EVENT_2027.posterPath}
+            loading="lazy"
+            width="1066"
+            height="1600"
+            alt="10th ISPAE Biennial Meeting 2027 Official Flyer"
+            style={{ width: '100%', height: 'auto' }}
+          />
         </div>
-      )}
+      </dialog>
 
-      {activeMessage && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Welcome message from ${activeMessage.name}`}
-          onClick={() => setActiveMessage(null)}
-        >
+      <dialog
+        ref={letter}
+        className="modal-backdrop"
+        aria-label={activeMessage ? `Welcome message from ${activeMessage.name}` : 'Welcome letter'}
+        onClick={() => letter.current?.close()}
+      >
+        {activeMessage && (
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <div>
@@ -179,7 +159,7 @@ export function App() {
                 type="button"
                 className="drawer-close"
                 aria-label="Close welcome letter"
-                onClick={() => setActiveMessage(null)}
+                onClick={() => letter.current?.close()}
               >
                 <X size={20} />
               </button>
@@ -191,8 +171,8 @@ export function App() {
               <p style={{ fontWeight: 600, marginTop: '6px' }}>{activeMessage.signOff}</p>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }

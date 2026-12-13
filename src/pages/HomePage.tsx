@@ -1,10 +1,9 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   ExternalLink,
   MapPin,
-  Minus,
   Plus,
   Search,
 } from 'lucide-react';
@@ -25,25 +24,14 @@ import { DAY_1_PROGRAMME, DAY_2_PROGRAMME, WORKSHOPS_2026 } from '../data/progra
 import type { PageView } from '../components/Header';
 
 interface HomePageProps {
-  heroReady: boolean;
   onNavigate: (view: PageView, query?: string) => void;
   onOpenPoster: () => void;
   onOpenMessage: (msg: LeadershipMessage) => void;
 }
 
-const GUEST_TINT_CLASSES = [
-  'tint-olive',
-  'tint-lime',
-  'tint-coral',
-  'tint-teal',
-  'tint-coral',
-  'tint-teal',
-  'tint-amber',
-  'tint-lime',
-];
-
-export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }: HomePageProps) {
+export function HomePage({ onNavigate, onOpenPoster, onOpenMessage }: HomePageProps) {
   const [placeIdx, setPlaceIdx] = useState(0);
+  const [photos, setPhotos] = useState({ current: 0, previous: 0 });
   const [leaderIdx, setLeaderIdx] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0].id);
@@ -53,8 +41,13 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
     [],
   );
 
-  const activePlace = KERALA_DESTINATIONS[placeIdx] ?? KERALA_DESTINATIONS[0];
   const leader = LEADERSHIP_MESSAGES[leaderIdx] ?? LEADERSHIP_MESSAGES[0];
+
+  const selectPlace = (idx: number) => {
+    setPlaceIdx(idx);
+    // Returning to the photo already underneath won't fire a second load event.
+    if (idx === photos.previous) setPhotos({ current: idx, previous: photos.current });
+  };
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -102,63 +95,53 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
 
   return (
     <>
-      <div className="tana-curtain-stage">
-        <Hero heroReady={heroReady} onRegister={() => onNavigate('contact')} />
-
-        {/* Section 2: Margin-to-Margin Compact Guest Portraits (Anchored directly underneath landing curtain) */}
-        <section
-          id="guests"
-          className="tana-section tana-shell"
-          data-reveal="guests"
-          aria-label="Invited guests and patrons"
-        >
-        <div className="tana-guests-header">
-          <h2 className="tana-guests-title">INVITED GUESTS</h2>
-          <p className="tana-guests-intro">
-            Patrons, advisors, organisers, and international faculty shaping pediatric endocrine
-            care — hover any portrait to preview details from our <strong>ispae2026.com</strong>{' '}
-            roster.
-          </p>
+      <Hero onNavigate={onNavigate} />
+      <section className="meeting-intro tana-shell" aria-label="Conference dates">
+        <div>
+          <p className="eyebrow">12–15 October 2027</p>
+          <h2>PET programme</h2>
+          <p>Pediatric Endocrinology Training at Poovar Island Resort, Poovar</p>
+          <button onClick={() => onNavigate('workshops')}>Explore training <ArrowRight size={16} /></button>
         </div>
-
-        <div className="tana-guests-layout">
-          <div className="tana-guests-grid">
-            {guests.map((person, idx) => (
-              <button
-                key={person.name}
-                type="button"
-                className={`tana-guest-card ${GUEST_TINT_CLASSES[idx % GUEST_TINT_CLASSES.length]}`}
-                style={{ '--item-idx': idx } as CSSProperties}
-                onClick={() => onNavigate('faculty', person.name)}
-                aria-label={`View ${person.name}, ${person.role}`}
-              >
-                {person.image && (
-                  <img src={person.image} alt={person.name} className="tana-guest-photo" />
-                )}
-                <span className="tana-guest-wash" aria-hidden="true" />
-                <span className="tana-guest-hover-scrim" aria-hidden="true" />
-                <span className="tana-guest-hover-role" aria-hidden="true">
-                  {person.role}
-                </span>
-                <strong className="tana-guest-hover-name" aria-hidden="true">
-                  {person.name}
-                </strong>
-              </button>
-            ))}
-          </div>
-
-          <div className="tana-guests-mascot-col" aria-hidden="true">
-            <img
-              src="/images/mascot/mascot-wave.png"
-              alt=""
-              className="tana-mascot-figure tana-mascot-wave"
-            />
-          </div>
+        <div>
+          <p className="eyebrow">15–17 October 2027</p>
+          <h2>Biennial meeting</h2>
+          <p>Hotel Udayasamudra, Kovalam, Thiruvananthapuram</p>
+          <button onClick={() => onNavigate('venue')}>Plan your visit <ArrowRight size={16} /></button>
         </div>
-        </section>
-      </div>
+        <div>
+          <p className="eyebrow">Scientific programme</p>
+          <h2>Abstracts</h2>
+          <p>Submit your research or check a reviewer’s decision.</p>
+          <button onClick={() => onNavigate('abstracts')}>Submit abstract <ArrowRight size={16} /></button>
+        </div>
+      </section>
+      <section id="guests" className="tana-section tana-shell" data-reveal="guests">
+        <p className="eyebrow">2026 reference roster</p>
+        <h2>Faculty &amp; leadership</h2>
+        <p>The 2027 faculty will be announced here.</p>
 
-      {/* Section 3: Things To Do in Trivandrum */}
+        <div className="tana-guests-grid">
+          {guests.map((person) => (
+            <button
+              key={person.name}
+              type="button"
+              className="tana-guest-card"
+              onClick={() => onNavigate('faculty', person.name)}
+              aria-label={`View ${person.name}, ${person.role}`}
+            >
+              {person.image && (
+                <img src={person.image} alt={person.name} loading="lazy" className="tana-guest-photo" />
+              )}
+              <strong className="guest-name" aria-hidden="true">
+                {person.name}
+              </strong>
+              <span>{person.role}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section
         className="tana-section tana-shell"
         data-reveal="trivandrum"
@@ -166,19 +149,13 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
       >
         <div className="tana-trivandrum-head">
           <div>
-            <h2 className="tana-trivandrum-title">THINGS TO DO IN TRIVANDRUM</h2>
+            <h2 className="tana-trivandrum-title">Explore Thiruvananthapuram</h2>
             <p className="tana-trivandrum-sub">
               Curated coastal landmarks, tranquil backwaters, royal palaces, and Western Ghats
               escapes around Kovalam and Thiruvananthapuram for ISPAE 2027 delegates.
             </p>
           </div>
           <div className="tana-trivandrum-head-actions">
-            <img
-              src="/images/mascot/mascot-explore.png"
-              alt=""
-              aria-hidden="true"
-              className="tana-mascot-inline tana-mascot-explore"
-            />
             <button
               type="button"
               className="tana-outline-cta"
@@ -199,7 +176,7 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
                 role="tab"
                 aria-selected={active}
                 className={`tana-trivandrum-tab ${active ? 'is-active' : ''}`}
-                onClick={() => setPlaceIdx(idx)}
+                onClick={() => selectPlace(idx)}
               >
                 <span className="tabular">0{idx + 1}</span>
                 <span>{place.category}</span>
@@ -208,37 +185,56 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
           })}
         </div>
 
-        <article key={activePlace.id} className="tana-trivandrum-stage">
+        <article className="tana-trivandrum-stage">
           <div className="tana-trivandrum-stage-media">
-            <img src={activePlace.image} alt={activePlace.name} />
+            {/* Keep the last photo underneath until the selected one has loaded and faded in. */}
+            {KERALA_DESTINATIONS.map((place, idx) =>
+              (idx === placeIdx || idx === photos.current || idx === photos.previous) && (
+                <img
+                  key={place.id}
+                  className={idx === photos.current ? 'is-current' : undefined}
+                  src={place.image}
+                  alt={place.name}
+                  loading="lazy"
+                  aria-hidden={idx !== photos.current}
+                  onLoad={() => {
+                    if (idx === placeIdx) setPhotos({ current: idx, previous: photos.current });
+                  }}
+                />
+              )
+            )}
           </div>
 
           <div className="tana-trivandrum-stage-body">
-            <div className="tana-trivandrum-meta">
-              <span className="tana-trivandrum-cat">{activePlace.category}</span>
-              <span className="tana-trivandrum-dist">
-                <MapPin size={14} aria-hidden="true" />
-                {activePlace.distance}
-              </span>
+            <div className="switch-panels">
+              {KERALA_DESTINATIONS.map((place, idx) => (
+                <div key={place.id} aria-hidden={idx !== placeIdx}>
+                  <div className="tana-trivandrum-meta">
+                    <span className="tana-trivandrum-cat">{place.category}</span>
+                    <span className="tana-trivandrum-dist">
+                      <MapPin size={14} aria-hidden="true" />
+                      {place.distance}
+                    </span>
+                  </div>
+                  <h3>{place.name}</h3>
+                  <p>{place.description}</p>
+                  <dl className="tana-trivandrum-details">
+                    <div>
+                      <dt>Distance from Hotel</dt>
+                      <dd>{place.distanceFromHotel}</dd>
+                    </div>
+                    <div>
+                      <dt>What to See</dt>
+                      <dd>{place.whatToSee}</dd>
+                    </div>
+                    <div>
+                      <dt>How to Get There</dt>
+                      <dd>{place.howToGetThere}</dd>
+                    </div>
+                  </dl>
+                </div>
+              ))}
             </div>
-
-            <h3>{activePlace.name}</h3>
-            <p>{activePlace.description}</p>
-
-            <dl className="tana-trivandrum-details">
-              <div>
-                <dt>Distance from Hotel</dt>
-                <dd>{activePlace.distanceFromHotel}</dd>
-              </div>
-              <div>
-                <dt>What to See</dt>
-                <dd>{activePlace.whatToSee}</dd>
-              </div>
-              <div>
-                <dt>How to Get There</dt>
-                <dd>{activePlace.howToGetThere}</dd>
-              </div>
-            </dl>
 
             <div className="tana-trivandrum-controls">
               <div className="tana-trivandrum-arrows">
@@ -246,11 +242,7 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
                   type="button"
                   className="tana-trivandrum-arrow-btn"
                   aria-label="Previous place"
-                  onClick={() =>
-                    setPlaceIdx(
-                      (prev) => (prev - 1 + KERALA_DESTINATIONS.length) % KERALA_DESTINATIONS.length,
-                    )
-                  }
+                  onClick={() => selectPlace((placeIdx + KERALA_DESTINATIONS.length - 1) % KERALA_DESTINATIONS.length)}
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
                 </button>
@@ -261,9 +253,7 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
                   type="button"
                   className="tana-trivandrum-arrow-btn"
                   aria-label="Next place"
-                  onClick={() =>
-                    setPlaceIdx((prev) => (prev + 1) % KERALA_DESTINATIONS.length)
-                  }
+                  onClick={() => selectPlace((placeIdx + 1) % KERALA_DESTINATIONS.length)}
                 >
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
@@ -273,40 +263,11 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
         </article>
       </section>
 
-      {/* Section 4: Full-Width Search Banner (Generated Auditorium Dark Backdrop) */}
       <section className="tana-section tana-shell" data-reveal="banner" aria-label="Search sessions and faculty">
         <div className="tana-search-banner">
-          <div className="tana-search-banner-media" aria-hidden="true">
-            <img
-              src="/images/generated/banner-search.jpg"
-              alt=""
-              className="tana-search-banner-bg"
-            />
-          </div>
-
-          <h2 className="tana-banner-top-title">UNCOVER EVERY SESSION</h2>
-
-          <div className="tana-banner-mid-right">
-            <img
-              src="/images/mascot/mascot-search.png"
-              alt=""
-              aria-hidden="true"
-              className="tana-mascot-banner"
-            />
-            <span>
-              SEARCH
-              <br />
-              FACULTY &amp; TOPICS
-            </span>
-          </div>
-
+          <p className="eyebrow">2026 archive</p>
+          <h2>Find a session or speaker</h2>
           <div className="tana-banner-bottom">
-            <div className="tana-banner-suits">
-              FIND YOUR
-              <br />
-              SESSION —
-            </div>
-
             <div className="tana-banner-search-wrap">
               <div className="tana-banner-input-box">
                 <Search size={18} />
@@ -339,46 +300,33 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
         </div>
       </section>
 
-      {/* Section 5: Leadership Quote */}
       <section className="tana-section tana-shell" data-reveal="experience" aria-label="Welcome message from organising leadership">
         <div className="tana-experience-grid">
-          <div className="tana-experience-left">
-            <h2 className="tana-coral-over tana-coral-top">FROM OUR</h2>
-            <div className="tana-portrait-placeholder">
-              <img
-                src="/images/generated/testimonial-portrait.jpg"
-                alt="Editorial black-and-white portrait representing ISPAE organising leadership"
-              />
-            </div>
-            <div className="tana-coral-over tana-coral-bottom" aria-hidden="true">
-              ORGANISING
-              <br />
-              LEADERSHIP
-            </div>
+          <div className="switch-panels">
+            {LEADERSHIP_MESSAGES.map((item, idx) => (
+              <img key={item.id} className="leader-portrait" src={item.image} alt={item.name} aria-hidden={idx !== leaderIdx} />
+            ))}
           </div>
-
-          <div className="tana-experience-right tana-experience-quote-center">
+          <div className="tana-experience-right">
             <div className="tana-quote-block">
-              <div className="tana-quote-top-row">
-                <span className="tana-quote-mark" aria-hidden="true">
-                  “
-                </span>
-                <img
-                  src="/images/mascot/mascot-present.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="tana-mascot-inline tana-mascot-present"
-                />
+              <p className="eyebrow">2026 welcome letters</p>
+              <h2>From the organisers</h2>
+              <div className="switch-panels">
+                {LEADERSHIP_MESSAGES.map((item, idx) => (
+                  <div key={item.id} aria-hidden={idx !== leaderIdx}>
+                    <p className="tana-quote-body">{item.paragraphs[1]}</p>
+                    <span className="tana-quote-author">— {item.name}, {item.role}</span>
+                  </div>
+                ))}
               </div>
-              <p className="tana-quote-body">{leader.paragraphs[1]}</p>
               <div className="tana-quote-meta-row">
-                <span className="tana-quote-author">— {leader.name}, {leader.role}</span>
                 <div className="tana-quote-switch">
                   {LEADERSHIP_MESSAGES.map((item, idx) => (
                     <button
                       key={item.id}
                       type="button"
                       className={idx === leaderIdx ? 'is-active' : ''}
+                      aria-pressed={idx === leaderIdx}
                       onClick={() => setLeaderIdx(idx)}
                     >
                       {item.name}
@@ -394,23 +342,16 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
         </div>
       </section>
 
-      {/* Section 6: About the Venue + Interactive Map */}
       <section className="tana-section tana-shell" data-reveal="venue" aria-label="About the venue">
         <div className="tana-venue-head">
           <div>
-            <h2 className="tana-gold-title">ABOUT THE VENUE</h2>
+            <h2 className="tana-gold-title">The conference venue</h2>
             <p className="tana-venue-intro">
               Set along Samudra Beach in Kovalam and the tranquil Neyyar estuary in Poovar,
               Keralam hosts both the <strong>{EVENT_2027.title}</strong> and the residential{' '}
               <strong>{EVENT_2027.petTitle}</strong>.
             </p>
           </div>
-          <img
-            src="/images/mascot/mascot-namaste.png"
-            alt=""
-            aria-hidden="true"
-            className="tana-mascot-inline tana-mascot-namaste"
-          />
         </div>
 
         <div className="tana-venue-grid">
@@ -471,26 +412,17 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
         </div>
       </section>
 
-      {/* Section 7: Frequent Questions (No photo) */}
       <section className="tana-section tana-shell" data-reveal="faq" aria-label="Frequently asked questions">
         <div className="tana-faq-grid tana-faq-no-image">
           <div className="tana-faq-title-col">
             <h2 className="tana-faq-big-title">
-              FREQUENT
-              <br />
-              QUESTIONS
+              Frequently asked questions
             </h2>
             <p className="tana-faq-sub">
               Key dates, venue logistics, workshop tracks, and 2026 reference archives for delegates
               planning their trip to Keralam.
             </p>
             <div className="tana-faq-title-footer">
-              <img
-                src="/images/mascot/mascot-laptop.png"
-                alt=""
-                aria-hidden="true"
-                className="tana-mascot-inline"
-              />
               <button
                 type="button"
                 className="tana-faq-flyer-link"
@@ -502,13 +434,12 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
           </div>
 
           <div className="tana-faq-list">
-            {FAQ_ITEMS.map((item, idx) => {
+            {FAQ_ITEMS.map((item) => {
               const isOpen = openFaqId === item.id;
               return (
                 <div
                   key={item.id}
                   className={`tana-faq-item ${isOpen ? 'is-open' : ''}`}
-                  style={{ '--item-idx': idx } as CSSProperties}
                 >
                   <button
                     type="button"
@@ -517,9 +448,7 @@ export function HomePage({ heroReady, onNavigate, onOpenPoster, onOpenMessage }:
                     onClick={() => setOpenFaqId(isOpen ? '' : item.id)}
                   >
                     <span>{item.question}</span>
-                    <span className="tana-faq-icon" aria-hidden="true">
-                      {isOpen ? <Minus size={18} /> : <Plus size={18} />}
-                    </span>
+                    <Plus className="tana-faq-icon" size={18} aria-hidden="true" />
                   </button>
                   <div
                     className={`tana-faq-answer-wrap ${isOpen ? 'is-open' : ''}`}

@@ -54,6 +54,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
                 PET &amp; Clinical Workshops
               </button>
             </li>
+            <li><button type="button" onClick={() => onNavigate('abstracts')}>Abstracts</button></li>
             <li>
               <button type="button" onClick={() => onNavigate('faculty')}>
                 Faculty &amp; Committee
@@ -89,7 +90,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
         </div>
 
         <div className="tana-footer-col" style={{ '--item-idx': 3 } as CSSProperties}>
-          <h3>Connect</h3>
+          <h3>2026 secretariat</h3>
           <ul>
             <li>
               <a href={`mailto:${SECRETARIAT_CONTACT.secretariat2026.email}`}>
@@ -111,8 +112,8 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
 
       <div className="tana-footer-scenic">
         <img
-          src="/images/footer-bg.jpg"
-          alt="Kerala backwaters houseboat, palm canopy, and Chinese fishing nets at dawn"
+          src="/images/ispae-2027-poster.jpg" loading="lazy"
+          alt="Kerala backwaters at sunset"
           className="tana-footer-scenic-img"
         />
 

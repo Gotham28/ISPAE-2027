@@ -29,7 +29,7 @@ export function FacultyPage({ initialQuery = '' }: FacultyPageProps) {
     Boolean(qLower) && name.toLowerCase().includes(qLower);
 
   return (
-    <div className="tana-shell">
+    <div className="tana-shell faculty-page">
       <section className="subpage-hero">
         <div className="subpage-hero-grid">
           <div>

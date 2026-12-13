@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Landmark, Printer } from 'lucide-react';
 import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
+import { transitionView } from '../transitionView';
 
 const REGISTRATION_CATEGORIES = [
   'ISPAE Member',
@@ -24,11 +25,15 @@ export function ContactSection() {
   const [membershipNo, setMembershipNo] = useState('');
   const [dietary, setDietary] = useState<'Veg' | 'Non Veg'>('Veg');
   const [submitted, setSubmitted] = useState(false);
+  const formCard = useRef<HTMLDivElement>(null);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !contactNo.trim()) return;
-    setSubmitted(true);
+    transitionView(() => {
+      setSubmitted(true);
+      formCard.current?.scrollIntoView({ block: 'start' });
+    });
   };
 
   const resetForm = () => {
@@ -64,7 +69,7 @@ export function ContactSection() {
 
   return (
     <section className="tana-section tana-shell" aria-label="ISPAE 2027 delegate registration form">
-      <div className="reg-form-card">
+      <div className="reg-form-card" ref={formCard}>
         <div className="reg-form-banner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
             <img
@@ -139,7 +144,7 @@ export function ContactSection() {
                 <Printer size={16} aria-hidden="true" />
                 <span>Print Receipt</span>
               </button>
-              <button type="button" className="btn-outline" onClick={resetForm}>
+              <button type="button" className="btn-outline" onClick={() => transitionView(resetForm)}>
                 Register Another Delegate
               </button>
             </div>

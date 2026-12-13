@@ -29,7 +29,7 @@ export function VenuePage() {
       </section>
 
       <section className="tana-section" style={{ paddingTop: '48px' }}>
-        <div className="portrait-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+        <div className="portrait-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))' }}>
           <div className="portrait-card">
             <div className="portrait-photo" style={{ aspectRatio: '16 / 10' }}>
               <img
@@ -75,7 +75,7 @@ export function VenuePage() {
 
       <section className="tana-section" style={{ paddingTop: 0 }}>
         <h2 className="section-h2">Discover Thiruvananthapuram &amp; Keralam</h2>
-        <div className="portrait-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+        <div className="portrait-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
           {KERALA_DESTINATIONS.map((dest) => (
             <article
               key={dest.id}
@@ -143,7 +143,7 @@ export function VenuePage() {
 
       <section className="tana-section" style={{ paddingTop: 0 }}>
         <h2 className="section-h2">2026 Travel Itineraries (ispae2026.com Reference)</h2>
-        <div className="roster-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
+        <div className="roster-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))' }}>
           {TRAVEL_ITINERARIES_2026_REF.map((item) => (
             <a
               key={item.id}

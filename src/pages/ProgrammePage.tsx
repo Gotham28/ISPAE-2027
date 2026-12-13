@@ -154,6 +154,7 @@ export function ProgrammePage({ onNavigate, initialQuery = '' }: ProgrammePagePr
               key={id}
               type="button"
               className={`seg-pill ${category === id ? 'is-active' : ''}`}
+              aria-pressed={category === id}
               style={{ padding: '7px 14px', fontSize: '13px' }}
               onClick={() => setCategory(id)}
             >
@@ -162,7 +163,7 @@ export function ProgrammePage({ onNavigate, initialQuery = '' }: ProgrammePagePr
           ))}
         </div>
 
-        <div className="session-list">
+        <div key={`${day}-${category}`} className="session-list selection-content">
           {filtered.length === 0 ? (
             <div className="session-row">
               <div className="session-time">No matches</div>

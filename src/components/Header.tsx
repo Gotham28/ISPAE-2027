@@ -1,30 +1,27 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Menu, TreePalm, X } from 'lucide-react';
 
-export type PageView = 'home' | 'programme' | 'workshops' | 'faculty' | 'venue' | 'about' | 'contact';
+export type PageView = 'home' | 'programme' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'contact';
 
 interface HeaderProps {
   currentView: PageView;
   onNavigate: (view: PageView) => void;
-  heroReady?: boolean;
 }
 
 const NAV_ITEMS: { view: PageView; label: string }[] = [
-  { view: 'home', label: 'HOME' },
-  { view: 'programme', label: 'PROGRAMME' },
-  { view: 'workshops', label: 'WORKSHOPS' },
-  { view: 'faculty', label: 'FACULTY' },
-  { view: 'venue', label: 'VENUE' },
-  { view: 'about', label: 'ABOUT' },
-  { view: 'contact', label: 'REGISTER' },
+  { view: 'home', label: 'Home' },
+  { view: 'about', label: 'About' },
+  { view: 'programme', label: 'Programme' },
+  { view: 'workshops', label: 'PET & Workshops' },
+  { view: 'faculty', label: 'Faculty' },
+  { view: 'abstracts', label: 'Abstracts' },
+  { view: 'venue', label: 'Venue & Travel' },
 ];
 
-export function Header({ currentView, onNavigate, heroReady = true }: HeaderProps) {
+export function Header({ currentView, onNavigate }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const closeRef = useRef<HTMLButtonElement | null>(null);
-  const wasOpenRef = useRef(false);
+  const drawer = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (currentView !== 'home') {
@@ -52,31 +49,13 @@ export function Header({ currentView, onNavigate, heroReady = true }: HeaderProp
   }, [currentView]);
 
   useEffect(() => {
-    if (mobileOpen) {
-      wasOpenRef.current = true;
-      closeRef.current?.focus();
-    } else if (wasOpenRef.current) {
-      wasOpenRef.current = false;
-      triggerRef.current?.focus();
-    }
-  }, [mobileOpen]);
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [mobileOpen]);
+    const closeDrawer = () => drawer.current?.close();
+    window.addEventListener('popstate', closeDrawer);
+    return () => window.removeEventListener('popstate', closeDrawer);
+  }, []);
 
   const go = (view: PageView) => {
-    setMobileOpen(false);
+    drawer.current?.close();
     onNavigate(view);
   };
 
@@ -86,16 +65,19 @@ export function Header({ currentView, onNavigate, heroReady = true }: HeaderProp
     <>
       <header
         className={`tana-header ${isHeroOverlay ? (scrolledPastHero ? 'is-scrolled' : 'is-overlay') : 'is-solid'}`}
-        data-hero-ready={heroReady ? 'true' : 'false'}
       >
         <div className="tana-header-inner">
+          <button className="brand" onClick={() => go('home')} aria-label="ISPAE 2027 home">
+            <TreePalm size={38} strokeWidth={1.4} />
+            <span>ISPAE 2027<small>10th Biennial Meeting</small></span>
+          </button>
           <nav className="tana-nav" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item, idx) => (
+            {NAV_ITEMS.map((item) => (
               <button
                 key={item.view}
                 type="button"
                 className={`tana-nav-link ${currentView === item.view ? 'is-active' : ''}`}
-                style={{ '--nav-idx': idx } as CSSProperties}
+                aria-current={currentView === item.view ? 'page' : undefined}
                 onClick={() => go(item.view)}
               >
                 {item.label}
@@ -103,21 +85,19 @@ export function Header({ currentView, onNavigate, heroReady = true }: HeaderProp
             ))}
           </nav>
 
+          <button className="gold-button" onClick={() => go('contact')}>
+            Register now <ArrowRight size={16} />
+          </button>
           <div className="tana-mobile-bar">
             <button
-              type="button"
-              className="tana-mobile-brand"
-              onClick={() => go('home')}
-            >
-              ISPAE 2027 · KERALAM
-            </button>
-            <button
-              ref={triggerRef}
               type="button"
               className="tana-mobile-menu-btn"
               aria-label="Open navigation menu"
               aria-expanded={mobileOpen}
-              onClick={() => setMobileOpen(true)}
+              onClick={() => {
+                drawer.current?.showModal();
+                setMobileOpen(true);
+              }}
             >
               <Menu size={20} />
             </button>
@@ -125,50 +105,48 @@ export function Header({ currentView, onNavigate, heroReady = true }: HeaderProp
         </div>
       </header>
 
-      {mobileOpen && (
-        <div
-          className="drawer-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile navigation"
-          onClick={() => setMobileOpen(false)}
-        >
-          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="drawer-top">
-              <span style={{ fontFamily: 'var(--font-display)', fontSize: '26px', color: 'var(--coral)' }}>
-                ISPAE 2027
-              </span>
-              <button
-                ref={closeRef}
-                type="button"
-                className="drawer-close"
-                aria-label="Close navigation menu"
-                onClick={() => setMobileOpen(false)}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <ul className="drawer-list">
-              {NAV_ITEMS.map((item) => (
-                <li key={item.view}>
-                  <button
-                    type="button"
-                    className={currentView === item.view ? 'is-active' : ''}
-                    onClick={() => go(item.view)}
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-
-            <p className="drawer-footer-meta">
-              15–17 Oct 2027 · Kovalam · PET 12–15 Oct at Poovar · Hosted by KAPE &amp; IAP TVM
-            </p>
+      <dialog
+        ref={drawer}
+        className="drawer-backdrop"
+        aria-label="Mobile navigation"
+        onClose={() => setMobileOpen(false)}
+        onClick={() => drawer.current?.close()}
+      >
+        <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+          <div className="drawer-top">
+            <span style={{ fontFamily: 'var(--font-display)', fontSize: '26px', color: 'var(--coral)' }}>
+              ISPAE 2027
+            </span>
+            <button
+              type="button"
+              className="drawer-close"
+              aria-label="Close navigation menu"
+              onClick={() => drawer.current?.close()}
+            >
+              <X size={20} />
+            </button>
           </div>
+
+          <ul className="drawer-list">
+            {NAV_ITEMS.map((item) => (
+              <li key={item.view}>
+                <button
+                  type="button"
+                  className={currentView === item.view ? 'is-active' : ''}
+                  onClick={() => go(item.view)}
+                >
+                  {item.label}
+                </button>
+              </li>
+            ))}
+            <li><button type="button" onClick={() => go('contact')}>Registration &amp; contact</button></li>
+          </ul>
+
+          <p className="drawer-footer-meta">
+            15–17 Oct 2027 · Kovalam · PET 12–15 Oct at Poovar · Hosted by KAPE &amp; IAP TVM
+          </p>
         </div>
-      )}
+      </dialog>
     </>
   );
 }

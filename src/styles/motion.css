@@ -1,0 +1,220 @@
+/* Stable geometry while switching between differently sized passages. */
+.switch-panels {
+  display: grid;
+}
+
+.switch-panels > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.switch-panels > [aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.tana-trivandrum-stage-media {
+  isolation: isolate;
+}
+
+.tana-trivandrum-stage-media .is-current {
+  z-index: 1;
+}
+
+.tana-faq-trigger[aria-expanded="true"] .tana-faq-icon path:last-child {
+  opacity: 0;
+}
+
+.tana-faq-item.is-open {
+  background: var(--surface);
+  box-shadow: 0 6px 20px #6747070b;
+}
+
+.reg-form-card,
+:where(button, input, textarea, a) {
+  scroll-margin-top: 120px;
+}
+
+:is(.form-field, .search-input-wrap) :is(input, textarea, select):focus,
+.tana-banner-input-box:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 4px #c59a4426;
+}
+
+@media (hover: hover) {
+  .tana-nav-link:hover::after {
+    opacity: .62;
+    transform: scaleX(1);
+  }
+
+  :is(.gold-button, .glass-button):hover {
+    box-shadow: 0 4px 18px #ffcd7155;
+  }
+
+  :is(.seg-pill, .tana-trivandrum-tab, .tana-quote-switch button):hover:not(.is-active),
+  :is(.reg-choice-chip, .reg-choice-box):hover:not(.is-selected),
+  .drawer-close:hover,
+  .tana-faq-trigger:hover {
+    color: var(--coral);
+    box-shadow: inset 0 0 0 1px #be923552;
+  }
+
+  .tana-guest-card:hover, a.portrait-card:hover {
+    box-shadow: var(--shadow-float);
+  }
+
+  .meeting-intro button:hover,
+  .tana-footer-columns :is(button, a):hover,
+  .drawer-list button:hover {
+    color: var(--coral);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .video-control:hover {
+    background: #102e26dd;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --quick: 160ms;
+    --settle: 280ms;
+    --flow: 420ms;
+  }
+
+  /* Keep the navigation in place as the two page snapshots dissolve. */
+  .tana-header {
+    view-transition-name: navigation;
+  }
+
+  ::view-transition-group(root),
+  ::view-transition-group(navigation) {
+    animation-duration: 320ms;
+    animation-timing-function: ease-in-out;
+  }
+
+  @supports not (view-transition-name: none) {
+    main {
+      animation: enter-content var(--settle) var(--ease-out);
+    }
+  }
+
+  .tana-hero .tana-shell > * {
+    animation: enter-content var(--flow) var(--ease-out) backwards;
+  }
+  .tana-hero h1 { animation-delay: 35ms; }
+  .tana-hero .society { animation-delay: 65ms; }
+  .tana-hero .meeting-facts { animation-delay: 90ms; }
+  .tana-hero .hero-actions, .tana-hero .hosts { animation-delay: 115ms; }
+
+  :is([data-reveal], .meeting-intro, .view-enter .tana-section) {
+    transition: opacity var(--flow) ease-out, translate 520ms var(--ease-out);
+  }
+
+  [data-pending-reveal] {
+    opacity: .35;
+    translate: 0 12px;
+    transition: none;
+  }
+
+  .selection-content, .tana-search-results {
+    animation: enter-content var(--settle) var(--ease-out);
+  }
+
+  .switch-panels > * {
+    transition: opacity 220ms ease-out 90ms, translate var(--settle) var(--ease-out) 90ms;
+  }
+
+  .switch-panels > [aria-hidden="true"] {
+    translate: 0 -4px;
+    transition: opacity 130ms ease-in, translate 130ms ease-in, visibility 130ms;
+  }
+
+  .tana-trivandrum-stage-media .is-current {
+    animation: fade-photo var(--flow) ease-out;
+  }
+
+  .tana-faq-answer-wrap {
+    opacity: 0;
+    transition: grid-template-rows 320ms var(--ease-out), opacity var(--quick) ease;
+  }
+  .tana-faq-answer-wrap.is-open {
+    opacity: 1;
+    transition-delay: 0ms, 65ms;
+  }
+  .tana-faq-icon path {
+    transition: opacity var(--quick) ease;
+  }
+  .tana-faq-icon, .tana-nav-link::after {
+    transition: opacity var(--quick) ease, transform var(--settle) var(--ease-out);
+  }
+  .tana-faq-trigger[aria-expanded="true"] .tana-faq-icon {
+    transform: rotate(180deg);
+  }
+
+  :is(button, a, .reg-choice-chip, .reg-choice-box, .tana-faq-item, input, textarea, select, .tana-banner-input-box) {
+    transition:
+      color var(--quick) ease,
+      background-color var(--quick) ease,
+      border-color var(--quick) ease,
+      box-shadow var(--settle) ease,
+      translate var(--settle) var(--ease-out),
+      scale var(--quick) var(--ease-out);
+  }
+
+  :is(button, a, .reg-choice-box, .reg-choice-chip):active {
+    scale: .985;
+    transition-duration: 90ms;
+  }
+
+  :is(.meeting-intro, .gold-button, .tana-faq-flyer-link, .tana-quote-switch) .lucide-arrow-right {
+    transition: translate var(--settle) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    :is(.gold-button, .glass-button, .btn-lime, .btn-outline, .tana-dark-cta,
+        .tana-outline-cta, .tana-trivandrum-arrow-btn, .tana-footer-icon-btn):hover {
+      translate: 0 -2px;
+    }
+
+    .tana-guest-card:hover, a.portrait-card:hover {
+      translate: 0 -3px;
+    }
+
+    :is(.meeting-intro button, .gold-button, .tana-faq-flyer-link, .tana-quote-switch button):hover .lucide-arrow-right {
+      translate: 3px 0;
+    }
+  }
+
+  /* Keep closing dialogs in the top layer until the backdrop has faded. */
+  dialog {
+    opacity: 0;
+    transition: opacity 220ms ease, display 240ms allow-discrete, overlay 240ms allow-discrete;
+  }
+  dialog[open] { opacity: 1; }
+  .drawer-panel, .modal-card {
+    transition: transform 230ms ease-in;
+  }
+  .drawer-panel { transform: translateX(100%); }
+  .modal-card { transform: translateY(8px) scale(.99); }
+  dialog[open] :is(.drawer-panel, .modal-card) {
+    transform: none;
+    transition: transform 310ms var(--ease-out);
+  }
+
+  @starting-style {
+    dialog[open] { opacity: 0; }
+    dialog[open] .drawer-panel { transform: translateX(100%); }
+    dialog[open] .modal-card { transform: translateY(12px) scale(.985); }
+  }
+}
+
+@keyframes enter-content {
+  from { opacity: .45; translate: 0 7px; }
+}
+
+@keyframes fade-photo {
+  from { opacity: 0; }
+}
