@@ -4,6 +4,10 @@ import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { neon } from '@neondatabase/serverless';
 
+// Registration is closed until the organisers approve fees, payment and policy (P0.1).
+// Temporary server constant; moves to event config in P0.2.
+const REGISTRATION_OPEN = false;
+
 const ALLOWED_CATEGORIES = new Set([
   'ISPAE Member',
   'Non ISPAE Member',
@@ -64,6 +68,17 @@ export async function handleRegistrationRequest(
   next: () => void,
 ) {
   const url = (req.url || '').split('?')[0];
+
+  if (!REGISTRATION_OPEN) {
+    if (url === '/api/health/db' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+    if (url === '/api/register' && (req.method === 'GET' || req.method === 'POST')) {
+      sendJson(res, 503, { error: 'Registration is not open yet.' });
+      return;
+    }
+  }
 
   if (url === '/api/health/db' && req.method === 'GET') {
     try {

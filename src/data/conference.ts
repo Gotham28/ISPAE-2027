@@ -72,7 +72,7 @@ export const EVENT_2027 = {
   heroPosterPath: '/video/keralam-beach.jpg',
   kathakaliPath: '/images/kathakali-hero.png',
   registrationStatus:
-    'Visit Registration for delegate details and Abstracts to submit research or check a decision.',
+    'Registration for the 10th ISPAE Biennial Meeting 2027 will open soon. Details will be published here.',
 } as const;
 
 export const SPOTLIGHT_TRACKS: SpotlightTrack[] = [
@@ -485,21 +485,5 @@ export const SECRETARIAT_CONTACT = {
     line1: 'KAPE & IAP TVM (Thiruvananthapuram, Keralam)',
     line2: 'Hotel Udayasamudra, Kovalam · Poovar Island Resort, Poovar',
     line3: '12–17 October 2027',
-  },
-  secretariat2026: {
-    heading: '2026 Reference Conference Secretariat',
-    lead: 'Dr. Shalmi Mehta',
-    address: 'Endokids Clinic, 7th Floor, Golden Icon Building, Satellite, Ahmedabad',
-    phones: ['+91 9687626360', '+91 9879117540'],
-    email: 'ispae2026@gmail.com',
-    facebook: 'https://www.facebook.com/share/1788wHJRV8/',
-  },
-  manager2026: {
-    heading: 'Managed By (2026 Reference)',
-    company: 'Rx Events Pvt Ltd',
-    address: '401, Shyamak Complex, Opp. Sahjanand College, Ambawadi, Ahmedabad, Gujarat 380015',
-    phone: '+91 9099331371',
-    email: 'contact@rxevents.co.in',
-    website: 'https://rxevents.co.in',
   },
 };

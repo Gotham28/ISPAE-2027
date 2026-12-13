@@ -1058,7 +1058,7 @@ html:has(dialog[open]) { overflow: hidden; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* Registration Mode Switcher, Lookup Panel & Print Receipt */
+/* Registration mode switcher and lookup panel (unused since P0.1; removal is a follow-up) */
 .reg-mode-bar {
   display: flex;
   flex-wrap: wrap;

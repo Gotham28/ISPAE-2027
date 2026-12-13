@@ -1,4 +1,3 @@
-import { ContactSection } from '../components/ContactSection';
 import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
 
 export function ContactPage() {
@@ -17,16 +16,16 @@ export function ContactPage() {
             </div>
             <div>
               <p>
-                Complete the official <strong>10th ISPAE Biennial Meeting 2027</strong> delegate
-                registration form below with your personal details, category, dietary preference, and
-                NEFT/IMPS transaction confirmation to the KAPE conference account.
+                <strong>Registration opens soon.</strong> {EVENT_2027.registrationStatus}
+              </p>
+              <p style={{ marginTop: '12px' }}>
+                Fees, categories and payment details will be published here when the organisers
+                confirm them.
               </p>
             </div>
           </div>
         </section>
       </div>
-
-      <ContactSection />
 
       <section className="tana-section tana-shell" style={{ paddingTop: 0 }} aria-label="Secretariat details">
         <div
@@ -45,23 +44,10 @@ export function ContactPage() {
           </div>
 
           <div className="portrait-card" style={{ padding: '20px 24px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>{SECRETARIAT_CONTACT.secretariat2026.lead}</h3>
-            <span className="meta-subline">{SECRETARIAT_CONTACT.secretariat2026.heading}</span>
+            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Secretariat contact</h3>
+            <span className="meta-subline">To be announced</span>
             <p style={{ marginTop: '8px', fontSize: '15px', color: 'var(--muted)' }}>
-              {SECRETARIAT_CONTACT.secretariat2026.address}
-              <br />
-              {SECRETARIAT_CONTACT.secretariat2026.phones.join(' · ')} ·{' '}
-              {SECRETARIAT_CONTACT.secretariat2026.email}
-            </p>
-          </div>
-
-          <div className="portrait-card" style={{ padding: '20px 24px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>{SECRETARIAT_CONTACT.manager2026.company}</h3>
-            <span className="meta-subline">{SECRETARIAT_CONTACT.manager2026.heading}</span>
-            <p style={{ marginTop: '8px', fontSize: '15px', color: 'var(--muted)' }}>
-              {SECRETARIAT_CONTACT.manager2026.address}
-              <br />
-              {SECRETARIAT_CONTACT.manager2026.phone} · {SECRETARIAT_CONTACT.manager2026.email}
+              Secretariat contact details will be announced.
             </p>
           </div>
         </div>

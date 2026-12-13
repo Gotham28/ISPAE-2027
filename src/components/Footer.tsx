@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Camera, Mail, MapPin } from 'lucide-react';
-import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
+import { EVENT_2027 } from '../data/conference';
 import type { PageView } from './Header';
 
 interface FooterProps {
@@ -83,28 +83,20 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
             </li>
             <li>
               <button type="button" onClick={() => onNavigate('contact')}>
-                Registration Desk
+                Registration status
               </button>
             </li>
           </ul>
         </div>
 
         <div className="tana-footer-col" style={{ '--item-idx': 3 } as CSSProperties}>
-          <h3>2026 secretariat</h3>
+          <h3>Connect</h3>
           <ul>
             <li>
-              <a href={`mailto:${SECRETARIAT_CONTACT.secretariat2026.email}`}>
-                {SECRETARIAT_CONTACT.secretariat2026.email}
-              </a>
-            </li>
-            <li>
-              <span>{SECRETARIAT_CONTACT.secretariat2026.phones[0]}</span>
-            </li>
-            <li>
-              <span>{SECRETARIAT_CONTACT.secretariat2026.phones[1]}</span>
-            </li>
-            <li>
               <span>Kovalam &amp; Poovar, Keralam</span>
+            </li>
+            <li>
+              <span>Secretariat contacts to be announced</span>
             </li>
           </ul>
         </div>
@@ -143,7 +135,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
               <button
                 type="button"
                 className="tana-footer-icon-btn"
-                aria-label="Open registration and secretariat contact"
+                aria-label="Open registration status"
                 onClick={() => onNavigate('contact')}
               >
                 <Mail size={16} aria-hidden="true" />
