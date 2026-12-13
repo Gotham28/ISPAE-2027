@@ -14,6 +14,9 @@
     "@fontsource/anton": "^5.3.1",
     "@fontsource/manrope": "^5.2.5",
     "@fontsource/roboto": "^5.3.1",
+    "@neon/config": "^1.14.20",
+    "@neon/env": "^2.1.23",
+    "@neondatabase/serverless": "^1.2.2",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.0",
     "lucide-react": "^0.511.0",
@@ -22,7 +25,7 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@types/node": "^22.20.8",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",

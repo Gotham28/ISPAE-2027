@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -31,6 +31,7 @@ interface HomePageProps {
 
 export function HomePage({ onNavigate, onOpenPoster, onOpenMessage }: HomePageProps) {
   const [placeIdx, setPlaceIdx] = useState(0);
+  const [isPlacePaused, setIsPlacePaused] = useState(false);
   const [photos, setPhotos] = useState({ current: 0, previous: 0 });
   const [leaderIdx, setLeaderIdx] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -43,11 +44,17 @@ export function HomePage({ onNavigate, onOpenPoster, onOpenMessage }: HomePagePr
 
   const leader = LEADERSHIP_MESSAGES[leaderIdx] ?? LEADERSHIP_MESSAGES[0];
 
-  const selectPlace = (idx: number) => {
+  const selectPlace = useCallback((idx: number) => {
     setPlaceIdx(idx);
     // Returning to the photo already underneath won't fire a second load event.
     if (idx === photos.previous) setPhotos({ current: idx, previous: photos.current });
-  };
+  }, [photos]);
+
+  useEffect(() => {
+    if (isPlacePaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setTimeout(() => selectPlace((placeIdx + 1) % KERALA_DESTINATIONS.length), 5000);
+    return () => window.clearTimeout(timer);
+  }, [isPlacePaused, placeIdx, selectPlace]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -145,11 +152,15 @@ export function HomePage({ onNavigate, onOpenPoster, onOpenMessage }: HomePagePr
       <section
         className="tana-section tana-shell"
         data-reveal="trivandrum"
-        aria-label="Things to do in Trivandrum"
+        aria-label="Explore Keralam"
+        onMouseEnter={() => setIsPlacePaused(true)}
+        onMouseLeave={() => setIsPlacePaused(false)}
+        onFocusCapture={() => setIsPlacePaused(true)}
+        onBlurCapture={() => setIsPlacePaused(false)}
       >
         <div className="tana-trivandrum-head">
           <div>
-            <h2 className="tana-trivandrum-title">Explore Thiruvananthapuram</h2>
+            <h2 className="tana-trivandrum-title">Explore Keralam</h2>
             <p className="tana-trivandrum-sub">
               Curated coastal landmarks, tranquil backwaters, royal palaces, and Western Ghats
               escapes around Kovalam and Thiruvananthapuram for ISPAE 2027 delegates.

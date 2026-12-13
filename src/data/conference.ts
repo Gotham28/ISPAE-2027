@@ -290,7 +290,7 @@ export const KERALA_DESTINATIONS: KeralaDestination[] = [
     distance: '0.5 km from Hotel Udayasamudra',
     distanceFromHotel: '0.5 km · 3–5 min walk from Hotel Udayasamudra',
     category: 'Coastal Venue',
-    image: '/images/generated/faq-vertical.jpg',
+    image: '/images/trivandrum/kovalam.jpg',
     description:
       'Sweeping palm-fringed bays (Lighthouse, Hawah, and Samudra beaches) steps away from the main Biennial Meeting congress venue.',
     whatToSee:
@@ -304,7 +304,7 @@ export const KERALA_DESTINATIONS: KeralaDestination[] = [
     distance: '18 km south · PET Programme Venue',
     distanceFromHotel: '18 km south · ~30 min drive from Hotel Udayasamudra',
     category: 'Estuary Island',
-    image: '/images/generated/spotlight-2.jpg',
+    image: '/images/trivandrum/poovar.jpg',
     description:
       'Where the Neyyar River meets the Arabian Sea amid mangrove canals, coconut groves, and Poovar Island Resort.',
     whatToSee:
@@ -318,7 +318,7 @@ export const KERALA_DESTINATIONS: KeralaDestination[] = [
     distance: '14 km north · Thiruvananthapuram',
     distanceFromHotel: '14 km north · ~25 min drive from Hotel Udayasamudra',
     category: 'Heritage',
-    image: '/images/generated/trivandrum-padmanabhaswamy.jpg',
+    image: '/images/trivandrum/padmanabhaswamy.jpg',
     description:
       'Iconic Dravidian-Keralan architecture at the heart of Thiruvananthapuram surrounded by historic royal promenades.',
     whatToSee:
@@ -332,7 +332,7 @@ export const KERALA_DESTINATIONS: KeralaDestination[] = [
     distance: '16 km north · Thiruvananthapuram',
     distanceFromHotel: '16 km north · ~30 min drive from Hotel Udayasamudra',
     category: 'Culture & Art',
-    image: '/images/generated/trivandrum-napier.jpg',
+    image: '/images/trivandrum/napier.jpg',
     description:
       '19th-century Indo-Saracenic gallery housing Chola bronzes, temple carvings, and Travancore palace collections.',
     whatToSee:
@@ -346,7 +346,7 @@ export const KERALA_DESTINATIONS: KeralaDestination[] = [
     distance: '52 km north · Coastal Day Trip',
     distanceFromHotel: '52 km north · ~75–90 min drive from Hotel Udayasamudra',
     category: 'Day Excursion',
-    image: '/images/generated/trivandrum-varkala.jpg',
+    image: '/images/trivandrum/varkala.jpg',
     description:
       'Dramatic red laterite cliffs towering over the Arabian Sea with palm-lined cliffside walkways and tranquil viewpoints.',
     whatToSee:
@@ -360,7 +360,7 @@ export const KERALA_DESTINATIONS: KeralaDestination[] = [
     distance: '68 km northeast · Hill Excursion',
     distanceFromHotel: '68 km northeast · ~1 hr 45 min drive from Hotel Udayasamudra',
     category: 'Hill Retreat',
-    image: '/images/generated/trivandrum-ponmudi.jpg',
+    image: '/images/trivandrum/ponmudi.jpg',
     description:
       'Winding forest hairpins ascending into cool Western Ghats tea estates and misty shola grasslands.',
     whatToSee:
