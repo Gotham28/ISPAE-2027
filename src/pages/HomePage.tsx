@@ -119,8 +119,8 @@ export function HomePage({ onNavigate, onOpenPoster, onOpenMessage }: HomePagePr
         <div>
           <p className="eyebrow">Scientific programme</p>
           <h2>Abstracts</h2>
-          <p>Submit your research or check a reviewer’s decision.</p>
-          <button onClick={() => onNavigate('abstracts')}>Submit abstract <ArrowRight size={16} /></button>
+          <p>Submission opens when the scientific guidelines are published.</p>
+          <button onClick={() => onNavigate('abstracts')}>Abstract updates <ArrowRight size={16} /></button>
         </div>
       </section>
       <section id="guests" className="tana-section tana-shell" data-reveal="guests">

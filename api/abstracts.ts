@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { RequestError, reviewerAccess } from '../database/reviewerAuth';
 import { Pool } from 'pg';
-import { decisions, maxDocumentBytes, type Submission } from '../src/data/abstracts';
+import { abstractsOpen, decisions, maxDocumentBytes, type Submission } from '../src/data/abstracts';
 
 const columns = 'id, title, authors, institution, email, body, status, feedback, format, version, updated_at';
 let db: Pool | undefined;
@@ -143,6 +143,16 @@ async function readRequest(req: IncomingMessage & { body?: unknown }): Promise<F
 export default async function abstracts(req: IncomingMessage, res: ServerResponse) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
+  if (!abstractsOpen) {
+    if (req.method === 'GET') {
+      res.end(JSON.stringify({ available: false, preview: false }));
+      return;
+    }
+    // Closed (P0.1b): refuse every action before the database or the request body is touched.
+    res.statusCode = 503;
+    res.end(JSON.stringify({ error: 'Abstract submission is not open yet.' }));
+    return;
+  }
   try {
     const pool = database();
     if (req.method === 'GET') {

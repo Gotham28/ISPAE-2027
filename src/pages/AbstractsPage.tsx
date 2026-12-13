@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Download, Send } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
-import type { Submission } from '../data/abstracts';
+import { abstractsOpen, type Submission } from '../data/abstracts';
 import { download, readAttachment, request, useRequest } from '../abstractClient';
 import { ReviewQueue } from '../components/ReviewQueue';
 
@@ -146,6 +146,7 @@ export function AbstractsPage() {
   const portal = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    if (!abstractsOpen) return;
     const controller = new AbortController();
     fetch('/api/abstracts', { signal: controller.signal })
       .then(response => response.json())
@@ -161,6 +162,20 @@ export function AbstractsPage() {
     setRevision(undefined);
     setTab('Submit abstract');
     portal.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
+
+  // Closed (P0.1b): status only. The open-state portal below is kept for P3.
+  if (!abstractsOpen) {
+    return (
+      <div className="tana-shell">
+        <section className="subpage-hero">
+          <div className="subpage-hero-grid">
+            <h1>Abstracts</h1>
+            <p role="status">Abstract submission will open when the scientific committee publishes the guidelines and dates. Details will be published here.</p>
+          </div>
+        </section>
+      </div>
+    );
   }
 
   return (

@@ -271,9 +271,9 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: 'registration-abstracts',
-    question: 'How can I submit an abstract and check the decision?',
+    question: 'When can I submit an abstract?',
     answer:
-      'Open Abstracts to submit your research. Save the private tracking code shown on your receipt. Choose Check status and enter that code to read feedback or submit a requested revision.',
+      'Abstract submission will open when the scientific committee publishes the guidelines and dates. They will be announced on the Abstracts page.',
   },
   {
     id: 'accommodation-guide',
