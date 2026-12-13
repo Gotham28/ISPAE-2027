@@ -280,16 +280,16 @@ export function HomePage({ onNavigate, onOpenPoster, onOpenMessage }: HomePagePr
           <h2>Find a session or speaker</h2>
           <div className="tana-banner-bottom">
             <div className="tana-banner-search-wrap">
-              <div className="tana-banner-input-box">
-                <Search size={18} />
+              <label className="tana-banner-input-box">
+                <Search size={18} aria-hidden="true" />
                 <input
                   type="search"
                   aria-label="Search 106+ faculty, sessions, or workshops"
-                  placeholder="Search 106+ faculty, sessions, or workshops..."
+                  placeholder="Talks, faculty or workshops"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
-              </div>
+              </label>
 
               {searchResults.length > 0 && (
                 <ul className="tana-search-results" role="listbox">

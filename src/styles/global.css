@@ -254,8 +254,30 @@ main { background: radial-gradient(ellipse 55% 480px at 0 27%,#f6cd741f,transpar
 .tana-trivandrum-details dd { margin: 0; }
 .tana-trivandrum-dist, .tana-faq-flyer-link { display: inline-flex; align-items: center; gap: 6px; }
 .tana-banner-search-wrap { position: relative; max-width: 680px; margin: 28px auto 0; }
-.tana-banner-input-box { display: flex; align-items: center; padding: 0 22px; background: var(--surface); box-shadow: var(--shadow-float); border-radius: 16px; }
-.tana-banner-input-box input { width: 100%; padding: 17px 12px; background: transparent; border: none; font-size: 16px; }
+.tana-banner-input-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-inline: clamp(14px, 3vw, 22px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-float);
+  cursor: text;
+}
+.tana-banner-input-box svg { flex: none; }
+.tana-banner-input-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 16px;
+}
+@media (forced-colors: active) {
+  .tana-banner-input-box:focus-within { outline: 2px solid Highlight; }
+}
 .tana-search-results { position: absolute; width: 100%; background: var(--surface); list-style: none; padding: 8px; z-index: 3; box-shadow: var(--shadow-float); border-radius: 12px; }
 .tana-search-results button { display: block; text-align: left; width: 100%; padding: 9px; font-size: 15px; }
 .tana-search-results button:hover { background: var(--surface-subtle); }
