@@ -4,56 +4,59 @@ import { MascotBackdrop } from './MascotBackdrop';
 import { getLenis } from '../smoothScroll';
 
 /**
- * Scroll-scrubbed mascot film over a quiet kolam backdrop.
+ * Mascot film: a real video that plays between three resting points.
  *
- * The section is several screens tall and pins one screen while the visitor scrolls. Scroll position
- * picks a frame of the elephant animation and paints it on a canvas. The frames were cut from the
- * source video with FFmpeg and keyed out of their cream background so the scene shows behind him.
- * The fast swing (source frames 30–56) is motion-interpolated to 48 fps for smoothness; elsewhere the
- * in-between frames showed ghosting on his head turn, so only the original 24 fps frames are kept.
+ *   stop 0  he stands holding the furled umbrella
+ *   stop 1  he swings it open and it fills the screen: "Welcome to ISPAE 2027"
+ *   stop 2  he lowers it, walks right and stands: "See you in Keralam"
  *
- * Timing below is in source-video frames (0–95) so it reads against the original clip:
- *   0–30   he stands holding the furled umbrella
- *   30–46  he swings it toward the viewer
- *   46–53  it snaps open and fills the screen
- *   53–95  he walks to the right and stands under it
+ * Why a video: the earlier canvas of decoded image frames was soft when zoomed (720p frames pushed
+ * in 1.6x) and held ~450 MB of bitmaps. The video is decoded by the browser at 1600x900, so it stays
+ * sharp and smooth with almost no memory.
  *
- * Smoothness: Lenis (src/smoothScroll.ts) turns wheel steps into a glide and the film paints in the
- * same animation frame; neighbouring frames are blended so motion is continuous between them; and
- * frames are pre-decoded to bitmaps, loaded coarse-to-fine so the whole film is scrubbable early. Under reduced motion the scene renders as a still, unpinned card.
+ * The film file holds the clip forward (frames 0–188, 48 fps) and then backward (187–0), keyed onto
+ * transparency (VP9 with alpha). Two elements share it: one parked on the current stop in the
+ * forward half, one on the same stop in the backward half, so a step in either direction starts
+ * playing at once with no seek. Safari cannot show VP9 alpha, so it gets an H.264 copy on white,
+ * blended with `multiply` over the backdrop.
+ *
+ * Input: with Lenis, the first wheel notch at a stop starts the step and the page glides to the
+ * next stop in the same time (other input is held until it lands). On touch, the step plays when the
+ * page has moved a little past the stop and the page scrolls natively. Reduced motion: a still card.
  */
 
-const FRAME_COUNT = 189;
-const SOURCE_LAST = 95;
-const FRAME_W = 16;
-const FRAME_H = 9;
-/** Index into the 48 fps numbering (0–188). Even = original frame; odd = interpolated, kept only for the swing. */
-const hasFrame = (i: number) => i % 2 === 0 || (i >= 60 && i <= 112);
-const frameUrl = (set: 'lg' | 'sm', i: number) => `/images/mascot/swing/${set}/${String(i + 1).padStart(3, '0')}.webp`;
+const FPS = 48;
+const LAST = 188; // last frame of the forward half; the backward half runs 187 → 0
+const SOURCE_LAST = 95; // the source clip's last frame at 24 fps, used for the timings below
+/** Frame (48 fps numbering) each stop rests on. */
+const STOPS = [48, 104, LAST];
+/** Playback speed: a little brisker than the original clip. */
+const RATE = 1.35;
+
+const forwardTime = (k: number) => (k + 0.5) / FPS;
+const backwardTime = (k: number) => (2 * LAST - k + 0.5) / FPS;
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (t: number) => t * t * (3 - 2 * t);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** Scroll progress → source frame. The swing and the full-screen umbrella get more scroll than the rest. */
-const TIMELINE: [number, number][] = [
-  [0, 0], [0.12, 24], [0.28, 44], [0.5, 54], [0.66, 66], [0.92, 95], [1, 95],
-];
+const FRAME_W = 16;
+const FRAME_H = 9;
 
 /**
- * Camera per source frame: `focus` is the point across the frame (0–1) to follow, `screen` is where
- * that point sits across the viewport on wide screens, `zoom` pushes in (1 = frame fills the height).
+ * Camera per source frame (0–95): `focus` is the point across the frame to follow, `screen` where it
+ * sits across a wide viewport, `zoom` the push-in (1 = the frame fills the height). The open
+ * umbrella is shown near its native size so it stays crisp.
  */
 const CAMERA: { f: number; focus: number; screen: number; zoom: number }[] = [
   { f: 0, focus: 0.38, screen: 0.34, zoom: 1 },
   { f: 30, focus: 0.4, screen: 0.4, zoom: 1 },
-  { f: 42, focus: 0.45, screen: 0.5, zoom: 1.1 },
-  { f: 47, focus: 0.5, screen: 0.5, zoom: 1.55 },
-  { f: 53, focus: 0.5, screen: 0.5, zoom: 1.72 },
-  { f: 56, focus: 0.4, screen: 0.46, zoom: 1.05 },
-  { f: 62, focus: 0.55, screen: 0.62, zoom: 1 },
-  { f: 74, focus: 0.6, screen: 0.72, zoom: 1 },
-  { f: 95, focus: 0.6, screen: 0.7, zoom: 1.06 },
+  { f: 42, focus: 0.45, screen: 0.5, zoom: 1.04 },
+  { f: 47, focus: 0.5, screen: 0.5, zoom: 1.06 },
+  { f: 53, focus: 0.5, screen: 0.5, zoom: 1.06 },
+  { f: 58, focus: 0.45, screen: 0.5, zoom: 1 },
+  { f: 66, focus: 0.55, screen: 0.62, zoom: 1 },
+  { f: 78, focus: 0.6, screen: 0.72, zoom: 1 },
+  { f: 95, focus: 0.6, screen: 0.72, zoom: 1 },
 ];
 
 function cameraAt(f: number) {
@@ -66,34 +69,12 @@ function cameraAt(f: number) {
   return { focus: mix(a.focus, b.focus, t), screen: mix(a.screen, b.screen, t), zoom: mix(a.zoom, b.zoom, t) };
 }
 
-function sourceFrameAt(p: number) {
-  const last = TIMELINE[TIMELINE.length - 1];
-  if (p >= last[0]) return last[1];
-  const i = Math.max(1, TIMELINE.findIndex(([at]) => at > p));
-  const [p0, f0] = TIMELINE[i - 1];
-  const [p1, f1] = TIMELINE[i];
-  return mix(f0, f1, clamp((p - p0) / (p1 - p0)));
-}
-
-/** Every 8th frame first, then every 4th, 2nd and the rest, so the film plays end to end early. */
-function loadOrder() {
-  const order: number[] = [];
-  const seen = new Set<number>();
-  for (const step of [8, 4, 2, 1]) {
-    for (let i = 0; i < FRAME_COUNT; i += step) if (hasFrame(i) && !seen.has(i)) { seen.add(i); order.push(i); }
-  }
-  if (!seen.has(FRAME_COUNT - 1)) order.splice(1, 0, FRAME_COUNT - 1);
-  return order;
-}
-
+/** `in` and `out` are source-frame ranges: text forms as the film arrives at a stop and scatters as it leaves. */
 type Line = { id: string; kicker: string; title: string; tone: 'poster' | 'dark'; place: 'centre' | 'left'; in: [number, number]; out?: [number, number] };
 
 const LINES: Line[] = [
-  { id: 'welcome', kicker: 'Welcome to', title: 'ISPAE 2027', tone: 'poster', place: 'centre', in: [0.296, 0.335], out: [0.382, 0.406] },
-  { id: 'meeting', kicker: '10th Biennial Meeting', title: 'Kovalam', tone: 'poster', place: 'centre', in: [0.406, 0.437], out: [0.469, 0.492] },
-  { id: 'dates', kicker: EVENT_2027.mainDates, title: 'Hotel Udayasamudra', tone: 'dark', place: 'left', in: [0.61, 0.66], out: [0.71, 0.74] },
-  { id: 'pet', kicker: EVENT_2027.petDates, title: 'PET at Poovar', tone: 'dark', place: 'left', in: [0.75, 0.79], out: [0.84, 0.87] },
-  { id: 'final', kicker: 'Between the sea and the backwaters', title: 'See you in Keralam', tone: 'dark', place: 'left', in: [0.88, 0.94] },
+  { id: 'welcome', kicker: 'Welcome to', title: 'ISPAE 2027', tone: 'poster', place: 'centre', in: [47, 52.4], out: [53.6, 57] },
+  { id: 'final', kicker: `${EVENT_2027.mainDates}, Kovalam`, title: 'See you in Keralam', tone: 'dark', place: 'left', in: [88, 94.9] },
 ];
 
 /** Stable pseudo-random scatter per letter so every visit explodes the same way. */
@@ -126,12 +107,25 @@ function Exploding({ text, offset }: { text: string; offset: number }) {
   );
 }
 
+/** Safari plays WebM but drops VP9 alpha, so it gets the white-backed H.264 copy. */
+function filmSource() {
+  const small = window.innerWidth * Math.min(2, window.devicePixelRatio || 1) <= 1100;
+  const size = small ? 960 : 1600;
+  const safari = /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+  const probe = document.createElement('video');
+  const alpha = !safari && probe.canPlayType('video/webm; codecs="vp9"') !== '';
+  return { src: `/video/mascot-film-${size}.${alpha ? 'webm' : 'mp4'}`, blend: !alpha };
+}
+
 export function MascotSwing() {
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const film = useRef<HTMLDivElement>(null);
+  const fwd = useRef<HTMLVideoElement>(null);
+  const back = useRef<HTMLVideoElement>(null);
   const lines = useRef<(HTMLDivElement | null)[]>([]);
   const [still, setStill] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [source] = useState(filmSource);
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -142,91 +136,54 @@ export function MascotSwing() {
 
   useEffect(() => {
     if (still) return;
-    const cv = canvas.current;
-    const ctx = cv?.getContext('2d');
-    if (!cv || !ctx) return;
+    const el = section.current;
+    const box = film.current;
+    const a = fwd.current;
+    const b = back.current;
+    if (!el || !box || !a || !b) return;
 
-    // Phones get the lighter frame set.
-    const set = window.innerWidth * Math.min(2, window.devicePixelRatio || 1) > 1100 ? 'lg' : 'sm';
-    const frames: (ImageBitmap | HTMLImageElement | null)[] = Array(FRAME_COUNT).fill(null);
-    let alive = true;
+    let at = 0; // the stop the film rests on, or is heading to
+    let k = STOPS[0]; // the frame on screen (48 fps numbering, 0–188)
+    let playing: { video: HTMLVideoElement; target: number; dir: 1 | -1 } | null = null;
+    // A step is over only when the video has landed AND the page glide (Lenis) has landed; checking
+    // the page position while it is still gliding would read "between stops" and play backwards.
+    let gliding = false;
+    let glideId = 0;
+    const busy = () => playing !== null || gliding;
     let raf = 0;
-    let shown = -1;
-    let drawnKey = '';
     const lineState: string[] = [];
     let stageP = '';
+    let camKey = '';
 
-    const target = () => {
-      const el = section.current;
-      if (!el) return 0;
-      const rect = el.getBoundingClientRect();
-      return clamp(-rect.top / Math.max(1, rect.height - window.innerHeight));
-    };
-
-    const draw = (p: number) => {
-      const vw = cv.clientWidth;
-      const vh = cv.clientHeight;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      if (cv.width !== Math.round(vw * dpr) || cv.height !== Math.round(vh * dpr)) {
-        cv.width = Math.round(vw * dpr);
-        cv.height = Math.round(vh * dpr);
-        drawnKey = '';
-      }
-
-      const f = sourceFrameAt(p);
-      const raw = (f / SOURCE_LAST) * (FRAME_COUNT - 1);
-      // The two loaded frames either side of this position, and how far between them we are.
-      let a = Math.floor(raw);
-      while (a > 0 && !frames[a]) a--;
-      let b = Math.ceil(raw);
-      while (b < FRAME_COUNT - 1 && !frames[b]) b++;
-      if (!frames[a]) a = b;
-      if (!frames[b]) b = a;
-      // Blend only through the middle half of each step, so a paused scroll rests on a sharp frame.
-      const mixT = b > a ? ease(clamp(((raw - a) / (b - a) - 0.25) / 0.5)) : 0;
-      const cam = cameraAt(f);
-
+    /** Camera, text and backdrop for frame `k`. */
+    const render = () => {
+      const sf = (k / LAST) * SOURCE_LAST;
+      const vw = stage.current?.clientWidth ?? window.innerWidth;
+      const vh = stage.current?.clientHeight ?? window.innerHeight;
+      const cam = cameraAt(sf);
       // Wide screens: the frame fills the height. Tall screens: sized so he fits across, sitting low,
-      // with a stronger push-in that recentres so the open umbrella fills the height too.
+      // recentring as the open umbrella fills the view.
       const tall = vw / vh < 1.15;
       const baseW = tall ? Math.min((vh * 0.6 * FRAME_W) / FRAME_H, (vw * 0.92) / 0.49) : (vh * FRAME_W) / FRAME_H;
-      const push = clamp((cam.zoom - 1) / 0.55);
-      const zoom = tall ? cam.zoom * cam.zoom : cam.zoom;
+      const push = clamp((cam.zoom - 1) / 0.06);
+      const zoom = tall ? cam.zoom * 1.6 ** push : cam.zoom;
       const w = baseW * zoom;
       const h = (w * FRAME_H) / FRAME_W;
       const x = (tall ? 0.5 : cam.screen) * vw - cam.focus * w;
       const y = (tall ? mix(0.6, 0.5, push) : 0.5) * vh - h / 2;
-
-      const key = `${a}|${b}|${mixT.toFixed(2)}|${x.toFixed(1)}|${w.toFixed(1)}|${vw}x${vh}`;
-      if (key !== drawnKey) {
-        drawnKey = key;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, vw, vh);
-        const from = frames[a];
-        const to = frames[b];
-        if (from) {
-          // A weighted sum of the two cut-outs: 'lighter' adds premultiplied pixels, so where both are
-          // opaque the result stays opaque and the motion between source frames is continuous.
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.globalAlpha = to && to !== from ? 1 - mixT : 1;
-          ctx.drawImage(from, x, y, w, h);
-          if (to && to !== from && mixT > 0.01) {
-            ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = mixT;
-            ctx.drawImage(to, x, y, w, h);
-          }
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.globalAlpha = 1;
-        }
+      const key = `${baseW.toFixed(1)}|${x.toFixed(1)}|${y.toFixed(1)}|${zoom.toFixed(4)}`;
+      if (key !== camKey) {
+        camKey = key;
+        box.style.width = `${baseW}px`;
+        box.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom})`;
       }
 
       LINES.forEach((line, i) => {
         const node = lines.current[i];
         if (!node) return;
-        const inT = ease(clamp((p - line.in[0]) / (line.in[1] - line.in[0])));
-        const outT = line.out ? ease(clamp((p - line.out[0]) / (line.out[1] - line.out[0]))) : 0;
+        const inT = ease(clamp((sf - line.in[0]) / (line.in[1] - line.in[0])));
+        const outT = line.out ? ease(clamp((sf - line.out[0]) / (line.out[1] - line.out[0]))) : 0;
         const visible = inT * (1 - outT);
-        // ~40 letters hang off each line: only touch it when its state actually changes.
         const state = `${(1 - inT + outT).toFixed(3)}|${visible.toFixed(3)}`;
         if (lineState[i] === state) return;
         lineState[i] = state;
@@ -234,66 +191,138 @@ export function MascotSwing() {
         node.style.opacity = visible.toFixed(3);
         node.style.visibility = visible > 0.01 ? 'visible' : 'hidden';
       });
-      const pv = p.toFixed(4);
+      const pv = (k / LAST).toFixed(4);
       if (pv !== stageP) { stageP = pv; stage.current?.style.setProperty('--p', pv); }
     };
 
-    // Glide: ease the shown position toward the scroll position, so fast flicks still play every frame.
-    let lastTime = 0;
-    const tick = (now: number) => {
+    /** Rest both copies on frame `frame` and show the forward one. */
+    const park = (frame: number) => {
+      k = frame;
+      a.pause();
+      b.pause();
+      a.currentTime = forwardTime(frame);
+      b.currentTime = backwardTime(frame);
+      a.classList.add('is-shown');
+      b.classList.remove('is-shown');
+      render();
+    };
+
+    // While a step plays, follow the video's clock every frame and stop exactly on the target.
+    const follow = () => {
       raf = 0;
-      const goal = target();
-      const dt = lastTime ? Math.min(64, now - lastTime) : 16;
-      lastTime = now;
-      // With Lenis the page itself already glides, so follow it exactly: a second smoothing layer
-      // only adds lag. Without it (touch, where native momentum applies), ease in over ~110 ms.
-      const glide = !getLenis();
-      shown = shown < 0 || !glide ? goal : shown + (goal - shown) * (1 - Math.exp(-dt / 48));
-      if (Math.abs(goal - shown) < 0.0004) shown = goal;
-      draw(shown);
-      if (shown !== goal) raf = requestAnimationFrame(tick);
-      else lastTime = 0;
-    };
-    const schedule = () => { if (!raf) raf = requestAnimationFrame(tick); };
-    const redraw = () => { drawnKey = ''; schedule(); };
-
-    const load = async (i: number) => {
-      try {
-        const response = await fetch(frameUrl(set, i));
-        const blob = await response.blob();
-        const bitmap = 'createImageBitmap' in window ? await createImageBitmap(blob) : null;
-        if (!alive) { bitmap?.close(); return; }
-        if (bitmap) frames[i] = bitmap;
-        else {
-          const img = new Image();
-          img.src = URL.createObjectURL(blob);
-          await img.decode();
-          frames[i] = img;
-        }
-        redraw();
-      } catch {
-        // A missing frame falls back to its nearest neighbour.
+      if (!playing) return;
+      const { video, target, dir } = playing;
+      const n = Math.floor(video.currentTime * FPS);
+      k = dir === 1 ? Math.min(n, LAST) : Math.max(2 * LAST - n, 0);
+      const arrived = dir === 1 ? k >= target : k <= target;
+      if (arrived) {
+        playing = null;
+        park(target);
+        if (!getLenis()) onScroll(); // touch: the page may have moved on, so continue if it has
+        return;
       }
+      render();
+      raf = requestAnimationFrame(follow);
     };
-    void (async () => {
-      const order = loadOrder();
-      for (let k = 0; k < order.length && alive; k += 6) {
-        await Promise.all(order.slice(k, k + 6).map(load));
-      }
-    })();
 
-    schedule();
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', redraw);
-    // Lenis moves the page inside its own animation frame: paint the film in that same frame.
-    const offLenis = getLenis()?.on('scroll', () => { cancelAnimationFrame(raf); tick(performance.now()); });
+    /** Play from the current stop to stop `i`; with Lenis, glide the page there in the same time. */
+    const playTo = (i: number) => {
+      if (busy() || i === at) return;
+      const target = STOPS[i];
+      const dir: 1 | -1 = target > k ? 1 : -1;
+      const video = dir === 1 ? a : b;
+      at = i;
+      playing = { video, target, dir };
+      video.classList.add('is-shown');
+      (dir === 1 ? b : a).classList.remove('is-shown');
+      video.playbackRate = RATE;
+      void video.play().catch(() => { playing = null; park(target); });
+      const lenis = getLenis();
+      if (lenis) {
+        const g = geometry();
+        const goal = g.top + g.stops[i];
+        const seconds = Math.abs(target - k) / FPS / RATE;
+        const step = ++glideId;
+        gliding = true;
+        // Lands only when Lenis says so; position checks wait until then, so a slow frame rate can
+        // never read "short of the stop" and play the film back.
+        const land = () => { if (step === glideId) gliding = false; };
+        lenis.scrollTo(goal, { duration: seconds, easing: (t) => t, lock: true, force: true, onComplete: land });
+        // If the glide is cut short or badly delayed, put the page on the stop rather than wait.
+        window.setTimeout(() => {
+          if (step !== glideId || !gliding) return;
+          lenis.scrollTo(goal, { immediate: true, force: true });
+          land();
+        }, seconds * 1000 + 1500);
+      }
+      if (!raf) raf = requestAnimationFrame(follow);
+    };
+
+    // Section geometry: the stage pins for `travel` px of scroll; the stops sit at 0, half and all of it.
+    const geometry = () => {
+      const rect = el.getBoundingClientRect();
+      const travel = Math.max(1, rect.height - window.innerHeight);
+      return { y: -rect.top, travel, top: rect.top + window.scrollY, stops: [0, travel / 2, travel] };
+    };
+
+    /** Position-based steps: touch, keyboard, scrollbar, or arriving with momentum. */
+    function onScroll() {
+      if (busy()) return;
+      const { y, travel, stops } = geometry();
+      const nudge = Math.min(48, window.innerHeight * 0.05);
+      const far = window.innerHeight * 0.5;
+      if (y <= 0) {
+        if (at !== 0) { if (y < -far) { at = 0; park(STOPS[0]); } else playTo(0); }
+        return;
+      }
+      if (y >= travel) {
+        if (at !== 2) { if (y > travel + far) { at = 2; park(STOPS[2]); } else playTo(2); }
+        return;
+      }
+      if (y > stops[at] + nudge && at < 2) playTo(at + 1);
+      else if (y < stops[at] - nudge && at > 0) playTo(at - 1);
+    }
+
+    /** Wheel intent (Lenis): at a stop, the very first notch starts the step, before the page moves. */
+    const onIntent = ({ deltaY, event }: { deltaY: number; event: Event }) => {
+      if (busy() || !event.type.includes('wheel') || deltaY === 0) return;
+      const { y, stops } = geometry();
+      if (Math.abs(y - stops[at]) > 24) return; // not resting on a stop (approaching or leaving)
+      const next = deltaY > 0 ? at + 1 : at - 1;
+      if (next < 0 || next > 2) return;
+      // This notch starts the step: Lenis must not also scroll with it, or its own glide replaces the
+      // timed one and the page lands short of the stop.
+      (event as Event & { lenisStopPropagation?: boolean }).lenisStopPropagation = true;
+      if (event.cancelable) event.preventDefault();
+      playTo(next);
+    };
+
+    // Start on the stop nearest to where the page already is (a reload mid-section).
+    {
+      const { y, travel, stops } = geometry();
+      if (y >= travel) at = 2;
+      else if (y > 0) at = stops.reduce((best, s, i) => (Math.abs(s - y) < Math.abs(stops[best] - y) ? i : best), 0);
+    }
+    const ready = () => park(STOPS[at]);
+    if (a.readyState >= 1) ready();
+    else a.addEventListener('loadedmetadata', ready, { once: true });
+    render();
+
+    const onResize = () => { camKey = ''; render(); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    const lenis = getLenis();
+    const offScroll = lenis?.on('scroll', onScroll);
+    const offIntent = lenis?.on('virtual-scroll', onIntent);
     return () => {
-      alive = false;
-      offLenis?.();
       cancelAnimationFrame(raf);
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', redraw);
-      frames.forEach((frame) => { if (frame && 'close' in frame) frame.close(); });
+      a.removeEventListener('loadedmetadata', ready);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      offScroll?.();
+      offIntent?.();
+      a.pause();
+      b.pause();
     };
   }, [still]);
 
@@ -307,7 +336,7 @@ export function MascotSwing() {
         </div>
         <div className="ms-still-art">
           <MascotBackdrop />
-          <img src={frameUrl('sm', FRAME_COUNT - 1)} alt="The ISPAE 2027 mascot, an elephant holding a ceremonial umbrella, on Kovalam beach" />
+          <img src="/images/mascot/mascot-umbrella.webp" alt="The ISPAE 2027 mascot, an elephant holding a ceremonial umbrella" />
         </div>
       </section>
     );
@@ -321,7 +350,11 @@ export function MascotSwing() {
           PET programme at Poovar, {EVENT_2027.petDates}. See you in Keralam.
         </p>
         <MascotBackdrop />
-        <canvas ref={canvas} className="ms-canvas" aria-hidden="true" />
+        <div ref={film} className={`ms-film ${source.blend ? 'is-blended' : ''}`} aria-hidden="true">
+          {[fwd, back].map((ref, i) => (
+            <video key={i} ref={ref} src={source.src} muted playsInline preload="auto" disablePictureInPicture tabIndex={-1} />
+          ))}
+        </div>
         {LINES.map((line, i) => (
           <div
             key={line.id}

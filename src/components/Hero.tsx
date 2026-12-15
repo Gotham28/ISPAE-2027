@@ -4,12 +4,13 @@ import { EVENT_2027 } from '../data/conference';
 import { LandingIntro } from './LandingIntro';
 import type { PageView } from './Header';
 
-const BEACH_IMAGE = '/images/hero/kovalam-beach.jpg';
+const BEACH_VIDEO = '/video/hero-kovalam-shore.mp4';
+const BEACH_POSTER = '/video/hero-kovalam-shore-poster.jpg';
 
 /**
- * Full-bleed Kovalam beach photograph. Only the sea is animated: an SVG ripple
- * (displacement filter) plus a slow surge toward the shore, clipped to the water.
- * Motion stops under prefers-reduced-motion.
+ * Full-bleed looping video of the Kovalam shore, bright and unshaded. The clip was cleaned of its
+ * watermark and cross-faded end-to-start with FFmpeg so the loop has no seam. Under
+ * prefers-reduced-motion it stays paused on its poster frame.
  *
  * On a fresh page load the landing screen (LandingIntro) sits over the hero; the first scroll flies
  * through its letters into this section, whose lines then rise in one after another.
@@ -24,7 +25,7 @@ function markIntroSeen() {
 }
 
 export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
-  const waves = useRef<SVGSVGElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(
     () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
@@ -43,35 +44,27 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   }, []);
 
   useEffect(() => {
-    const svg = waves.current;
-    if (!svg) return;
-    if (playing) svg.unpauseAnimations();
-    else svg.pauseAnimations();
+    const el = video.current;
+    if (!el) return;
+    if (playing) void el.play().catch(() => { /* autoplay refused: the poster frame stays */ });
+    else el.pause();
   }, [playing]);
 
   return (
     <section className={`tana-hero beach-hero ${playing ? 'is-arriving' : 'is-still'} ${intro ? 'has-intro' : ''} ${entering ? 'is-entering' : ''}`} aria-labelledby="meeting-title">
       {intro && <LandingIntro onFly={fly} onDone={done} />}
       <div className="beach-stage" aria-hidden="true">
-        <div className="beach-frame">
-          <img className="beach-base" src={BEACH_IMAGE} alt="" fetchPriority="high" />
-          <div className="beach-water">
-            <img src={BEACH_IMAGE} alt="" />
-          </div>
-        </div>
-        <svg ref={waves} className="beach-filter" width="0" height="0" focusable="false">
-          <filter id="beach-ripple" x="0" y="0" width="100%" height="100%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.004 0.045" numOctaves="2" seed="7" result="noise">
-              <animate
-                attributeName="baseFrequency"
-                dur="9s"
-                values="0.004 0.045;0.0055 0.052;0.004 0.045"
-                repeatCount="indefinite"
-              />
-            </feTurbulence>
-            <feDisplacementMap in="SourceGraphic" in2="noise" scale="10" xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-        </svg>
+        <video
+          ref={video}
+          className="beach-video"
+          src={BEACH_VIDEO}
+          poster={BEACH_POSTER}
+          autoPlay={playing}
+          muted
+          loop
+          playsInline
+          preload="auto"
+        />
       </div>
       <div className="tana-shell">
         <p className="welcome">Welcome to Keralam</p>

@@ -131,28 +131,46 @@ export const ABSTRACT_GUIDELINES = {
   ],
 };
 
-export type TariffWindow = { id: string; label: string };
-export type TariffRow = { category: string; note?: string; currency: 'INR' | 'USD'; fees: Record<string, string> };
+export type TariffWindow = {
+  id: string;
+  label: string;
+  /** As printed on the official poster. */
+  when: string;
+  /** Last day of the window (inclusive), when the poster gives a full date. */
+  until?: string;
+};
+export type Fee = { amount: number | null; gst: 'incl' | 'plus' | 'none' };
+export type TariffRow = { category: string; currency: 'INR' | 'USD'; fees: Record<string, Fee | undefined> };
 
+const inr = (amount: number | null, gst: Fee['gst']): Fee => ({ amount, gst });
+
+/** Registration fees from the official 2027 poster (Organising Committee). */
 export const TARIFFS = {
-  /** True once the committee publishes 2027 fees; until then every cell reads "To be announced". */
-  published: false,
+  published: true,
   windows: [
-    { id: 'early', label: 'Early bird' },
-    { id: 'regular', label: 'Regular' },
-    { id: 'spot', label: 'Spot' },
+    { id: 'earliest', label: 'Early early bird', when: '24–25 October only' },
+    { id: 'early', label: 'Early bird', when: 'Until 31 March 2027', until: '2027-03-31' },
+    { id: 'regular', label: 'Regular', when: 'Until 31 July 2027', until: '2027-07-31' },
+    { id: 'late', label: 'Late', when: 'Until 30 September 2027', until: '2027-09-30' },
   ] as TariffWindow[],
   rows: [
-    { category: 'ISPAE member', currency: 'INR', fees: {} },
-    { category: 'Non-ISPAE member', currency: 'INR', fees: {} },
-    { category: 'Trainees and postgraduates', note: 'Bonafide certificate required', currency: 'INR', fees: {} },
-    { category: 'International delegate', currency: 'USD', fees: {} },
-    { category: 'Pediatricians and physicians, one day', currency: 'INR', fees: {} },
-    { category: 'Allied healthcare professionals', currency: 'INR', fees: {} },
+    { category: 'ISPAE member', currency: 'INR', fees: { earliest: inr(9000, 'incl'), early: inr(9500, 'incl'), regular: inr(10500, 'plus'), late: inr(12500, 'plus') } },
+    { category: 'Non-ISPAE member', currency: 'INR', fees: { early: inr(10500, 'incl'), regular: inr(11000, 'plus'), late: inr(14000, 'plus') } },
+    { category: 'Trainees and postgraduates', currency: 'INR', fees: { early: inr(7500, 'incl'), regular: inr(8500, 'plus'), late: inr(9500, 'plus') } },
+    { category: 'International delegates', currency: 'USD', fees: { early: inr(150, 'none'), regular: inr(150, 'none'), late: inr(175, 'none') } },
+    { category: 'Pediatricians and physicians, one day', currency: 'INR', fees: { early: inr(4000, 'none'), regular: inr(4500, 'none'), late: inr(5000, 'none') } },
+    { category: 'Allied healthcare professionals', currency: 'INR', fees: { early: inr(null, 'none'), regular: inr(null, 'none'), late: inr(null, 'none') } },
   ] as TariffRow[],
+  spot: { amount: 15000, gst: 'plus' } as Fee,
+  payment: {
+    accountName: 'Kairali Association of Pediatric Endocrinology (KAPE)',
+    accountNumber: '926010030121515',
+    ifsc: 'UTIB0002746',
+    bank: 'Axis Bank, Sreekariyam, Thiruvananthapuram, Keralam',
+  },
   notes: [
-    'All fees are subject to 18% GST.',
-    'What each registration includes will be listed with the 2027 fees.',
+    'GST applies only where it is shown against a fee.',
+    'Fees marked “to be announced” will be published by the Organising Committee.',
   ],
 };
 
