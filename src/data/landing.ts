@@ -1,0 +1,209 @@
+// Content for the landing-page sections, abstract guidelines, registration tariffs and terms.
+// Anything marked `pending` or `draft` is awaiting the Organising Committee: the page hides it
+// or labels it until a real value is filled in here. Never replace a pending value with a guess.
+
+/** Opening of the main meeting, in IST. */
+export const MEETING_START_ISO = '2027-10-15T00:00:00+05:30';
+
+export const WELCOME_2027 = {
+  // DRAFT copy for the Organising Committee to approve or replace.
+  draft: true,
+  heading: 'Welcome to Keralam',
+  paragraphs: [
+    'On behalf of KAPE and IAP Thiruvananthapuram, we warmly invite you to the 10th ISPAE Biennial Meeting, from 15 to 17 October 2027 at Hotel Udayasamudra, Kovalam.',
+    'The meeting is preceded by the residential Pediatric Endocrinology Training (PET) programme at Poovar Island Resort, from 12 to 15 October 2027, for fellows and trainees building their clinical foundations.',
+    'Pediatric and adolescent endocrinology keeps moving: in diabetes technology, growth and puberty, thyroid and bone disorders, and differences of sex development. Our aim is a programme that is practical at the bedside, rigorous in its science and generous in its teaching, with room for young researchers to present their work.',
+    'We look forward to welcoming you to Thiruvananthapuram, between the sea and the backwaters.',
+  ],
+  signOff: 'Organising Committee, ISPAE 2027',
+  /** Fill with real names and roles once confirmed; an empty list shows no signatories. */
+  signatories: [] as { name: string; role: string; image?: string }[],
+};
+
+export interface Stat {
+  value: string;
+  label: string;
+  /** False until the Organising Committee confirms the figure. Unconfirmed stats are not shown. */
+  confirmed: boolean;
+}
+
+export const STATS: Stat[] = [
+  { value: '10th', label: 'Biennial Meeting of ISPAE', confirmed: true },
+  { value: '3', label: 'Days of scientific sessions in Kovalam', confirmed: true },
+  { value: '4', label: 'Days of residential PET training at Poovar', confirmed: true },
+  // Waiting on the Organising Committee: expected delegates and participating countries.
+  { value: '', label: 'Delegates expected', confirmed: false },
+  { value: '', label: 'Countries represented', confirmed: false },
+];
+
+export const ABOUT_CITY = {
+  name: 'Thiruvananthapuram',
+  tagline: 'The capital of Keralam, between the Arabian Sea and the Western Ghats',
+  intro:
+    'Thiruvananthapuram, often called Trivandrum, is the capital of Keralam and the meeting’s home city. It is a city of temples, palaces and museums, a short drive from the beaches of Kovalam and the backwaters of Poovar.',
+  places: [
+    { name: 'Sree Padmanabhaswamy Temple', note: 'The city’s landmark temple, in Dravidian style, at the heart of the old fort.', image: '/images/trivandrum/padmanabhaswamy.jpg' },
+    { name: 'Napier Museum', note: 'A 19th-century museum of art and natural history in landscaped grounds.', image: '/images/trivandrum/napier.jpg' },
+    { name: 'Kovalam', note: 'Crescent beaches and the lighthouse, beside the meeting venue.', image: '/images/trivandrum/kovalam.jpg' },
+    { name: 'Poovar', note: 'Where the Neyyar river meets the sea, and home to the PET programme.', image: '/images/trivandrum/poovar.jpg' },
+  ],
+  culture: [
+    { label: 'Kathakali', text: 'Classical dance-drama with elaborate make-up and costume, performed through gesture and expression.' },
+    { label: 'Onam', text: 'Keralam’s harvest festival, celebrated with flower carpets, boat races and the sadya feast.' },
+    { label: 'Ayurveda', text: 'The traditional system of medicine, still widely practised across the state.' },
+  ],
+  food: [
+    { label: 'Sadya', text: 'A vegetarian feast served on a banana leaf, ending with payasam.' },
+    { label: 'Appam and stew', text: 'Lace-edged rice pancakes with a mild coconut-milk stew.' },
+    { label: 'Karimeen pollichathu', text: 'Pearl-spot fish cooked in banana leaf, a backwater speciality.' },
+    { label: 'Puttu and kadala', text: 'Steamed rice cylinders with black-chickpea curry, a classic breakfast.' },
+  ],
+  gettingAround: [
+    { label: 'By air', text: 'Thiruvananthapuram International Airport (TRV) is about 15 km from Kovalam.' },
+    { label: 'By rail', text: 'Thiruvananthapuram Central railway station connects to major Indian cities.' },
+    { label: 'Taxis and app cabs', text: 'Prepaid taxis and app-based cabs run across the city and to the coast.' },
+    { label: 'Autorickshaws', text: 'Convenient for short trips around Kovalam and the city.' },
+  ],
+};
+
+/**
+ * Abstract guidelines, adapted for pediatric and adolescent endocrinology from the structure of
+ * comparable meetings. Scientific awards and age eligibility are deliberately left out.
+ * Draft until the Scientific Committee confirms; `draft` shows a notice on the page.
+ * No confirmation email is sent: authors keep a private tracking code instead.
+ */
+export const ABSTRACT_GUIDELINES = {
+  draft: true,
+  /** Set once announced, e.g. '30 June 2027, 11:59 PM IST'. */
+  deadline: '',
+  formats: [
+    { title: 'Oral presentation', text: 'Selected high-scoring abstracts are presented from the podium, followed by discussion with the panel.' },
+    { title: 'Poster presentation', text: 'The presenting author attends the assigned poster session to present the work and answer questions.' },
+  ],
+  formatNote: 'The Scientific Committee decides the final format for every accepted abstract.',
+  deadlineAndRegistration: [
+    'Abstracts must be written in English and submitted through this website. Abstracts sent by email or any other channel are not accepted.',
+    'You may submit before registering. The presenting author of an accepted abstract must register for the meeting to confirm the presentation.',
+    'After submitting, save your private tracking code. It is the only way to check decisions and reviewer feedback; no confirmation email is sent.',
+  ],
+  eligibility: [
+    'Abstracts must report original work in pediatric and adolescent endocrinology or diabetes, with results available at the time of submission.',
+    'Narrative reviews, study protocols and abstracts without results are not eligible. Case reports and case series are welcome when they add clinical learning.',
+    'Work already published as a full paper is not eligible. Earlier presentation at another meeting must be disclosed. Duplicate submissions are not permitted.',
+    'The presenting author must be one of the authors, have contributed substantially to the work and be able to explain its methods and findings.',
+    'All co-authors must have approved the abstract, the order of authors and the submission.',
+  ],
+  wordLimit: 300,
+  wordLimitNote: 'The limit covers the four headings and the text under them. The title, authors and institution are entered separately and are not counted.',
+  structure: [
+    { heading: 'Background', text: 'The clinical question in children or adolescents, and the aim of the study.' },
+    { heading: 'Methods', text: 'Design, setting, age group, participants, procedures and analysis.' },
+    { heading: 'Results', text: 'The main findings with numbers and statistics where relevant. “Results will be presented” is not accepted.' },
+    { heading: 'Conclusion', text: 'What the results show for pediatric practice, without overstating them.' },
+  ],
+  formatRules: [
+    'Define abbreviations at first use. Do not include references, tables or figures in the abstract body.',
+    'For blinded review, keep author names, institutions and acknowledgements out of the abstract body.',
+    'Never include anything that could identify a child: names, initials, hospital numbers, dates of birth or photographs.',
+  ],
+  ethics: [
+    { title: 'Ethics committee approval', text: 'Studies involving children need ethics committee approval or a documented exemption. Give the status and reference number where available.' },
+    { title: 'Consent and assent', text: 'Informed consent from a parent or guardian, and assent from the child where appropriate, is required for identifiable case material.' },
+    { title: 'Funding and conflicts', text: 'Declare sources of funding and any conflicts of interest, or state that there are none.' },
+  ],
+  categories: [
+    { code: 'A', title: 'Diabetes and metabolism', detail: 'Type 1 and type 2 diabetes in youth, monogenic diabetes, diabetes technology, obesity, hypoglycaemia' },
+    { code: 'B', title: 'Growth and puberty', detail: 'Short and tall stature, growth hormone, precocious and delayed puberty' },
+    { code: 'C', title: 'Thyroid, bone and calcium', detail: 'Congenital and acquired thyroid disorders, rickets, bone health, calcium and vitamin D' },
+    { code: 'D', title: 'Adrenal, gonads and DSD', detail: 'Congenital adrenal hyperplasia, adrenal insufficiency, differences of sex development' },
+    { code: 'E', title: 'Other pediatric endocrinology', detail: 'Neonatal endocrinology, genetics, pituitary disorders, education and quality improvement' },
+  ],
+  categoryNote: 'Choose the category that best fits the main focus of the work. The Scientific Committee may reassign it.',
+  review: [
+    'Every abstract is peer reviewed, blinded, on originality, method, quality of results and relevance to the care of children and adolescents.',
+    'Decisions and reviewer feedback appear when you check status with your private tracking code. If a revision is requested, you can revise from the same place.',
+    'The Scientific Committee’s decisions on acceptance, category and format are final.',
+    'An abstract may be rejected or withdrawn for plagiarism, duplicate submission, inaccuracy, ethical concerns or failure to follow these guidelines.',
+  ],
+  changes: [
+    'To withdraw an abstract or change the presenting author, write to the secretariat promptly. Changes need the Scientific Committee’s approval.',
+    'The presenting author must register and attend the allocated session. An accepted abstract that is not presented may be removed from the programme.',
+  ],
+};
+
+export type TariffWindow = { id: string; label: string };
+export type TariffRow = { category: string; note?: string; currency: 'INR' | 'USD'; fees: Record<string, string> };
+
+export const TARIFFS = {
+  /** True once the committee publishes 2027 fees; until then every cell reads "To be announced". */
+  published: false,
+  windows: [
+    { id: 'early', label: 'Early bird' },
+    { id: 'regular', label: 'Regular' },
+    { id: 'spot', label: 'Spot' },
+  ] as TariffWindow[],
+  rows: [
+    { category: 'ISPAE member', currency: 'INR', fees: {} },
+    { category: 'Non-ISPAE member', currency: 'INR', fees: {} },
+    { category: 'Trainees and postgraduates', note: 'Bonafide certificate required', currency: 'INR', fees: {} },
+    { category: 'International delegate', currency: 'USD', fees: {} },
+    { category: 'Pediatricians and physicians, one day', currency: 'INR', fees: {} },
+    { category: 'Allied healthcare professionals', currency: 'INR', fees: {} },
+  ] as TariffRow[],
+  notes: [
+    'All fees are subject to 18% GST.',
+    'What each registration includes will be listed with the 2027 fees.',
+  ],
+};
+
+export const TERMS = {
+  // DRAFT for the Organising Committee to approve before publishing.
+  draft: true,
+  sections: [
+    {
+      heading: 'Registration',
+      items: [
+        'Registration is confirmed only after the full fee is received in the KAPE conference account and the payment is verified by the Secretariat.',
+        'Member rates apply only to members of ISPAE with an active membership. The Secretariat may ask for the membership number.',
+        'Trainee and postgraduate rates require a bonafide certificate from the head of department or institution.',
+        'Registration is personal and cannot be shared. A change of name requires written approval from the Secretariat.',
+      ],
+    },
+    {
+      heading: 'Fees and payment',
+      items: [
+        'All fees are in Indian rupees, except international delegate fees in US dollars, and are subject to 18% GST.',
+        'Bank and transaction charges are paid by the delegate.',
+        'The fee in force on the date the payment is received applies.',
+      ],
+    },
+    {
+      heading: 'Cancellation and refunds',
+      items: [
+        'Cancellation requests must be made in writing to the Secretariat.',
+        'The refund schedule will be published with the 2027 tariffs.',
+      ],
+    },
+    {
+      heading: 'Abstracts and presentations',
+      items: [
+        'Submitting an abstract does not register you for the meeting. The presenting author of an accepted abstract must register.',
+        'Presenters must attend their assigned session. Abstracts whose presenter does not register or attend may be withdrawn from the programme.',
+      ],
+    },
+    {
+      heading: 'Programme and venue',
+      items: [
+        'The Organising Committee may change the programme, speakers or sessions where necessary.',
+        'The organisers are not liable for changes to dates or venue caused by circumstances beyond their control.',
+      ],
+    },
+    {
+      heading: 'Personal information',
+      items: [
+        'Your details are used to manage your registration and the meeting, and are not sold.',
+        'Photographs and recordings may be taken during the meeting for ISPAE and KAPE communications.',
+      ],
+    },
+  ],
+};

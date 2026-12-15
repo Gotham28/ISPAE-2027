@@ -8,7 +8,8 @@
 @font-face {
   font-family: 'Great Vibes';
   src: url('/fonts/great-vibes.woff2') format('woff2');
-  font-display: swap;
+  /* block, not swap: the fallback cursive (Comic Sans on Windows) flashed before the script face arrived; the file is preloaded in index.html */
+  font-display: block;
 }
 
 :root {

@@ -4,10 +4,18 @@ import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/700.css';
 import '@fontsource/roboto/900.css';
+import '@fontsource/anton/400.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/motion.css';
+import './styles/landing.css';
+import './styles/mascot-swing.css';
+import './styles/kerala-scenes.css';
+import './styles/abstracts.css';
 import App from './App.tsx';
+import { startSmoothScroll } from './smoothScroll';
+
+startSmoothScroll();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
