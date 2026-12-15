@@ -1,7 +1,9 @@
 import { ContactSection } from '../components/ContactSection';
 import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
+import { RegistrationTariffs } from '../components/RegistrationTariffs';
+import type { PageView } from '../components/Header';
 
-export function ContactPage() {
+export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   return (
     <div>
       <div className="tana-shell">
@@ -25,6 +27,8 @@ export function ContactPage() {
           </div>
         </section>
       </div>
+
+      <RegistrationTariffs onOpenTerms={() => onNavigate('terms')} />
 
       <ContactSection />
 

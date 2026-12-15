@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Header, type PageView } from './components/Header';
+import { scrollWindowTo } from './smoothScroll';
 import { Footer } from './components/Footer';
 import { AbstractsPage } from './pages/AbstractsPage';
 import { HomePage } from './pages/HomePage';
@@ -10,6 +11,7 @@ import { FacultyPage } from './pages/FacultyPage';
 import { VenuePage } from './pages/VenuePage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
+import { TermsPage } from './pages/TermsPage';
 import { EVENT_2027, type LeadershipMessage } from './data/conference';
 import { useSectionReveal } from './hooks/useSectionReveal';
 import { transitionView } from './transitionView';
@@ -23,6 +25,7 @@ const PATH_TO_VIEW: Record<string, PageView> = {
   '/abstracts': 'abstracts',
   '/about': 'about',
   '/contact': 'contact',
+  '/terms': 'terms',
 };
 
 const VIEW_TO_PATH: Record<PageView, string> = {
@@ -34,6 +37,7 @@ const VIEW_TO_PATH: Record<PageView, string> = {
   abstracts: '/abstracts',
   about: '/about',
   contact: '/contact',
+  terms: '/terms',
 };
 
 function getInitialView(): PageView {
@@ -66,7 +70,7 @@ export function App() {
   const navigate = (nextView: PageView, filterQuery = '') => {
     const nextPath = VIEW_TO_PATH[nextView];
     if (nextView === view && filterQuery === routeFilter && window.location.pathname === nextPath) {
-      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      scrollWindowTo(0, !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       return;
     }
     if (window.location.pathname === nextPath) {
@@ -77,7 +81,7 @@ export function App() {
     transitionView(() => {
       setView(nextView);
       setRouteFilter(filterQuery);
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      scrollWindowTo(0, false);
     });
   };
 
@@ -103,10 +107,11 @@ export function App() {
         )}
         {view === 'workshops' && <WorkshopsPage initialTrackId={routeFilter} />}
         {view === 'faculty' && <FacultyPage initialQuery={routeFilter} />}
-        {view === 'abstracts' && <AbstractsPage />}
+        {view === 'abstracts' && <AbstractsPage onNavigate={navigate} />}
         {view === 'venue' && <VenuePage />}
         {view === 'about' && <AboutPage onOpenPoster={openPoster} />}
-        {view === 'contact' && <ContactPage />}
+        {view === 'contact' && <ContactPage onNavigate={navigate} />}
+        {view === 'terms' && <TermsPage />}
       </main>
 
       <Footer onNavigate={navigate} onOpenPoster={openPoster} />

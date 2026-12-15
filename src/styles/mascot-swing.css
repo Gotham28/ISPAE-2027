@@ -1,0 +1,146 @@
+/* hallmark · design.md locked · mascot film: scroll-scrubbed frame sequence over an illustrated Kovalam beach, with exploding event text */
+/* critique: one idea on screen at a time; idle scene motion is slow and small so the mascot leads; everything stills under reduced motion */
+
+:root {
+  --ms-stage-bg: #fcf4ec;
+  --ms-glow: #fde4c2;
+  --ms-kolam: #c9a24a; /* top of the sky, matches the page edge */
+  --ms-dark-ink: #113c2f;
+  --ms-poster-ink: #fffaf0;
+  --ms-poster-gold: #ffd65c;
+  --ms-poster-1: #f6c232;
+  --ms-poster-2: #e09a1f;
+  --ms-poster-3: #b8591a;
+  --ms-poster-4: #7a2410;
+  --ms-poster-shadow: #2a0a0480;
+  --ms-text-halo: #fdeedd;
+}
+
+/* Tall track; the stage pins for the length of the scroll. */
+.ms-scene {
+  position: relative;
+  height: 560vh;
+  margin-top: clamp(24px, 4vw, 56px);
+  background: linear-gradient(var(--background), var(--ms-stage-bg) 2%);
+}
+.ms-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: clip;
+  --p: 0;
+}
+.ms-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+
+/* ---------- Backdrop: glow, a slow fine-line kolam, kasavu borders ---------- */
+.mb-backdrop { position: absolute; inset: 0; }
+.mb-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 70% at 50% 58%, var(--ms-glow), var(--ms-stage-bg) 72%); }
+.mb-kolam {
+  position: absolute; left: 50%; top: 56%;
+  width: min(118vh, 96vw); aspect-ratio: 1;
+  translate: -50% -50%;
+  transform: rotate(calc(var(--p) * 75deg));
+  will-change: transform;
+  opacity: 0.55;
+}
+.mb-line { fill: none; stroke: var(--ms-kolam); stroke-width: 1.4; }
+.mb-dot { fill: var(--ms-kolam); }
+.mb-border { position: absolute; left: 0; right: 0; width: 100%; color: var(--ms-kolam); opacity: 0.8; }
+.mb-border-top { top: clamp(84px, 12vh, 112px); }
+.mb-border-bottom { bottom: clamp(18px, 4vh, 36px); }
+
+/* ---------- Exploding text ---------- */
+.ms-line {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  --burst: 1;
+}
+.ms-centre { inset: 0; place-content: center; justify-items: center; text-align: center; padding-inline: 5vw; }
+.ms-left { left: clamp(20px, 6vw, 120px); top: 50%; translate: 0 -50%; max-width: min(38vw, 600px); }
+
+.ms-kicker { font: 400 clamp(28px, 3.4vw, 56px)/1.15 var(--font-script); }
+.ms-title {
+  font: 600 clamp(44px, 5.6vw, 104px)/0.98 var(--font-display);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+/* Poster lettering for the big moments over the open umbrella: cream face, stacked gold-to-brown
+   extrusion and a soft drop, in the manner of Kerala festival and cinema posters. */
+.ms-poster .ms-kicker {
+  color: var(--ms-poster-gold);
+  font-size: clamp(34px, 4.4vw, 72px);
+  text-shadow: 0 2px 0 var(--ms-poster-4), 0 6px 18px var(--ms-poster-shadow);
+}
+.ms-poster .ms-title {
+  color: var(--ms-poster-ink);
+  font-size: clamp(64px, 11vw, 190px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 0.92;
+  text-shadow:
+    0 2px 0 var(--ms-poster-1),
+    0 4px 0 var(--ms-poster-1),
+    0 6px 0 var(--ms-poster-2),
+    0 8px 0 var(--ms-poster-2),
+    0 10px 0 var(--ms-poster-3),
+    0 12px 0 var(--ms-poster-3),
+    0 14px 0 var(--ms-poster-4),
+    0 26px 34px var(--ms-poster-shadow);
+}
+.ms-poster .ms-title::after {
+  content: '';
+  display: block;
+  width: 38%;
+  height: 4px;
+  margin: 22px auto 0;
+  border-radius: 4px;
+  background: var(--ms-poster-gold);
+  box-shadow: 0 2px 0 var(--ms-poster-4);
+  transform: scaleX(calc(1 - var(--burst)));
+}
+
+.ms-dark .ms-kicker { color: var(--coral); }
+.ms-dark .ms-title { color: var(--ms-dark-ink); }
+.ms-dark :is(.ms-kicker, .ms-title) { text-shadow: 0 0 22px var(--ms-text-halo), 0 0 6px var(--ms-text-halo); }
+
+.ms-letters { display: inline; }
+.ms-word { display: inline-block; white-space: nowrap; }
+.ms-letter {
+  display: inline-block;
+  transform:
+    translate3d(calc(var(--dx) * var(--burst) * 1px), calc(var(--dy) * var(--burst) * 1px), 0)
+    rotate(calc(var(--rot) * var(--burst) * 1deg))
+    scale(calc(1 + (var(--z) - 1) * var(--burst)));
+}
+
+/* Tall screens: the film sits low, so the side lines move above it. */
+@media (max-aspect-ratio: 23 / 20) {
+  .ms-scene { height: 460vh; }
+  .ms-left { top: 13vh; translate: none; left: 6vw; right: 6vw; max-width: none; }
+  .ms-centre { inset: 20vh 0 0; }
+  .ms-title { font-size: clamp(40px, 11vw, 88px); }
+  .ms-kicker { font-size: clamp(26px, 7vw, 44px); }
+  .ms-poster .ms-title { font-size: clamp(56px, 17vw, 120px); }
+}
+
+/* ---------- Still version (reduced motion) ---------- */
+.ms-still {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 32px;
+  padding-block: clamp(42px, 5vw, 78px);
+}
+.ms-still .ms-kicker { color: var(--coral); }
+.ms-still .ms-title { display: block; color: var(--ms-dark-ink); font-size: clamp(44px, 6vw, 96px); }
+.ms-still p:last-child { margin-top: 14px; color: var(--muted); }
+.ms-still-art { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: clip; }
+.ms-still-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 760px) { .ms-still { grid-template-columns: minmax(0, 1fr); } }

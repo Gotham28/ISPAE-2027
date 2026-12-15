@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Menu, TreePalm, X } from 'lucide-react';
 
-export type PageView = 'home' | 'programme' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'contact';
+export type PageView = 'home' | 'programme' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'contact' | 'terms';
 
 interface HeaderProps {
   currentView: PageView;
