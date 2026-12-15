@@ -16,10 +16,10 @@
   --ms-text-halo: #fdeedd;
 }
 
-/* Tall track; the stage pins for the length of the scroll. */
+/* Three screens of track: the stage pins while the film steps through its three stops. */
 .ms-scene {
   position: relative;
-  height: 560vh;
+  height: 300vh;
   margin-top: clamp(24px, 4vw, 56px);
   background: linear-gradient(var(--background), var(--ms-stage-bg) 2%);
 }
@@ -31,7 +31,21 @@
   overflow: clip;
   --p: 0;
 }
-.ms-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+.ms-film {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  aspect-ratio: 16 / 9;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+/* Two copies of the film (forward and backward halves); only the one in use is shown. */
+.ms-film video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
+.ms-film video.is-shown { opacity: 1; }
+/* Safari's white-backed copy: multiply lets the backdrop show where the film is white. */
+.ms-film.is-blended { mix-blend-mode: multiply; }
 
 /* ---------- Backdrop: glow, a slow fine-line kolam, kasavu borders ---------- */
 .mb-backdrop { position: absolute; inset: 0; }
@@ -122,7 +136,6 @@
 
 /* Tall screens: the film sits low, so the side lines move above it. */
 @media (max-aspect-ratio: 23 / 20) {
-  .ms-scene { height: 460vh; }
   .ms-left { top: 13vh; translate: none; left: 6vw; right: 6vw; max-width: none; }
   .ms-centre { inset: 20vh 0 0; }
   .ms-title { font-size: clamp(40px, 11vw, 88px); }

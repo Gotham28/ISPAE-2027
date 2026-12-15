@@ -222,3 +222,108 @@
   .abs-rules li { padding-left: 40px; font-size: 16px; }
   .abs-hero-border { bottom: 76px; }
 }
+
+/* ---------- Registration fees (shares the abstracts look: numbered heads, cards, fly-ins) ---------- */
+:root { --rg-active-wash: #ffe9b366; }
+.rg { padding-block: 24px 8px; }
+.rg-sec { padding-block: 32px; }
+.rg-sec + .rg-sec { border-top: 1px solid var(--border); }
+
+.rg-periods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+.rg-period {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  cursor: pointer;
+  box-shadow: 0 8px 24px var(--abs-card-shadow);
+  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s, opacity 0.7s ease-out, transform 0.8s var(--ease-out);
+}
+.rg-period:hover { border-color: var(--border-strong); }
+.rg-period[aria-pressed="true"] { background: var(--foreground); border-color: var(--foreground); color: var(--ks-cream); box-shadow: var(--shadow-float); }
+.rg-period:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; transition: none; }
+.rg-period-label { font: 600 22px/1.15 var(--font-display); }
+.rg-period-when { font-size: 15px; opacity: 0.8; }
+.rg-open {
+  justify-self: start;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--ks-gold-bright);
+  color: var(--foreground);
+}
+
+.rg-table-wrap { border-radius: 16px; border: 1px solid var(--border); background: var(--surface); overflow-x: auto; box-shadow: 0 8px 24px var(--abs-card-shadow); }
+.rg-table { width: 100%; border-collapse: collapse; min-width: 640px; }
+.rg-table th, .rg-table td { padding: 16px 18px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.rg-table tbody tr:last-child > * { border-bottom: 0; }
+.rg-table thead th { background: var(--foreground); color: var(--ks-cream); font: 600 19px/1.2 var(--font-display); }
+.rg-table thead th small { display: block; margin-top: 3px; font: 400 13px var(--font-body); opacity: 0.8; }
+.rg-table thead th.is-active { background: var(--abs-hero-glow); box-shadow: inset 0 -3px 0 var(--ks-gold-bright); }
+.rg-table tbody th { font-weight: 500; color: var(--foreground); width: 28%; }
+.rg-table td.is-active { background: var(--rg-active-wash); }
+.rg-table td small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.rg-amount { font: 600 22px/1.15 var(--font-display); color: var(--foreground); font-variant-numeric: tabular-nums; }
+.rg-tba { font-size: 15px; color: var(--muted); }
+.rg-none { color: var(--muted); }
+
+.rg-pay-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; }
+.rg-spot {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 6px;
+  padding: 28px;
+  border-radius: 16px;
+  color: var(--ks-cream);
+  background: linear-gradient(120deg, var(--ks-maroon), var(--ks-maroon-deep));
+}
+.rg-spot svg { color: var(--ks-gold-bright); }
+.rg-spot p { font-size: 17px; opacity: 0.9; }
+.rg-spot strong { font: 400 clamp(52px, 5.4vw, 76px)/1 var(--font-numeral); color: var(--ks-gold-bright); }
+.rg-spot span { font-size: 16px; opacity: 0.88; }
+
+.rg-pay {
+  padding: 24px 28px;
+  border-radius: 16px;
+  color: var(--ks-cream);
+  background: radial-gradient(ellipse 80% 120% at 0% 0%, var(--abs-hero-glow), var(--foreground) 70%);
+}
+.rg-pay h3 { display: flex; align-items: center; gap: 10px; font: 600 24px var(--font-display); color: var(--ks-cream); margin-bottom: 10px; }
+.rg-pay h3 svg { color: var(--ks-gold-bright); }
+.rg-pay dl { margin: 0; }
+.rg-pay-row { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--abs-cream-line); }
+.rg-pay-row dt { font-size: 15px; opacity: 0.78; }
+.rg-pay-row dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 500; overflow-wrap: anywhere; }
+.rg-pay-row .tabular { font-size: 18px; letter-spacing: 0.02em; }
+.rg-copy {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border-radius: 8px;
+  border: 1px solid var(--abs-cream-line); color: var(--ks-cream); font-size: 14px; font-weight: 500; cursor: pointer;
+  transition: background-color 0.2s;
+}
+.rg-copy:hover { background: var(--abs-cream-wash); }
+.rg-copy:active { background: var(--abs-cream-line); }
+.rg-copy:focus-visible { outline: 3px solid var(--ks-gold-bright); outline-offset: 2px; transition: none; }
+
+.rg-notes { margin: 20px 0 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); font-size: 16px; }
+
+@media (max-width: 860px) {
+  .rg-periods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rg-pay-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* Phones: the period buttons choose which column of the table shows. */
+@media (max-width: 640px) {
+  .rg-table { min-width: 0; }
+  .rg-table :is(th, td):not(:first-child):not(.is-active) { display: none; }
+  .rg-table tbody th { width: auto; }
+  .rg-period { padding: 14px 16px; }
+  .rg-period-label { font-size: 19px; }
+  .rg-pay-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

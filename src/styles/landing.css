@@ -1,10 +1,9 @@
 /* hallmark · design.md locked (DESIGN.md) · scope: landing refresh — beach hero, countdown, welcome, numbers, about city, guidelines, tariffs, terms */
-/* critique: hero kept to headline + one line + two actions; motion only on the sea, stilled under reduced motion; no invented numbers (unconfirmed stats hidden, tariffs "To be announced") */
+/* critique: hero kept to headline + one line + two actions; looping shore video, paused under reduced motion; no invented numbers (unconfirmed stats hidden, tariffs "To be announced") */
 
 :root {
-  --beach-scrim-strong: #06261dc2;
-  --beach-scrim-soft: #0a2d2245;
-  --beach-scrim-clear: #0a2d2200;
+  --hero-text-edge: #0b2a2080;
+  --hero-text-halo: #0b2a2099;
   --hero-text: #fffdf6;
   --countdown-surface: #113c2f;
   --countdown-ink: #fffdf6;
@@ -18,48 +17,26 @@
 .beach-hero { color: var(--hero-text); }
 .beach-hero::before { background: var(--foreground); }
 .beach-hero::after {
-  background:
-    linear-gradient(0deg, var(--background), transparent 14%),
-    linear-gradient(90deg, var(--beach-scrim-strong), var(--beach-scrim-soft) 40%, var(--beach-scrim-clear) 66%);
+  /* No shade over the scene: only the bottom edge fades into the page. */
+  background: linear-gradient(0deg, var(--background), transparent 14%);
 }
+/* Bright scene, no scrim: a soft local shadow keeps the light hero text readable on sand and sky. */
+.beach-hero .tana-shell { text-shadow: 0 1px 2px var(--hero-text-edge), 0 2px 22px var(--hero-text-halo); }
+.beach-hero .welcome { color: var(--hero-text); text-shadow: 0 1px 2px var(--hero-text-edge), 0 0 6px var(--hero-text-halo), 0 0 24px var(--hero-text-halo); }
 .beach-stage {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: clip;
-  container-type: size;
 }
-.beach-frame {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: max(100cqw, calc(100cqh * 1344 / 756));
-  aspect-ratio: 1344 / 756;
-  transform: translate(-50%, -50%);
-  filter: brightness(1.06) saturate(1.08);
-}
-.beach-frame img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* The sea, traced from the photograph: horizon on the right, shoreline running down to the bottom-left. */
-.beach-water {
+.beach-video {
   position: absolute;
   inset: 0;
-  clip-path: polygon(100% 50.5%, 64% 50.5%, 56% 54%, 49% 58%, 46% 66%, 45% 78%, 47% 100%, 100% 100%);
-}
-.beach-water img {
-  filter: url(#beach-ripple);
-  transform-origin: 100% 50%;
-  animation: beach-surge 7s ease-in-out infinite;
-}
-.beach-filter { position: absolute; width: 0; height: 0; }
-.beach-hero.is-still .beach-water img { animation-play-state: paused; }
-
-@keyframes beach-surge {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(-0.7%, 0.5%) scale(1.012); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .beach-water img { animation: none; filter: none; }
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 42% 50%;
+  display: block;
 }
 
 /* ---------- Countdown ---------- */
