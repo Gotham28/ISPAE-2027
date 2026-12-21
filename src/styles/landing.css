@@ -1,0 +1,265 @@
+/* hallmark · design.md locked (DESIGN.md) · scope: landing refresh — beach hero, countdown, welcome, numbers, about city, guidelines, tariffs, terms */
+/* critique: hero kept to headline + one line + two actions; looping shore video, paused under reduced motion; no invented numbers (unconfirmed stats hidden, tariffs "To be announced") */
+
+:root {
+  --hero-text-edge: #0b2a2080;
+  --hero-text-halo: #0b2a2099;
+  --hero-text: #fffdf6;
+  --countdown-surface: #113c2f;
+  --countdown-ink: #fffdf6;
+  --countdown-muted: #d9e4d6;
+  --stats-surface: #fbf1d9;
+  --draft-surface: #fff2c7;
+  --draft-ink: #5b3c00;
+}
+
+/* ---------- Beach hero ---------- */
+.beach-hero { color: var(--hero-text); }
+.beach-hero::before { background: var(--foreground); }
+.beach-hero::after {
+  /* No shade over the scene: only the bottom edge fades into the page. */
+  background: linear-gradient(0deg, var(--background), transparent 14%);
+}
+/* Bright scene, no scrim: a soft local shadow keeps the light hero text readable on sand and sky. */
+.beach-hero .tana-shell { text-shadow: 0 1px 2px var(--hero-text-edge), 0 2px 22px var(--hero-text-halo); }
+.beach-hero .welcome { color: var(--hero-text); text-shadow: 0 1px 2px var(--hero-text-edge), 0 0 6px var(--hero-text-halo), 0 0 24px var(--hero-text-halo); }
+.beach-stage {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+}
+.beach-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 42% 50%;
+  display: block;
+}
+
+/* ---------- Hero tagline and theme (same type family and shadows as the other hero lines) ---------- */
+.hero-tagline { margin-top: 14px; max-width: 34ch; font: 600 clamp(22px, 2.2vw, 34px)/1.2 var(--font-display); text-wrap: balance; }
+.hero-theme { margin-top: 10px; max-width: 60ch; font-size: clamp(15px, 1.25vw, 19px); font-weight: 500; letter-spacing: 0.03em; line-height: 1.5; }
+.hero-theme i { font-style: normal; color: var(--hero-gold); }
+
+/* ---------- Organising committee (placeholders; names are announced later) ---------- */
+.committee h2 { font: 600 clamp(34px, 3.6vw, 56px)/1.05 var(--font-display); color: var(--foreground); overflow-wrap: break-word; min-width: 0; }
+.committee-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 18px; margin: 28px 0 0; padding: 0; list-style: none; }
+.committee-grid li { display: grid; justify-items: start; gap: 6px; padding: 22px 22px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.committee-seat { width: 56px; height: 56px; margin-bottom: 8px; border-radius: 50% 50% 10px 10px; border: 2px dashed var(--border-strong); background: var(--surface-subtle); }
+.committee-grid strong { font: 600 20px/1.25 var(--font-display); color: var(--foreground); }
+.committee-tba { font-size: 16px; color: var(--muted); }
+
+/* ---------- Page mascots: Unni in a pose matched to each page, decorative, above the heading ---------- */
+.page-mascot { display: block; width: clamp(84px, 9vw, 132px); height: auto; margin: 0 auto 4px; object-fit: contain; }
+/* Programme keeps its own markup (heading and mascot side by side); global.css hides it, so show it here. */
+.subpage-hero .tana-mascot-doctor { display: block; width: clamp(64px, 7vw, 104px); height: auto; }
+@media (max-width: 480px) {
+  .page-mascot { width: 72px; }
+  .subpage-hero .tana-mascot-doctor { width: 56px; }
+}
+
+/* ---------- Countdown (concept 2): forest-green panel, nalukettu arch with an eager Unni, temple-arch tiles ---------- */
+.countdown {
+  --tile-arch: polygon(0% 100%, 0% 27%, 7% 23%, 15% 18%, 29% 14%, 40% 8%, 50% 0%, 60% 8%, 71% 14%, 85% 18%, 93% 23%, 100% 27%, 100% 100%);
+  position: relative;
+  z-index: 2;
+  margin-top: -88px;
+  display: grid;
+  grid-template-columns: clamp(220px, 24vw, 330px) minmax(0, 1fr);
+  align-items: stretch;
+  gap: clamp(24px, 4vw, 64px);
+  padding: 0 clamp(28px, 4vw, 56px) 0 clamp(14px, 2vw, 28px);
+  border-radius: 14px;
+  overflow: clip;
+  background:
+    radial-gradient(ellipse 60% 90% at 88% 8%, #ffdb9122, transparent 70%),
+    radial-gradient(ellipse 50% 70% at 6% 100%, #ffdb9114, transparent 70%),
+    var(--countdown-surface);
+  color: var(--countdown-ink);
+  box-shadow: var(--shadow-float);
+}
+.countdown-arch { position: relative; align-self: end; width: 100%; aspect-ratio: 734 / 1000; margin-top: 18px; }
+.countdown-arch img { position: absolute; display: block; height: auto; }
+.countdown-arch-frame { inset: 0; width: 100%; }
+/* Unni stands on the plinth inside the arch opening (opening roughly 18–82% across, plinth top at 80%). */
+.countdown-unni { left: 20%; bottom: 20%; width: 58%; transform-origin: 50% 100%; }
+.countdown-body { display: grid; align-content: center; justify-items: start; gap: 22px; padding-block: clamp(28px, 4vw, 52px); }
+.countdown h2 { font: 600 clamp(32px, 3.4vw, 52px)/1.08 var(--font-display); color: var(--countdown-ink); }
+.countdown-where { margin: 0; max-width: 46ch; color: var(--countdown-muted); font-size: 17px; line-height: 1.5; }
+.countdown-clock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.2vw, 16px); margin: 0; width: min(100%, 620px); }
+/* Temple-arch tile: a cream cusped arch with a thin gold edge (outer gold shape, inner cream shape). */
+.countdown-clock > div {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(104px, 9vw, 132px);
+  padding: 26px 4px 10px;
+  background: var(--hero-gold);
+  clip-path: var(--tile-arch);
+}
+.countdown-clock > div::before { content: ''; position: absolute; inset: 2px; background: var(--stats-surface); clip-path: var(--tile-arch); }
+.countdown-clock dd, .countdown-clock dt { position: relative; }
+.countdown-clock dd {
+  margin: 0;
+  font: 600 clamp(32px, 3.4vw, 50px)/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--countdown-surface);
+}
+.countdown-clock dt { margin-top: 6px; font-size: 14px; color: var(--foreground); }
+.countdown-cta { white-space: nowrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Eager, can't-wait: a small repeating hop with a tiny tilt. */
+  .countdown-unni { animation: countdown-eager 1.3s ease-in-out infinite; }
+}
+@keyframes countdown-eager {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  45% { transform: translateY(-3.5%) rotate(-1.5deg); }
+  70% { transform: translateY(0) rotate(0.8deg); }
+}
+
+/* ---------- Welcome message ---------- */
+.welcome-letter {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  gap: 24px clamp(32px, 6vw, 96px);
+  align-items: start;
+}
+.welcome-letter-kicker { font: 400 clamp(30px, 3vw, 44px)/1.2 var(--font-script); color: var(--coral); }
+.welcome-letter-head h2 {
+  font: 600 clamp(40px, 4.6vw, 68px)/1.02 var(--font-display);
+  color: var(--foreground);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.welcome-letter-body { max-width: 66ch; }
+.welcome-letter-body p { font-size: 18px; line-height: 1.7; color: var(--muted); }
+.welcome-letter-body p + p { margin-top: 16px; }
+.welcome-letter-body .welcome-letter-sign { margin-top: 26px; color: var(--foreground); font-weight: 600; }
+.welcome-signatories { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 18px; list-style: none; padding: 0; }
+.welcome-signatories li { display: grid; gap: 2px; }
+.welcome-signatories img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; margin-bottom: 6px; }
+.welcome-signatories span { font-size: 15px; color: var(--muted); }
+
+/* ---------- Stats band ---------- */
+.stats-band { background: var(--stats-surface); border-block: 1px solid var(--border); }
+.stats-band ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 0;
+  list-style: none;
+  padding-block: clamp(28px, 4vw, 48px);
+}
+.stats-band li { display: grid; gap: 6px; padding: 8px 28px; border-left: 1px solid var(--border-strong); }
+.stats-band li:first-child { border-left: 0; padding-left: 0; }
+.stats-band strong { font: 600 clamp(48px, 5vw, 76px)/1 var(--font-display); color: var(--coral); }
+.stats-band span { font-size: 17px; color: var(--foreground); max-width: 24ch; }
+
+/* ---------- About the city ---------- */
+.about-city-head { max-width: 70ch; }
+.about-city-head h2 { font: 600 clamp(38px, 4.2vw, 62px)/1.05 var(--font-display); color: var(--foreground); overflow-wrap: break-word; min-width: 0; }
+.about-city-tagline { margin-top: 8px; font: 400 clamp(26px, 2.4vw, 36px)/1.25 var(--font-script); color: var(--coral); }
+.about-city-head p:last-child { margin-top: 14px; font-size: 18px; line-height: 1.65; color: var(--muted); }
+.about-city-places {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 34px;
+  list-style: none;
+  padding: 0;
+}
+.about-city-places img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; display: block; }
+.about-city-places h3 { margin-top: 14px; font: 600 22px/1.2 var(--font-display); color: var(--foreground); }
+.about-city-places p { margin-top: 6px; font-size: 16px; line-height: 1.55; color: var(--muted); }
+.about-city-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 44px;
+  padding-top: 32px;
+  border-top: 1px solid var(--border);
+}
+.about-city-columns h3 { font: 600 24px/1.2 var(--font-display); color: var(--foreground); margin-bottom: 14px; }
+.about-city-columns dl { display: grid; gap: 14px; margin: 0; }
+.about-city-columns dt { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--foreground); font-size: 16px; }
+.about-city-columns dt svg { color: var(--coral); }
+.about-city-columns dd { margin: 2px 0 0; font-size: 16px; line-height: 1.55; color: var(--muted); }
+.about-city-cta { margin-top: 32px; }
+
+/* ---------- Shared: guideline lists, tariffs, terms ---------- */
+.draft-note {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--draft-surface);
+  color: var(--draft-ink);
+  font-size: 15px;
+}
+.guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.guide-block {
+  padding: 26px 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.guide-block h3 { font: 600 24px/1.2 var(--font-display); color: var(--foreground); margin-bottom: 12px; }
+.guide-block ul { display: grid; gap: 10px; padding-left: 20px; margin: 0; }
+.guide-block li { font-size: 16px; line-height: 1.6; color: var(--muted); }
+.guide-block--wide { grid-column: 1 / -1; }
+.guide-categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; list-style: none; padding: 0 !important; }
+.guide-categories li { padding: 14px 16px; border-radius: 10px; background: var(--surface-subtle); }
+.guide-categories strong { display: block; color: var(--foreground); font-size: 17px; }
+.guide-deadline { margin-top: 12px; font-size: 18px; color: var(--foreground); }
+
+.tariff-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.tariff-table { width: 100%; border-collapse: collapse; min-width: 620px; }
+.tariff-table th, .tariff-table td { padding: 14px 18px; text-align: left; border-bottom: 1px solid var(--border); font-size: 16px; }
+.tariff-table thead th { background: var(--surface-subtle); color: var(--foreground); font-weight: 700; }
+.tariff-table tbody th { color: var(--foreground); font-weight: 600; }
+.tariff-table tbody th small { display: block; font-weight: 400; color: var(--muted); font-size: 14px; }
+.tariff-table td { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tariff-table tr:last-child > * { border-bottom: 0; }
+.tariff-notes { margin-top: 14px; padding-left: 20px; color: var(--muted); font-size: 15px; line-height: 1.6; }
+
+.terms-list { display: grid; gap: 22px; }
+.terms-link { color: var(--coral-text); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+
+:is(.terms-link, .countdown-cta, .about-city-cta):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; transition: none; }
+.countdown-cta:focus-visible { outline-color: var(--hero-gold); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) {
+  .countdown { margin-top: -64px; }
+  .welcome-letter { grid-template-columns: minmax(0, 1fr); }
+  .about-city-places { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .about-city-columns { grid-template-columns: minmax(0, 1fr); }
+  .guide-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  /* The arch shrinks and sits above the tiles; tiles stack 2 x 2. */
+  .countdown { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 20px 4px; justify-items: center; }
+  .countdown-arch { width: min(190px, 52vw); align-self: center; margin-top: 20px; }
+  .countdown-body { justify-items: center; text-align: center; padding-block: 22px 28px; width: 100%; }
+  .countdown-clock { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 360px); gap: 12px; }
+}
+@media (max-width: 560px) {
+  .stats-band li { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 14px; }
+  .stats-band li:first-child { border-top: 0; }
+  .about-city-places { grid-template-columns: minmax(0, 1fr); }
+}
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.guide-block .guide-heading { font: 600 24px/1.2 var(--font-display); color: var(--foreground); margin-bottom: 12px; }
+.abstract-declarations { display: grid; gap: 10px; border: 0; padding: 0; margin: 6px 0 0; }
+.abstract-declarations legend { font-weight: 700; color: var(--foreground); margin-bottom: 6px; }
+.abstract-declarations label { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; color: var(--muted); }
+.abstract-declarations input { margin-top: 4px; accent-color: var(--foreground); }

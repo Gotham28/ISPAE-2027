@@ -86,6 +86,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
                 Registration status
               </button>
             </li>
+            <li><button type="button" onClick={() => onNavigate('terms')}>Terms and conditions</button></li>
           </ul>
         </div>
 

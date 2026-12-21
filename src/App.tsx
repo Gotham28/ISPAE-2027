@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Header, type PageView } from './components/Header';
+import { scrollWindowTo } from './smoothScroll';
 import { Footer } from './components/Footer';
 import { AbstractsPage } from './pages/AbstractsPage';
 import { HomePage } from './pages/HomePage';
@@ -10,7 +11,8 @@ import { FacultyPage } from './pages/FacultyPage';
 import { VenuePage } from './pages/VenuePage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
-import { EVENT_2027, type LeadershipMessage } from './data/conference';
+import { TermsPage } from './pages/TermsPage';
+import { EVENT_2027 } from './data/conference';
 import { useSectionReveal } from './hooks/useSectionReveal';
 import { transitionView } from './transitionView';
 
@@ -23,6 +25,7 @@ const PATH_TO_VIEW: Record<string, PageView> = {
   '/abstracts': 'abstracts',
   '/about': 'about',
   '/contact': 'contact',
+  '/terms': 'terms',
 };
 
 const VIEW_TO_PATH: Record<PageView, string> = {
@@ -34,6 +37,7 @@ const VIEW_TO_PATH: Record<PageView, string> = {
   abstracts: '/abstracts',
   about: '/about',
   contact: '/contact',
+  terms: '/terms',
 };
 
 function getInitialView(): PageView {
@@ -45,15 +49,12 @@ export function App() {
   const [view, setView] = useState<PageView>(getInitialView);
   const [routeFilter, setRouteFilter] = useState<string>('');
   const poster = useRef<HTMLDialogElement>(null);
-  const letter = useRef<HTMLDialogElement>(null);
-  const [activeMessage, setActiveMessage] = useState<LeadershipMessage | null>(null);
   useSectionReveal(view);
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
       const nextView = getInitialView();
       poster.current?.close();
-      letter.current?.close();
       transitionView(() => {
         setView(nextView);
         setRouteFilter(event.state?.filterQuery ?? '');
@@ -66,7 +67,7 @@ export function App() {
   const navigate = (nextView: PageView, filterQuery = '') => {
     const nextPath = VIEW_TO_PATH[nextView];
     if (nextView === view && filterQuery === routeFilter && window.location.pathname === nextPath) {
-      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      scrollWindowTo(0, !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       return;
     }
     if (window.location.pathname === nextPath) {
@@ -77,7 +78,7 @@ export function App() {
     transitionView(() => {
       setView(nextView);
       setRouteFilter(filterQuery);
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      scrollWindowTo(0, false);
     });
   };
 
@@ -89,24 +90,18 @@ export function App() {
 
       <main key={view} className={view === 'home' ? undefined : 'view-enter'}>
         {view === 'home' && (
-          <HomePage
-            onNavigate={navigate}
-            onOpenPoster={openPoster}
-            onOpenMessage={(msg) => {
-              setActiveMessage(msg);
-              letter.current?.showModal();
-            }}
-          />
+          <HomePage onNavigate={navigate} onOpenPoster={openPoster} />
         )}
         {view === 'programme' && (
           <ProgrammePage onNavigate={navigate} initialQuery={routeFilter} />
         )}
         {view === 'workshops' && <WorkshopsPage initialTrackId={routeFilter} />}
         {view === 'faculty' && <FacultyPage initialQuery={routeFilter} />}
-        {view === 'abstracts' && <AbstractsPage />}
+        {view === 'abstracts' && <AbstractsPage onNavigate={navigate} />}
         {view === 'venue' && <VenuePage />}
         {view === 'about' && <AboutPage onOpenPoster={openPoster} />}
-        {view === 'contact' && <ContactPage />}
+        {view === 'contact' && <ContactPage onNavigate={navigate} />}
+        {view === 'terms' && <TermsPage />}
       </main>
 
       <Footer onNavigate={navigate} onOpenPoster={openPoster} />
@@ -138,40 +133,6 @@ export function App() {
             style={{ width: '100%', height: 'auto' }}
           />
         </div>
-      </dialog>
-
-      <dialog
-        ref={letter}
-        className="modal-backdrop"
-        aria-label={activeMessage ? `Welcome message from ${activeMessage.name}` : 'Welcome letter'}
-        onClick={() => letter.current?.close()}
-      >
-        {activeMessage && (
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head">
-              <div>
-                <h3>{activeMessage.name}</h3>
-                <p style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '4px' }}>
-                  {activeMessage.role} · {activeMessage.editionBadge}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="drawer-close"
-                aria-label="Close welcome letter"
-                onClick={() => letter.current?.close()}
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '15px', lineHeight: 1.65 }}>
-              {activeMessage.paragraphs.map((para, i) => (
-                <p key={i}>{para}</p>
-              ))}
-              <p style={{ fontWeight: 600, marginTop: '6px' }}>{activeMessage.signOff}</p>
-            </div>
-          </div>
-        )}
       </dialog>
     </div>
   );

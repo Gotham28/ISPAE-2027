@@ -1,0 +1,346 @@
+/* hallmark · design.md locked (DESIGN.md) · scope: scroll story after the hero, from the team's motion concept — intro, coastal route with its stops, sideways places, the Hotel Udayasamudra venue scene at dusk, sign-off */
+/* waive 2b: the photo inside ISPAE 2027 is the concept's signature move, not decorative gradient text */
+/* critique: one idea per pinned screen; scroll drives every scene through --p so nothing plays unseen; distances come from the project's own data (18 km Poovar, 15 km airport); all motion stills under reduced motion */
+
+:root {
+  --ks-maroon: #7a1f1a;
+  --ks-maroon-deep: #4a120e;
+  --ks-maroon-glow: #8c2a1c;
+  --ks-gold: #c9a24a;
+  --ks-gold-bright: #f0cd74;
+  --ks-gold-faint: #c9a24a59;
+  --ks-green: #1e4d3a;
+  --ks-orange: #e2852b;
+  --ks-cream: #fff3d6;
+  --ks-white: #fffdf6;
+  --ks-teal-1: #d7e9e2;
+  --ks-teal-2: #b4d6cb;
+  --ks-teal-3: #86bcb0;
+  --ks-mist: #dde8e4;
+  --ks-floor: #cddcd6;
+  --ks-rain: #7f9e96;
+  --ks-lh-red: #c8321f;
+  --ks-wood: #6b4a2b;
+  --ks-wood-dark: #4a3018;
+  --ks-card-shadow: #5134091f;
+  --ks-mask: #000;
+  --ks-mask-on: #fff;
+}
+
+/* ---------- Shared ---------- */
+.ks-pin { position: relative; height: var(--len, 300vh); --p: 0; }
+.ks-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
+.ks-script { font: 400 clamp(30px, 3vw, 48px)/1.2 var(--font-script); color: var(--coral); }
+.ks-kasavu { display: block; width: min(320px, 100%); height: 12px; color: var(--ks-gold); }
+.ks-letters { display: inline; }
+.ks-word { display: inline-block; white-space: nowrap; }
+.ks-letter { display: inline-block; }
+
+/* ---------- Landing screen ---------- */
+html.intro-lock, html.intro-lock body { overflow: hidden; }
+.landing-intro { position: fixed; inset: 0; z-index: 100; }
+.li-sheet { position: absolute; inset: 0; display: block; will-change: transform; transition: transform 1.3s cubic-bezier(0.7, 0, 0.3, 1); }
+.li-measure { fill: transparent; }
+.li-mask-sheet { fill: var(--ks-mask-on); }
+.li-paper { fill: var(--background); }
+.li-hole { fill: var(--ks-mask); opacity: 0; }
+.li-ink { fill: var(--foreground); opacity: 0; }
+.landing-intro.is-ready .li-ink { animation: li-rise 0.8s calc(0.35s + var(--i) * 0.07s) var(--ease-out) both, li-open 0.9s 1.75s ease-in-out forwards; }
+.landing-intro.is-ready .li-hole { animation: li-show 0.01s 1.6s forwards; }
+.li-head { position: absolute; left: 0; right: 0; display: grid; justify-items: center; transition: opacity 0.3s; }
+.li-script { font: 400 clamp(34px, 3.4vw, 58px)/1.2 var(--font-script); color: var(--coral); animation: hi-write 1s 0.05s both; }
+.li-kasavu { width: min(400px, 72%); margin-top: 4px; animation: hi-rule 0.8s 0.35s both; }
+.li-cue {
+  position: absolute; left: 50%; bottom: clamp(20px, 5vh, 48px); translate: -50% 0;
+  display: grid; justify-items: center; gap: 10px; padding: 8px 14px; border-radius: 9px;
+  font: 500 15px var(--font-body); color: var(--muted);
+  opacity: 0; animation: li-cue 0.6s 2.4s both;
+  transition: opacity 0.3s;
+}
+.li-cue i { display: block; width: 2px; height: 34px; background: linear-gradient(var(--ks-gold), transparent); transform-origin: 50% 0; animation: li-drip 1.8s 2.6s ease-in-out infinite; }
+.li-cue:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+.li-cue:hover { color: var(--foreground); }
+
+.landing-intro.is-flying .li-sheet { transform: scale(90); }
+.landing-intro.is-flying :is(.li-head, .li-cue) { opacity: 0; animation: none; }
+.landing-intro.is-flying .li-ink { animation: none; opacity: 0; }
+.landing-intro.is-flying .li-hole { animation: none; opacity: 1; }
+
+@keyframes hi-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes hi-rule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes li-rise { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
+@keyframes li-open { to { opacity: 0; } }
+@keyframes li-show { to { opacity: 1; } }
+@keyframes li-cue { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes li-drip { 0% { transform: scaleY(0); opacity: 1; } 60% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+
+/* Under the sheet the hero eases back from a slight push-in while the view flies through. */
+.beach-hero .beach-stage { transition: transform 1.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.beach-hero.has-intro:not(.is-entering) .beach-stage { transform: scale(1.14); }
+
+/* The hero holds still under the intro, then its lines rise in one after another. */
+.beach-hero.has-intro .tana-shell { opacity: 0; }
+.beach-hero.is-arriving:not(.has-intro) .tana-shell > * { animation: ks-arrive 0.8s var(--ease-out) both; }
+.beach-hero.is-arriving:not(.has-intro) .tana-shell > :nth-child(2) { animation-delay: 0.1s; }
+.beach-hero.is-arriving:not(.has-intro) .tana-shell > :nth-child(3) { animation-delay: 0.22s; }
+.beach-hero.is-arriving:not(.has-intro) .tana-shell > :nth-child(4) { animation-delay: 0.3s; }
+.beach-hero.is-arriving:not(.has-intro) .tana-shell > :nth-child(5) { animation-delay: 0.38s; }
+.beach-hero.is-arriving:not(.has-intro) .tana-shell > :nth-child(6) { animation-delay: 0.46s; }
+.beach-hero.is-arriving:not(.has-intro) .tana-shell > :nth-child(7) { animation-delay: 0.54s; }
+.beach-hero.is-arriving:not(.has-intro) .tana-shell > :nth-child(8) { animation-delay: 0.6s; }
+@keyframes ks-arrive { from { opacity: 0; transform: translateY(26px); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
+
+/* ---------- Two venues, one coastline ---------- */
+.ks-route { --len: 330vh; }
+.ks-route .ks-stage { background: var(--background); }
+.ks-route-head { position: relative; z-index: 2; padding-top: clamp(96px, 13vh, 130px); --in: clamp(0, calc(var(--p) * 14), 1); opacity: var(--in); transform: translateY(calc((1 - var(--in)) * 24px)); }
+.ks-route-head h2 { font-size: clamp(36px, 3.8vw, 62px); line-height: 1.05; overflow-wrap: break-word; min-width: 0; }
+.ks-route-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ks-hill { transform: translateY(calc((1 - clamp(0, calc(var(--p) * 10), 1)) * 140px)); }
+.ks-hill-1 { fill: var(--ks-teal-1); }
+.ks-hill-2 { fill: var(--ks-teal-2); }
+.ks-sea { fill: var(--ks-teal-3); }
+.ks-sea-lines path { stroke: var(--ks-white); stroke-width: 3; stroke-linecap: round; opacity: 0.7; }
+.ks-lh-white { fill: var(--ks-white); stroke: var(--ks-wood-dark); stroke-width: 3; }
+.ks-lh-red { fill: var(--ks-lh-red); }
+.ks-lh-cap { fill: var(--ks-wood-dark); }
+.ks-house-wall { fill: var(--ks-white); stroke: var(--ks-wood-dark); stroke-width: 2.5; }
+.ks-house-roof { fill: var(--ks-maroon); }
+.ks-house-door { fill: var(--ks-wood); }
+.ks-net path { stroke: var(--ks-wood-dark); stroke-width: 3; fill: none; stroke-linecap: round; }
+.ks-net circle { fill: var(--ks-wood-dark); }
+.ks-snake-hull { fill: var(--ks-wood-dark); }
+.ks-snake-rower { stroke: var(--ks-wood-dark); stroke-width: 3; stroke-linecap: round; }
+.ks-snakeboat { transform: translate(-260px, 850px); }
+.ks-route-ghost { fill: none; stroke: var(--ks-gold-faint); stroke-width: 3; stroke-dasharray: 2 12; stroke-linecap: round; }
+.ks-route-line { fill: none; stroke: var(--ks-gold); stroke-width: 5; stroke-dasharray: 14 10; stroke-linecap: round; }
+.ks-poovar-ring { fill: var(--ks-white); stroke: var(--ks-gold); stroke-width: 3; }
+.ks-chip rect { fill: var(--foreground); }
+.ks-chip text { fill: var(--ks-white); font: 500 19px var(--font-body); }
+.ks-chip { opacity: clamp(0, calc((var(--p) - 0.14) * 14), 1); }
+.ks-boat { filter: drop-shadow(0 10px 12px var(--ks-card-shadow)); }
+
+.ks-venue-card {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  min-width: 220px;
+  padding: 14px 20px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+.ks-venue-card span { font-size: 14px; color: var(--coral); }
+.ks-venue-card strong { font: 600 24px/1.15 var(--font-display); color: var(--foreground); }
+.ks-venue-card small { font-size: 14px; color: var(--muted); }
+.ks-card-pet { left: max(3%, 20px); bottom: calc(44px + 3vh); --in: clamp(0, calc((var(--p) - 0.06) * 12), 1); }
+.ks-card-main { right: max(3%, 20px); bottom: calc(44px + 24vh); --in: clamp(0, calc((var(--p) - 0.8) * 10), 1); }
+.ks-venue-card { opacity: var(--in); transform: translateY(calc((1 - var(--in)) * 20px)); }
+
+.ks-ticker { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 44px; overflow: clip; background: var(--foreground); color: var(--ks-cream); }
+.ks-ticker { -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); } /* words slide off the ends: fade them instead of cutting them mid-letter */
+.ks-ticker-track { display: flex; width: max-content; height: 100%; align-items: center; }
+.ks-ticker:hover .ks-ticker-track { animation-play-state: paused; }
+.ks-route-head h2, .ks-explore-copy h2 { text-wrap: balance; }
+.ks-ticker-run { display: flex; gap: 56px; padding-right: 56px; font: 500 15px var(--font-display); }
+
+/* ---------- Explore Keralam ---------- */
+.ks-explore { --len: 360vh; }
+.ks-explore .ks-stage { background: var(--surface-subtle); }
+.ks-explore-word {
+  position: absolute;
+  top: 16%;
+  left: 0;
+  white-space: nowrap;
+  font: 600 clamp(140px, 20vw, 320px)/1 var(--font-display);
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--ks-gold-faint);
+  transform: translateX(calc(var(--p) * -45%));
+  pointer-events: none;
+}
+.ks-explore-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 290px) minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 48px);
+  align-items: center;
+  width: auto;
+  height: 100%;
+  padding: 90px 0 30px max(6%, calc((100% - 1200px) / 2));
+}
+.ks-explore-copy h2 { font-size: clamp(44px, 4.4vw, 72px); line-height: 1; overflow-wrap: break-word; min-width: 0; }
+.ks-explore-copy > p:not(.ks-script) { margin-top: 12px; color: var(--muted); max-width: 30ch; }
+.ks-explore-count { display: grid; gap: 10px; margin-top: 40px; font: 600 18px var(--font-display); color: var(--foreground); }
+.ks-explore-bar { position: relative; display: block; width: 150px; height: 2px; background: var(--border); }
+.ks-explore-bar::after { content: ''; position: absolute; inset: 0; background: var(--coral); transform-origin: 0 50%; transform: scaleX(var(--p)); }
+.ks-explore-window {
+  overflow: clip;
+  padding: 30px 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--ks-mask) 48px);
+  mask-image: linear-gradient(90deg, transparent, var(--ks-mask) 48px);
+}
+.ks-explore-track { display: flex; gap: 22px; width: max-content; padding: 0 6vw 0 0; list-style: none; transform: translateX(var(--shift, 0px)); }
+.ks-place {
+  display: grid;
+  width: clamp(230px, 21vw, 300px);
+  text-align: left;
+  border-radius: 14px;
+  overflow: clip;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out);
+}
+.ks-place img { width: 100%; aspect-ratio: 4 / 3.4; object-fit: cover; display: block; }
+.ks-place-meta { padding: 14px 18px 0; font-size: 14px; color: var(--coral); }
+.ks-place-meta b { font: 600 18px var(--font-display); margin-right: 6px; }
+.ks-place strong { padding: 4px 18px 18px; font: 600 22px/1.15 var(--font-display); color: var(--foreground); }
+.ks-place:hover { transform: translateY(-6px); }
+.ks-place:focus-visible { outline: 3px solid var(--ring); outline-offset: 4px; }
+.ks-explore-border { position: absolute; left: 0; right: 0; bottom: 18px; width: 100%; color: var(--ks-gold-faint); }
+
+/* ---------- The conference venue: dusk over Kovalam, Hotel Udayasamudra builds level by level ---------- */
+.ks-venue { --len: 380vh; }
+.ks-venue .ks-stage { background: #f6dcb4; }
+.vs-sky, .vs-stars { position: absolute; inset: 0; }
+.vs-sky-day { background: linear-gradient(#f9e6c2, #f4b98a 62%, #e9946a); }
+.vs-sky-dusk { background: linear-gradient(#0e1b3a, #2b2a5c 45%, #6b3b5e 75%, #b4553f); opacity: clamp(0, calc((var(--p) - 0.04) * 3.4), 1); }
+.vs-stars i {
+  position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--ks-cream);
+  opacity: clamp(0, calc((var(--p) - 0.3 - var(--s) * 0.02) * 6), 0.9);
+}
+.vs-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vs-sun { fill: #ffd98a; transform: translateY(calc(clamp(0, calc(var(--p) * 3), 1) * 230px)); opacity: calc(1 - clamp(0, calc((var(--p) - 0.18) * 5), 1)); }
+.vs-sea { fill: #2c6f78; }
+.vs-sea-glint { stroke: var(--ks-cream); stroke-width: 3; stroke-linecap: round; opacity: calc(0.5 - var(--p) * 0.3); fill: none; }
+.vs-hill { fill: #1c4a36; }
+.vs-headland { transform: translateY(calc((1 - clamp(0, calc((var(--p) - 0.06) * 6), 1)) * 160px)); }
+.vs-beacon { fill: var(--ks-gold-bright); opacity: clamp(0, calc((var(--p) - 0.55) * 8), 1); filter: drop-shadow(0 0 8px var(--ks-gold-bright)); }
+
+.vs-pool { opacity: clamp(0, calc((var(--p) - 0.2) * 6), 1); }
+.vs-pool-water { fill: #2f98a8; }
+.vs-pool-glint { stroke: var(--ks-white); stroke-width: 3; stroke-linecap: round; opacity: 0.55; fill: none; }
+.vs-plaza { fill: #c79a6a; opacity: clamp(0, calc((var(--p) - 0.2) * 6), 1); }
+
+.vs-level { --g: clamp(0, calc((var(--p) - 0.22 - var(--n) * 0.1) / 0.1), 1); --l: clamp(0, calc((var(--p) - 0.58 - var(--n) * 0.055) / 0.05), 1); }
+.vs-wall { fill: #c46b48; opacity: var(--g); transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--g)); }
+.vs-window { stroke: #fff3d6; stroke-width: 20; stroke-linecap: round; opacity: calc(0.25 + var(--l) * 0.6); fill: none; }
+.vs-pillar { stroke: #5a2f20; stroke-width: 7; opacity: var(--g); transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(var(--g)); fill: none; }
+.vs-slab { fill: #e2a37a; stroke: #7a3c28; stroke-width: 4; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--g)); fill-opacity: var(--g); }
+.vs-rail { stroke: #5a2f20; stroke-width: 5; stroke-dasharray: 10 8; opacity: var(--g); fill: none; }
+.vs-lamp { fill: var(--ks-gold-bright); opacity: var(--l); filter: drop-shadow(0 0 7px var(--ks-gold-bright)); }
+.vs-glow { fill: #ffcf7a; opacity: calc(var(--l) * 0.22); }
+.vs-roof { fill: #8c3b24; opacity: clamp(0, calc((var(--p) - 0.55) * 8), 1); transform: translateY(calc((1 - clamp(0, calc((var(--p) - 0.55) * 8), 1)) * -30px)); }
+
+.vs-palm { transform-box: fill-box; }
+.vs-palm-trunk { fill: none; stroke: #2a1a10; stroke-width: 14; stroke-linecap: round; }
+.vs-palm-frond { fill: none; stroke: #123a28; stroke-width: 10; stroke-linecap: round; }
+.vs-palm-l, .vs-palm-l2 { transform: translateX(calc(var(--p) * -70px)); }
+.vs-palm-r { transform: translateX(calc(var(--p) * 50px)); }
+
+.vs-copy {
+  position: absolute; z-index: 2; left: 0; right: 0; top: 50%; translate: 0 -50%;
+  display: grid; gap: 8px; justify-items: start; width: 100%; max-width: none;
+  padding-inline: max(6%, calc((100% - 1200px) / 2));
+  pointer-events: none;
+  --in: clamp(0, calc((var(--p) - 0.74) * 8), 1);
+  opacity: var(--in);
+  transform: translateY(calc((1 - var(--in)) * 24px));
+}
+.vs-copy > * { max-width: min(28vw, 420px); pointer-events: auto; }
+.vs-copy .ks-script { color: var(--ks-gold-bright); }
+.vs-copy h2 { color: var(--ks-cream); font-size: clamp(34px, 3.6vw, 58px); line-height: 1.05; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+.vs-dates { font: 600 20px var(--font-display); color: var(--ks-gold-bright); }
+.vs-place { color: var(--ks-cream); opacity: 0.88; margin-bottom: 8px; }
+.vs-copy .gold-button { justify-self: start; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ks-ticker-track { animation: ks-ticker 42s linear infinite; }
+  .ks-snakeboat { animation: ks-snake 26s linear infinite; }
+  .vs-lamp { animation: ks-flicker 2.4s ease-in-out infinite alternate; }
+}
+@keyframes ks-ticker { to { transform: translateX(-50%); } }
+@keyframes ks-snake { from { transform: translate(-260px, 850px); } to { transform: translate(1700px, 850px); } }
+@keyframes ks-flicker { from { filter: drop-shadow(0 0 5px var(--ks-gold-bright)); } to { filter: drop-shadow(0 0 10px var(--ks-gold-bright)); } }
+
+.ks-closing.is-armed .ks-letter { opacity: 0; transform: translateY(0.45em); }
+.ks-closing.is-armed.is-in .ks-letter {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.5s calc(var(--i) * 26ms), transform 0.7s var(--ease-out) calc(var(--i) * 26ms);
+}
+
+/* ---------- Sign-off ---------- */
+.ks-closing { display: grid; justify-items: center; text-align: center; gap: 6px; padding-block: clamp(64px, 8vw, 110px); }
+.ks-closing .ks-kasavu { width: min(420px, 80%); margin: 10px 0; }
+.ks-closing-mark { font: 600 clamp(64px, 9vw, 140px)/1 var(--font-display); color: var(--foreground); }
+.ks-closing-line { color: var(--muted); }
+.ks-closing-hosts { font-size: 14px; color: var(--muted); }
+
+/* ---------- Tall screens ---------- */
+@media (max-aspect-ratio: 23 / 20) {
+  /* The map sits between the numbered list and the ticker. KeralaScenes writes the list's bottom edge to
+     --ks-art-top, so the boat and the moving chip can never slide under the list, whatever the text wraps to. */
+  .ks-route-art { top: var(--ks-art-top, 58%); bottom: 44px; height: calc(100% - var(--ks-art-top, 58%) - 44px); }
+  .ks-boat { transform: scale(2.3); transform-origin: 50% 100%; transform-box: fill-box; }
+  .ks-chip-body { transform: scale(2.4); }
+  .ks-card-pet, .ks-card-main { left: 6%; right: auto; min-width: 0; width: 88%; }
+  .ks-card-pet { bottom: auto; top: 33%; }
+  .ks-card-main { bottom: auto; top: calc(33% + 96px); }
+  .ks-venue-card strong { font-size: 20px; }
+
+  .ks-explore-grid { grid-template-columns: minmax(0, 1fr); align-content: center; padding: 90px 0 40px 6%; gap: 8px; }
+  .ks-explore-count { margin-top: 14px; }
+  .ks-place { width: 64vw; }
+
+  .vs-art { top: auto; bottom: 0; height: 56%; }
+  /* The copy fills the top of a tall screen: the stars keep to the sky band between it and the building. */
+  .vs-stars { top: 46%; height: 18%; bottom: auto; }
+  .vs-copy { top: 9%; translate: none; }
+  .vs-copy > * { max-width: none; }
+  .vs-copy h2 { font-size: clamp(30px, 8.5vw, 44px); }
+  .vs-copy .ks-kasavu { display: none; }
+}
+
+/* ---------- Reduced motion: every scene finished and unpinned ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .ks-pin { height: auto; }
+  .ks-stage { position: relative; height: auto; min-height: 100svh; }
+  .ks-explore-window { overflow-x: auto; }
+  .ks-explore-track { transform: none; }
+  .ks-closing .ks-letter { opacity: 1; transform: none; }
+}
+
+/* ---------- Route: stop labels and legend ---------- */
+.ks-stop-dot { fill: var(--ks-white); stroke: var(--ks-gold); stroke-width: 4; transition: fill 0.3s, stroke 0.3s; }
+.ks-stop.is-reached .ks-stop-dot { fill: var(--ks-gold); stroke: var(--ks-maroon-deep); }
+.ks-stop-label { font: 600 21px var(--font-body); fill: var(--foreground); paint-order: stroke; stroke: var(--background); stroke-width: 6px; stroke-linejoin: round; opacity: 0.6; transition: opacity 0.3s; }
+.ks-stop.is-reached .ks-stop-label { opacity: 1; }
+.ks-stops-legend {
+  position: absolute; z-index: 2; right: max(3%, 20px); top: clamp(110px, 16vh, 150px);
+  display: grid; gap: 6px; margin: 0; padding: 14px 18px 14px 36px; max-width: 290px;
+  border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-float);
+  font-size: 14px; list-style: decimal;
+}
+.ks-stops-legend li { color: var(--muted); }
+.ks-stops-legend li b { font-weight: 600; }
+.ks-stops-legend li small { display: block; color: var(--muted); }
+.ks-stops-legend li.is-reached { color: var(--foreground); }
+.ks-stops-legend li.is-reached::marker { color: var(--ks-gold); font-weight: 700; }
+@media (max-width: 1100px) { .ks-stops-legend { display: none; } }
+/* Tall screens: the map is too small to carry six names, so the numbered list takes the place of the
+   two venue cards (it holds both venues' dates), the markers grow, and the moving chip names the stop. */
+@media (max-aspect-ratio: 23 / 20) {
+  .ks-stop-label { display: none; }
+  .ks-stop-dot { r: 26px; stroke-width: 9px; }
+  .ks-card-pet, .ks-card-main { display: none; }
+  .ks-stops-legend { display: grid; left: 6%; right: 6%; top: 31%; max-width: none; padding: 14px 18px 14px 40px; font-size: 15px; }
+}
+/* Tablet widths: the list has room for two columns, which leaves the map more height. */
+@media (max-aspect-ratio: 23 / 20) and (min-width: 600px) {
+  .ks-stops-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--ks-legend-rows, 3), auto); grid-auto-flow: column; column-gap: 40px; }
+}
+
+/* The text shade over the photo lifts while the photo is only seen through the letters. */
+.beach-hero::after { transition: opacity 1.2s ease; }
+.beach-hero.has-intro:not(.is-entering)::after { opacity: 0; }

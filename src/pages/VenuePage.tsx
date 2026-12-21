@@ -1,4 +1,5 @@
 import { ArrowUpRight, BedDouble, MapPin } from 'lucide-react';
+import { PageMascot } from '../components/PageMascot';
 import {
   ACCOMMODATION_2026_REF,
   EVENT_2027,
@@ -11,6 +12,7 @@ export function VenuePage() {
     <div className="tana-shell">
       <section className="subpage-hero">
         <div className="subpage-hero-grid">
+          <PageMascot pose="explore" />
           <div>
             <h1>Venues, Stay &amp; Travel</h1>
             <div style={{ marginTop: '12px' }}>

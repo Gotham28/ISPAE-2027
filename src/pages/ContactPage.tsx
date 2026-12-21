@@ -1,11 +1,15 @@
 import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
+import { RegistrationTariffs } from '../components/RegistrationTariffs';
+import { PageMascot } from '../components/PageMascot';
+import type { PageView } from '../components/Header';
 
-export function ContactPage() {
+export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   return (
     <div>
       <div className="tana-shell">
         <section className="subpage-hero">
           <div className="subpage-hero-grid">
+            <PageMascot pose="scroll" />
             <div>
               <h1>ISPAE 2027 Registration</h1>
               <div style={{ marginTop: '12px' }}>
@@ -26,6 +30,8 @@ export function ContactPage() {
           </div>
         </section>
       </div>
+
+      <RegistrationTariffs onOpenTerms={() => onNavigate('terms')} />
 
       <section className="tana-section tana-shell" style={{ paddingTop: 0 }} aria-label="Secretariat details">
         <div

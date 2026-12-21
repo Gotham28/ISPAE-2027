@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Menu, TreePalm, X } from 'lucide-react';
+import { EVENT_FACTS } from '../config/event';
+import { abbreviated, withoutYear } from '../data/conference';
+import { REGISTER_CTA_LABEL } from '../data/landing';
 
-export type PageView = 'home' | 'programme' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'contact';
+export type PageView = 'home' | 'programme' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'contact' | 'terms';
 
 interface HeaderProps {
   currentView: PageView;
@@ -86,7 +89,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           </nav>
 
           <button className="gold-button" onClick={() => go('contact')}>
-            Register now <ArrowRight size={16} />
+            {REGISTER_CTA_LABEL} <ArrowRight size={16} />
           </button>
           <div className="tana-mobile-bar">
             <button
@@ -143,7 +146,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           </ul>
 
           <p className="drawer-footer-meta">
-            15–17 Oct 2027 · Kovalam · PET 12–15 Oct at Poovar · Hosted by KAPE &amp; IAP TVM
+            {abbreviated(EVENT_FACTS.meetingDates)} · Kovalam · PET {abbreviated(withoutYear(EVENT_FACTS.petDates))} at Poovar · Hosted by {EVENT_FACTS.hosts}
           </p>
         </div>
       </dialog>

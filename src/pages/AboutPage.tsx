@@ -1,4 +1,5 @@
 import { Download, ExternalLink } from 'lucide-react';
+import { PageMascot } from '../components/PageMascot';
 import { DOWNLOADS_LIST, EVENT_2027, LEADERSHIP_MESSAGES } from '../data/conference';
 
 interface AboutPageProps {
@@ -10,6 +11,7 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
     <div className="tana-shell">
       <section className="subpage-hero">
         <div className="subpage-hero-grid">
+          <PageMascot pose="search" />
           <div>
             <h1>About ISPAE 2027 &amp; Downloads</h1>
             <div style={{ marginTop: '12px' }}>

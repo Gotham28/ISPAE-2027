@@ -76,13 +76,13 @@ export function ProgrammePage({ onNavigate, initialQuery = '' }: ProgrammePagePr
           <div>
             <p>
               The 2027 Keralam scientific grid is currently under curation by KAPE &amp; IAP TVM.
-              Below is the complete two-day academic schedule imported from{' '}
-              <strong>ispae2026.com</strong> as our published reference framework.
+              Until it is announced, the two-day schedule below is the{' '}
+              <strong>2026 reference programme</strong> from ISPAE 2026, shown for reference only.
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '16px' }}>
               {progPdf && (
                 <a href={progPdf.url} target="_blank" rel="noreferrer" className="btn-lime">
-                  <Download size={16} /> Download 2026 Schedule PDF
+                  <Download size={16} /> Download 2026 reference schedule (PDF)
                 </a>
               )}
               <button

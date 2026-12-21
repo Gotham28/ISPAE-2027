@@ -3,10 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { neon } from '@neondatabase/serverless';
+import { EVENT_GATES } from '../src/config/event';
 
 // Registration is closed until the organisers approve fees, payment and policy (P0.1).
-// Temporary server constant; moves to event config in P0.2.
-const REGISTRATION_OPEN = false;
+// The switch lives in src/config/event.ts (P0.2).
+const REGISTRATION_OPEN = EVENT_GATES.registrationOpen;
 
 const ALLOWED_CATEGORIES = new Set([
   'ISPAE Member',

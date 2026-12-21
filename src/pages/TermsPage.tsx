@@ -1,0 +1,46 @@
+import { EVENT_2027 } from '../data/conference';
+import { TERMS } from '../data/landing';
+import { PageMascot } from '../components/PageMascot';
+
+export function TermsPage() {
+  // While the terms are a draft, only a status is shown (§5.5): no draft terms are published.
+  if (TERMS.draft) {
+    return (
+      <div className="tana-shell">
+        <section className="subpage-hero">
+          <div className="subpage-hero-grid">
+            <PageMascot pose="scroll" />
+            <h1>Terms and conditions</h1>
+            <p role="status">Terms will be published here once the Organising Committee approves them.</p>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="tana-shell">
+      <section className="subpage-hero">
+        <div className="subpage-hero-grid">
+          <PageMascot pose="scroll" />
+          <div>
+            <h1>Terms and conditions</h1>
+          </div>
+          <div>
+            <p>These terms apply to registration for the {EVENT_2027.title} and the PET programme.</p>
+          </div>
+        </div>
+      </section>
+      <section className="tana-section terms-list" aria-label="Terms">
+        {TERMS.sections.map((section) => (
+          <div key={section.heading} className="guide-block">
+            <h2 className="guide-heading">{section.heading}</h2>
+            <ul>
+              {section.items.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}

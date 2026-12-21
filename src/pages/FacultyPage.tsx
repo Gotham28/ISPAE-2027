@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
+import { PageMascot } from '../components/PageMascot';
 import { EVENT_2027 } from '../data/conference';
 import {
   INTERNATIONAL_FACULTY,
@@ -32,6 +33,7 @@ export function FacultyPage({ initialQuery = '' }: FacultyPageProps) {
     <div className="tana-shell faculty-page">
       <section className="subpage-hero">
         <div className="subpage-hero-grid">
+          <PageMascot pose="namaste" />
           <div>
             <h1>Faculty &amp; Committee</h1>
             <div style={{ marginTop: '12px' }}>

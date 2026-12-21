@@ -1,3 +1,21 @@
+import { EVENT_FACTS } from '../config/event';
+
+// Date wording derived from EVENT_FACTS, so no date is typed twice in this file.
+/** "12–15 October 2027" → "12–15 October" */
+export const withoutYear = (dates: string) => dates.replace(/ \d{4}$/, '');
+/** "15–17 October 2027" → "15–17 Oct 2027" */
+export const abbreviated = (dates: string) => dates.replace('October', 'Oct');
+/** First day of the PET programme to the last day of the meeting: "12–17 October 2027". Both ranges must be
+ *  "D–D Month YYYY" in the same month; anything else is shown as the two ranges side by side, never a wrong range. */
+const RANGE = /^(\d+)–(\d+) (.+)$/;
+const WHOLE_EVENT_DATES = (() => {
+  const pet = RANGE.exec(EVENT_FACTS.petDates);
+  const meeting = RANGE.exec(EVENT_FACTS.meetingDates);
+  return pet && meeting && pet[3] === meeting[3]
+    ? `${pet[1]}–${meeting[2]} ${meeting[3]}`
+    : `${EVENT_FACTS.petDates} and ${EVENT_FACTS.meetingDates}`;
+})();
+
 export interface LeadershipMessage {
   id: string;
   name: string;
@@ -58,19 +76,17 @@ export interface KeralaDestination {
 export const EVENT_2027 = {
   shortName: 'ISPAE 2027',
   title: '10th ISPAE Biennial Meeting 2027',
-  mainDates: '15–17 October 2027',
-  mainVenue: 'Hotel Udayasamudra, Kovalam',
+  mainDates: EVENT_FACTS.meetingDates,
+  mainVenue: EVENT_FACTS.venueShort,
+  mainVenueFull: EVENT_FACTS.venueFull,
   mainCity: 'Thiruvananthapuram, Keralam',
-  hosts: 'Hosted by KAPE & IAP TVM',
+  hosts: `Hosted by ${EVENT_FACTS.hosts}`,
   petTitle: 'PET programme',
   petSubtitle: 'Pediatric Endocrinology Training programme',
-  petDates: '12–15 October 2027',
+  petDates: EVENT_FACTS.petDates,
   petVenue: 'Poovar Island Resort, Poovar',
   societyFull: 'Indian Society for Pediatric and Adolescent Endocrinology (ISPAE)',
   posterPath: '/images/ispae-2027-poster.jpg',
-  heroVideoPath: '/video/keralam-beach.mp4',
-  heroPosterPath: '/video/keralam-beach.jpg',
-  kathakaliPath: '/images/kathakali-hero.png',
   registrationStatus:
     'Registration for the 10th ISPAE Biennial Meeting 2027 will open soon. Details will be published here.',
 } as const;
@@ -80,7 +96,7 @@ export const SPOTLIGHT_TRACKS: SpotlightTrack[] = [
     id: 'kovalam-congress',
     thumbLabel: 'Biennial Congress',
     placeholderImage: '/images/generated/spotlight-1.jpg',
-    venueMeta: '15–17 October 2027 · Hotel Udayasamudra, Kovalam',
+    venueMeta: `${EVENT_FACTS.meetingDates} · ${EVENT_FACTS.venueShort}`,
     headlineTop: 'THE ACADEMIC HEART',
     headlineBottom: 'OF KERALAM',
     leadPara1:
@@ -95,12 +111,12 @@ export const SPOTLIGHT_TRACKS: SpotlightTrack[] = [
     ],
     didYouKnowTitle: 'DID YOU KNOW?',
     didYouKnowBody:
-      'Before Kovalam opens on 15–17 October 2027, the residential PET Programme runs 12–15 October at Poovar Island Resort — hosted by KAPE & IAP TVM.',
+      `Before Kovalam opens on ${EVENT_FACTS.meetingDates}, the residential PET Programme runs ${withoutYear(EVENT_FACTS.petDates)} at Poovar Island Resort — hosted by ${EVENT_FACTS.hosts}.`,
     subStackLines: ['TWO', 'COASTLINES', 'ONE GOAL'],
     bottomPara1:
       'Designed to foster bridge-building between emerging endocrine research and everyday pediatric care, the congress balances foundational clinical principles with frontier therapeutics.',
     bottomPara2:
-      'Explore the complete two-day reference schedule and faculty archive imported from ispae2026.com while the 2027 Keralam programme is finalized.',
+      'Explore the 2026 reference schedule and faculty archive, shown until the 2027 Keralam programme is announced.',
     ctaLabel: 'EXPLORE SCIENTIFIC PROGRAMME',
     targetView: 'programme',
   },
@@ -108,11 +124,11 @@ export const SPOTLIGHT_TRACKS: SpotlightTrack[] = [
     id: 'poovar-pet',
     thumbLabel: 'PET Poovar',
     placeholderImage: '/images/generated/spotlight-2.jpg',
-    venueMeta: '12–15 October 2027 · Poovar Island Resort, Poovar',
+    venueMeta: `${EVENT_FACTS.petDates} · Poovar Island Resort, Poovar`,
     headlineTop: 'RESIDENTIAL TRAINING',
     headlineBottom: 'AT POOVAR',
     leadPara1:
-      'From 12–15 October 2027, Poovar Island Resort hosts the Pediatric Endocrinology Training (PET) programme — dedicating three immersive days to fellows, trainees, and pediatricians building core clinical mastery.',
+      `From ${EVENT_FACTS.petDates}, Poovar Island Resort hosts the Pediatric Endocrinology Training (PET) programme — dedicating three immersive days to fellows, trainees, and pediatricians building core clinical mastery.`,
     leadPara2:
       'Set along the tranquil Neyyar backwaters before moving north to Kovalam, the curriculum blends mentor-led small-group case discussions with structured hands-on problem solving.',
     highlightTerm: 'Poovar Island Resort',
@@ -255,19 +271,19 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'dates-venues',
     question: 'When and where is the 10th ISPAE Biennial Meeting 2027 held?',
     answer:
-      'The 10th ISPAE Biennial Meeting 2027 takes place from 15–17 October 2027 at Hotel Udayasamudra, Kovalam, Thiruvananthapuram, Keralam, hosted by KAPE and IAP TVM.',
+      `The 10th ISPAE Biennial Meeting 2027 takes place from ${EVENT_FACTS.meetingDates} at ${EVENT_FACTS.venueFull}, hosted by ${EVENT_FACTS.hosts.replace('&', 'and')}.`,
   },
   {
     id: 'pet-poovar',
     question: 'What is the PET programme and where does it take place?',
     answer:
-      'The Pediatric Endocrinology Training (PET) programme runs prior to the main congress from 12–15 October 2027 at Poovar Island Resort, Poovar, Keralam.',
+      `The Pediatric Endocrinology Training (PET) programme runs prior to the main congress from ${EVENT_FACTS.petDates} at Poovar Island Resort, Poovar, Keralam.`,
   },
   {
     id: 'reference-content',
     question: 'How are the programme, faculty, and guest portraits populated?',
     answer:
-      'While 2027 Keralam dates and Kovalam/Poovar venues are confirmed, the detailed scientific schedule, 3 workshops, 8 leadership/international portraits, and 106 alphabetical directory names are imported from ispae2026.com and labeled as 2026 Reference until 2027 announcements.',
+      'While 2027 Keralam dates and Kovalam/Poovar venues are confirmed, the detailed scientific schedule, 3 workshops, 8 leadership/international portraits, and 106 alphabetical directory names come from the 2026 meeting and are labeled as 2026 Reference until the 2027 announcements.',
   },
   {
     id: 'registration-abstracts',
@@ -456,15 +472,15 @@ export const DOWNLOADS_LIST = [
   {
     id: 'poster-2027',
     title: '10th ISPAE Biennial Meeting 2027 — Official Announcement Poster',
-    subtitle: 'Welcome to Keralam · Kovalam (15–17 Oct 2027) & PET Poovar (12–15 Oct 2027)',
+    subtitle: `Welcome to Keralam · Kovalam (${abbreviated(EVENT_FACTS.meetingDates)}) & PET Poovar (${abbreviated(EVENT_FACTS.petDates)})`,
     url: '/images/ispae-2027-poster.jpg',
     badge: '2027 Official',
     downloadName: 'ISPAE-2027-Keralam-Poster.jpg',
   },
   {
     id: 'prog-2026-pdf',
-    title: 'ISPAE Mid-Term Meeting 2026 — Scientific Programme',
-    subtitle: 'Complete Day 1 & Day 2 schedule PDF from ispae2026.com',
+    title: '2026 reference — ISPAE Mid-Term Meeting 2026 Scientific Programme',
+    subtitle: 'Complete Day 1 & Day 2 schedule PDF, shown until the 2027 programme is announced',
     url: 'https://ispae2026.com/assets/images/ISPAE-MID-TERM-MEETING-SCIENTIFIC-PROGRAM.pdf',
     badge: '2026 Reference PDF',
     downloadName: undefined,
@@ -484,6 +500,6 @@ export const SECRETARIAT_CONTACT = {
     heading: '2027 Host Organizations',
     line1: 'KAPE & IAP TVM (Thiruvananthapuram, Keralam)',
     line2: 'Hotel Udayasamudra, Kovalam · Poovar Island Resort, Poovar',
-    line3: '12–17 October 2027',
+    line3: WHOLE_EVENT_DATES,
   },
 };

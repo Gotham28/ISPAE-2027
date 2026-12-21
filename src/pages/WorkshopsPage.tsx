@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PageMascot } from '../components/PageMascot';
 import { EVENT_2027 } from '../data/conference';
 import { WORKSHOPS_2026 } from '../data/programme';
 
@@ -23,6 +24,7 @@ export function WorkshopsPage({ initialTrackId = '' }: WorkshopsPageProps) {
     <div className="tana-shell">
       <section className="subpage-hero">
         <div className="subpage-hero-grid">
+          <PageMascot pose="present" />
           <div>
             <h1>PET &amp; Clinical Workshops</h1>
             <div style={{ marginTop: '12px' }}>
