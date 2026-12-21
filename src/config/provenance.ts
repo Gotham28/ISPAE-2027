@@ -1,9 +1,8 @@
 // Content provenance registry (P0.2). One entry per exported content collection.
-// Nothing renders these labels yet; P0.3 decides how to show them.
 // No imports, so any module (including the server) can read it.
 //
 // approval:
-//   approved    only facts in AGENTS.md §4 (meeting dates, venue, hosts)
+//   approved    facts in AGENTS.md §4 (meeting dates, venue, hosts) and approved interface labels
 //   draft       the data itself says draft
 //   placeholder "To be announced" content
 //   provisional everything else, until the organisers confirm
@@ -44,6 +43,7 @@ export const CONTENT_COLLECTIONS = [
   'EVENT_MESSAGING',
   'COMMITTEE_ROLES',
   'BOAT_STOPS',
+  'REGISTER_CTA_LABEL',
 ] as const;
 
 export type ContentCollection = (typeof CONTENT_COLLECTIONS)[number];
@@ -80,4 +80,12 @@ export const CONTENT_REGISTRY = {
   EVENT_MESSAGING: { edition: '2027', approval: 'provisional', source: 'PROJECT_CONTEXT.md:15 (tagline); assets/references/brochure-2026-11-10/ISPAE Invitation.png (theme)' },
   COMMITTEE_ROLES: { edition: '2027', approval: 'placeholder', source: 'src/data/landing.ts; names to be announced' },
   BOAT_STOPS: { edition: '2027', approval: 'provisional', source: 'Developer instruction 2026-12-15; ISPAE Brochure 2.png sights' },
+  REGISTER_CTA_LABEL: { edition: '2027', approval: 'approved', source: 'src/data/landing.ts; public label derived from the approved registration gate' },
 } satisfies Record<ContentCollection, ContentMeta>;
+
+export function contentTreatment({ approval, edition }: ContentMeta) {
+  if (approval === 'placeholder') return 'placeholder';
+  if (approval === 'approved') return null;
+  if (approval === 'draft') return 'Draft';
+  return edition === '2026-reference' ? '2026 reference' : 'Provisional';
+}

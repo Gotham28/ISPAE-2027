@@ -11,7 +11,29 @@
   --stats-surface: #fbf1d9;
   --draft-surface: #fff2c7;
   --draft-ink: #5b3c00;
+  --site-loop-state: running;
 }
+
+:root.site-motion-paused { --site-loop-state: paused; }
+.motion-toggle { text-decoration: underline; text-underline-offset: 0.25em; }
+.motion-toggle[aria-pressed="true"] { text-decoration-thickness: 0.15em; }
+.motion-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+
+.provenance-badge {
+  display: inline-block;
+  align-self: start;
+  justify-self: start;
+  width: fit-content;
+  margin: 0.25em 0.375em 0.25em 0;
+  padding: 0.2em 0.625em;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: 600 0.8125rem/1.35 var(--font-body);
+  vertical-align: middle;
+}
+.stats-provenance { padding-top: 10px; }
 
 /* ---------- Beach hero ---------- */
 .beach-hero { color: var(--hero-text); }
@@ -50,7 +72,7 @@
 .committee-grid li { display: grid; justify-items: start; gap: 6px; padding: 22px 22px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .committee-seat { width: 56px; height: 56px; margin-bottom: 8px; border-radius: 50% 50% 10px 10px; border: 2px dashed var(--border-strong); background: var(--surface-subtle); }
 .committee-grid strong { font: 600 20px/1.25 var(--font-display); color: var(--foreground); }
-.committee-tba { font-size: 16px; color: var(--muted); }
+.committee .content-tba { font-size: 16px; color: var(--muted); }
 
 /* ---------- Page mascots: Unni in a pose matched to each page, decorative, above the heading ---------- */
 .page-mascot { display: block; width: clamp(84px, 9vw, 132px); height: auto; margin: 0 auto 4px; object-fit: contain; }
@@ -113,9 +135,12 @@
 .countdown-clock dt { margin-top: 6px; font-size: 14px; color: var(--foreground); }
 .countdown-cta { white-space: nowrap; }
 
-@media (prefers-reduced-motion: no-preference) {
-  /* Eager, can't-wait: a small repeating hop with a tiny tilt. */
-  .countdown-unni { animation: countdown-eager 1.3s ease-in-out infinite; }
+.countdown-unni {
+  animation: countdown-eager 1.3s ease-in-out infinite;
+  animation-play-state: var(--site-loop-state, running);
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-motion-resumed .countdown-unni { animation: countdown-eager 1.3s ease-in-out infinite !important; }
 }
 @keyframes countdown-eager {
   0%, 100% { transform: translateY(0) rotate(0deg); }

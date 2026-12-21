@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Bus, Plane, TrainFront, Car } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { ABOUT_CITY, MEETING_START_ISO, REGISTER_CTA_LABEL, STATS, WELCOME_2027 } from '../data/landing';
+import { ProvenanceBadge } from './ProvenanceBadge';
 import type { PageView } from './Header';
 
 function remaining(target: number, now: number) {
@@ -62,7 +63,7 @@ export function WelcomeMessage() {
         <p className="welcome-letter-kicker">Welcome message</p>
         <h2 id="welcome-title">{WELCOME_2027.heading}</h2>
         {WELCOME_2027.draft && (
-          <p className="draft-note">Draft welcome message, awaiting approval by the Organising Committee.</p>
+          <p className="draft-note"><ProvenanceBadge collection="WELCOME_2027" /> Welcome message, awaiting approval by the Organising Committee.</p>
         )}
       </div>
       <div className="welcome-letter-body">
@@ -89,6 +90,7 @@ export function StatsBand() {
   if (!shown.length) return null;
   return (
     <section className="stats-band" aria-label="The meeting in numbers">
+      <div className="stats-provenance tana-shell"><ProvenanceBadge collection="STATS" /></div>
       <ul className="tana-shell">
         {shown.map((stat) => (
           <li key={stat.label}>
@@ -108,6 +110,7 @@ export function AboutCity({ onNavigate }: { onNavigate: (view: PageView) => void
     <section className="about-city tana-section tana-shell" aria-labelledby="about-city-title">
       <header className="about-city-head">
         <h2 id="about-city-title">About {ABOUT_CITY.name}</h2>
+        <ProvenanceBadge collection="ABOUT_CITY" />
         <p className="about-city-tagline">{ABOUT_CITY.tagline}</p>
         <p>{ABOUT_CITY.intro}</p>
       </header>

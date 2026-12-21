@@ -1,5 +1,7 @@
 import { ArrowUpRight, BedDouble, MapPin } from 'lucide-react';
 import { PageMascot } from '../components/PageMascot';
+import { ProvenanceBadge } from '../components/ProvenanceBadge';
+import { Tba } from '../components/Tba';
 import {
   ACCOMMODATION_2026_REF,
   EVENT_2027,
@@ -62,6 +64,7 @@ export function VenuePage() {
             <div className="portrait-body" style={{ padding: '22px' }}>
               <h3>{EVENT_2027.petVenue}</h3>
               <span className="meta-subline">PET Programme · {EVENT_2027.petDates}</span>
+              <ProvenanceBadge collection="EVENT_2027" />
               <p style={{ marginTop: '10px', fontSize: '14px', color: 'var(--muted)' }}>
                 Serene island estuary setting 18 km south of Kovalam where the Neyyar River meets
                 the Arabian Sea—dedicated to the residential Pediatric Endocrinology Training
@@ -77,6 +80,7 @@ export function VenuePage() {
 
       <section className="tana-section" style={{ paddingTop: 0 }}>
         <h2 className="section-h2">Discover Thiruvananthapuram &amp; Keralam</h2>
+        <ProvenanceBadge collection="KERALA_DESTINATIONS" />
         <div className="portrait-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
           {KERALA_DESTINATIONS.map((dest) => (
             <article
@@ -108,8 +112,9 @@ export function VenuePage() {
             {ACCOMMODATION_2026_REF.venue}
           </h2>
           <div>
+            <ProvenanceBadge collection="ACCOMMODATION_2026_REF" />
             <span className="pill-badge" style={{ background: '#ffffff' }}>
-              <BedDouble size={14} /> 2026 Reference Benchmark · 2027 Tariffs TBA
+              <BedDouble size={14} aria-hidden="true" /> 2027 Tariffs · <Tba />
             </span>
           </div>
           <p style={{ marginTop: '14px', color: 'var(--muted)', maxWidth: '72ch' }}>
@@ -144,7 +149,8 @@ export function VenuePage() {
       </section>
 
       <section className="tana-section" style={{ paddingTop: 0 }}>
-        <h2 className="section-h2">2026 Travel Itineraries (ispae2026.com Reference)</h2>
+        <h2 className="section-h2">Travel Itineraries (ispae2026.com)</h2>
+        <ProvenanceBadge collection="TRAVEL_ITINERARIES_2026_REF" />
         <div className="roster-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))' }}>
           {TRAVEL_ITINERARIES_2026_REF.map((item) => (
             <a

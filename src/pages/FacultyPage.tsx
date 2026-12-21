@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { PageMascot } from '../components/PageMascot';
 import { EVENT_2027 } from '../data/conference';
+import { ProvenanceBadge } from '../components/ProvenanceBadge';
+import { Tba } from '../components/Tba';
 import {
   INTERNATIONAL_FACULTY,
   NATIONAL_FACULTY_2026,
@@ -37,7 +39,7 @@ export function FacultyPage({ initialQuery = '' }: FacultyPageProps) {
           <div>
             <h1>Faculty &amp; Committee</h1>
             <div style={{ marginTop: '12px' }}>
-              <span className="pill-badge">2026 Reference Roster · 2027 Keralam TBA</span>
+              <span className="pill-badge">2027 Keralam · <Tba /></span>
             </div>
           </div>
           <div>
@@ -78,7 +80,8 @@ export function FacultyPage({ initialQuery = '' }: FacultyPageProps) {
             </button>
           </div>
         )}
-        <h2 className="section-h2">Patrons, Advisors &amp; Organising Leadership (2026 Ref)</h2>
+        <h2 className="section-h2">Patrons, Advisors &amp; Organising Leadership</h2>
+        <ProvenanceBadge collection="PATRONS_AND_LEADERSHIP" />
         <div className="portrait-grid">
           {PATRONS_AND_LEADERSHIP.map((person) => (
             <article
@@ -101,7 +104,8 @@ export function FacultyPage({ initialQuery = '' }: FacultyPageProps) {
           ))}
         </div>
 
-        <h2 className="section-h2">International Faculty (2026 Ref)</h2>
+        <h2 className="section-h2">International Faculty</h2>
+        <ProvenanceBadge collection="INTERNATIONAL_FACULTY" />
         <div className="portrait-grid">
           {INTERNATIONAL_FACULTY.map((person) => (
             <article
@@ -130,8 +134,9 @@ export function FacultyPage({ initialQuery = '' }: FacultyPageProps) {
               Complete Faculty Directory ({NATIONAL_FACULTY_2026.length})
             </h2>
             <p style={{ color: 'var(--muted)', fontSize: '14px' }}>
-              Full alphabetical roster from ispae2026.com/faculty.php (2026 Reference).
+              Full alphabetical roster from ispae2026.com/faculty.php.
             </p>
+            <ProvenanceBadge collection="NATIONAL_FACULTY_2026" />
           </div>
           <div className="search-input-wrap">
             <Search size={16} />

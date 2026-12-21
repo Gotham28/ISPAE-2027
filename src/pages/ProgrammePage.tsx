@@ -3,6 +3,7 @@ import { Download, Search } from 'lucide-react';
 import { DOWNLOADS_LIST, EVENT_2027 } from '../data/conference';
 import { DAY_1_PROGRAMME, DAY_2_PROGRAMME, type ScientificSession } from '../data/programme';
 import type { PageView } from '../components/Header';
+import { ProvenanceBadge } from '../components/ProvenanceBadge';
 
 interface ProgrammePageProps {
   onNavigate: (view: PageView) => void;
@@ -114,7 +115,7 @@ export function ProgrammePage({ onNavigate, initialQuery = '' }: ProgrammePagePr
               className={`seg-pill ${day === 'day1' ? 'is-active' : ''}`}
               onClick={() => setDay('day1')}
             >
-              Day 1 · 2026 Reference (Saturday)
+              Day 1 (Saturday)
             </button>
             <button
               type="button"
@@ -123,9 +124,10 @@ export function ProgrammePage({ onNavigate, initialQuery = '' }: ProgrammePagePr
               className={`seg-pill ${day === 'day2' ? 'is-active' : ''}`}
               onClick={() => setDay('day2')}
             >
-              Day 2 · 2026 Reference (Sunday)
+              Day 2 (Sunday)
             </button>
           </div>
+          <ProvenanceBadge collection={day === 'day1' ? 'DAY_1_PROGRAMME' : 'DAY_2_PROGRAMME'} />
 
           <div className="search-input-wrap">
             <Search size={16} />

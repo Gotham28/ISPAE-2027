@@ -8,6 +8,7 @@ import { Hero } from '../components/Hero';
 import { MascotSwing } from '../components/MascotSwing';
 import { ClosingMark, ExploreDeck, VenueScene, VenuesRoute } from '../components/KeralaScenes';
 import { OrganisingCommittee } from '../components/OrganisingCommittee';
+import { ProvenanceBadge } from '../components/ProvenanceBadge';
 import { AboutCity, Countdown, StatsBand, WelcomeMessage } from '../components/LandingSections';
 import { EVENT_2027, FAQ_ITEMS } from '../data/conference';
 import {
@@ -66,7 +67,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
       if (name.toLowerCase().includes(q)) {
         items.push({
           label: name,
-          category: '2026 Reference Faculty',
+          category: 'Faculty',
           target: 'faculty',
           filterQuery: name,
         });
@@ -91,6 +92,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
         <div>
           <p className="eyebrow">{EVENT_2027.petDates}</p>
           <h2>PET programme</h2>
+          <ProvenanceBadge collection="EVENT_2027" />
           <p>Pediatric Endocrinology Training at {EVENT_2027.petVenue}</p>
           <button onClick={() => onNavigate('workshops')}>Explore training <ArrowRight size={16} /></button>
         </div>
@@ -108,7 +110,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
         </div>
       </section>
       <section id="guests" className="tana-section tana-shell" data-reveal="guests">
-        <p className="eyebrow">2026 reference roster</p>
+        <ProvenanceBadge collection={['PATRONS_AND_LEADERSHIP', 'INTERNATIONAL_FACULTY']} />
         <h2>Faculty &amp; leadership</h2>
         <p>The 2027 faculty will be announced here.</p>
 
@@ -138,7 +140,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
 
       <section className="tana-section tana-shell" data-reveal="banner" aria-label="Search sessions and faculty">
         <div className="tana-search-banner">
-          <p className="eyebrow">2026 archive</p>
+          <ProvenanceBadge collection={['DAY_1_PROGRAMME', 'DAY_2_PROGRAMME', 'WORKSHOPS_2026', 'NATIONAL_FACULTY_2026']} />
           <h2>Find a session or speaker</h2>
           <div className="tana-banner-bottom">
             <div className="tana-banner-search-wrap">
@@ -180,6 +182,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
             <h2 className="tana-faq-big-title">
               Frequently asked questions
             </h2>
+            <ProvenanceBadge collection="FAQ_ITEMS" />
             <p className="tana-faq-sub">
               Key dates, venue logistics, workshop tracks, and 2026 reference archives for delegates
               planning their trip to Keralam.

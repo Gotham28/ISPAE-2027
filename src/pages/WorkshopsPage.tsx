@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PageMascot } from '../components/PageMascot';
+import { ProvenanceBadge } from '../components/ProvenanceBadge';
 import { EVENT_2027 } from '../data/conference';
 import { WORKSHOPS_2026 } from '../data/programme';
 
@@ -31,6 +32,7 @@ export function WorkshopsPage({ initialTrackId = '' }: WorkshopsPageProps) {
               <span className="pill-badge">
                 {EVENT_2027.petDates} · {EVENT_2027.petVenue}
               </span>
+              <ProvenanceBadge collection="EVENT_2027" />
             </div>
           </div>
           <div>
@@ -67,7 +69,8 @@ export function WorkshopsPage({ initialTrackId = '' }: WorkshopsPageProps) {
               </button>
             ))}
           </div>
-          <span className="pill-badge">2026 Reference · {track.timeWindow}</span>
+          <span className="pill-badge">{track.timeWindow}</span>
+          <ProvenanceBadge collection="WORKSHOPS_2026" />
         </div>
 
         <div
@@ -81,7 +84,7 @@ export function WorkshopsPage({ initialTrackId = '' }: WorkshopsPageProps) {
           }}
         >
           <h2 className="section-h2" style={{ marginBottom: '6px' }}>{track.title}</h2>
-          <span className="meta-subline">{track.number} · 2026 Reference Curriculum</span>
+          <span className="meta-subline">{track.number} · Curriculum</span>
           <p style={{ marginTop: '8px', color: 'var(--muted)' }}>{track.subtitle}</p>
         </div>
 

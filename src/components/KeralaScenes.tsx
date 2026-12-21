@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { EVENT_2027, KERALA_DESTINATIONS } from '../data/conference';
 import { BOAT_STOPS } from '../data/landing';
 import type { PageView } from './Header';
+import { ProvenanceBadge } from './ProvenanceBadge';
 
 /**
  * The scroll story that follows the hero and the mascot film, modelled on the team's motion concept:
@@ -127,27 +128,15 @@ const STOP_LABELS: Record<string, StopLabel> = {
 const DEFAULT_STOP_LABEL: StopLabel = { y: 50, x: 0, anchor: 'middle' };
 
 const tallQuery = '(max-aspect-ratio: 23 / 20)';
-/** Visible part of the map on tall screens (x from 90 to 1570, the full height of the drawing). Wide enough
- *  for the boat, drawn 2.3x, to sit whole at both ends of the route (centres at x 300 and 1350), and tall
- *  enough for the boat and the chip above it at the Kovalam end (waterline y 470), whatever the screen's
- *  shape: a shorter view relied on spare room in the SVG box that near-square screens do not have. */
-const TALL_VIEW = { x: 90, y: 0, w: 1480, h: 900 };
-/** Half of the moving chip's width on tall screens: 380 / 2 * 2.4, plus a little air. */
-const TALL_CHIP_HALF = 190 * 2.4 + 12;
-/** Half of its height: 44 / 2 * 2.4, plus a little air. */
-const TALL_CHIP_HALF_HEIGHT = 22 * 2.4 + 4;
-/** How far above the boat's waterline the chip's centre sits on tall screens: the boat's height (151 * 2.3) plus half the chip (22 * 2.4) and air. */
-const TALL_CHIP_LIFT = 151 * 2.3 + 22 * 2.4 + 14;
+const ROUTE_VIEW = { x: 75, y: 45, width: 1450, height: 855 };
+const CHIP_HALF_WIDTH = 190;
+const CHIP_HALF_HEIGHT = 22;
+const CHIP_FONT_SIZE = 19;
 
 export function VenuesRoute() {
   const section = useRef<HTMLElement>(null);
-  const [tall, setTall] = useState(() => window.matchMedia(tallQuery).matches);
-  useEffect(() => {
-    const media = window.matchMedia(tallQuery);
-    const sync = () => setTall(media.matches);
-    media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
-  }, []);
+  const art = useRef<SVGSVGElement>(null);
+  const chipScale = useRef(1);
   const route = useRef<SVGPathElement>(null);
   const reveal = useRef<SVGPathElement>(null);
   const boat = useRef<SVGGElement>(null);
@@ -170,33 +159,14 @@ export function VenuesRoute() {
   }, []);
 
   /** Lights the markers and legend entries up to `stop` and names it on the chip. */
-  const paintStops = (stop: number) => {
+  const paintStops = useCallback((stop: number) => {
     markers.current.forEach((node, i) => node?.classList.toggle('is-reached', i <= stop));
     legend.current.forEach((node, i) => node?.classList.toggle('is-reached', i <= stop));
     if (chip.current) chip.current.textContent = BOAT_STOPS[stop].name;
-  };
-
-  // On tall screens the map sits below the numbered list: tell the CSS where the list ends (it wraps
-  // differently at every width), so the boat and the chip never slide under it.
-  const legendList = useRef<HTMLOListElement>(null);
-  useLayoutEffect(() => {
-    const list = legendList.current;
-    const host = section.current;
-    if (!list || !host) return;
-    const measure = () => {
-      if (tall && list.offsetHeight > 0) host.style.setProperty('--ks-art-top', `${list.offsetTop + list.offsetHeight + 12}px`);
-      else host.style.removeProperty('--ks-art-top');
-    };
-    measure();
-    if (!('ResizeObserver' in window)) return () => host.style.removeProperty('--ks-art-top');
-    const watch = new ResizeObserver(measure);
-    watch.observe(list);
-    if (list.parentElement) watch.observe(list.parentElement);
-    return () => { watch.disconnect(); host.style.removeProperty('--ks-art-top'); };
-  }, [tall]);
+  }, []);
 
   const lastP = useRef<number | null>(null);
-  const update = (p: number) => {
+  const update = useCallback((p: number) => {
     lastP.current = p;
     const path = route.current;
     if (!path) return;
@@ -214,24 +184,31 @@ export function VenuesRoute() {
       reached.current = stop;
       paintStops(stop);
     }
-    const mid = path.getPointAtLength(length * Math.max(0.12, t * 0.55));
-    // Tall screens draw the boat at 2.3x and the chip at 2.4x. The chip rides above the boat (otherwise
-    // the boat covers its name) and its full width and height stay inside the visible map (TALL_VIEW),
-    // which is as tall as the whole drawing so that no screen shape can push the chip or the boat out
-    // of the SVG box.
-    const chipX = tall ? Math.min(TALL_VIEW.x + TALL_VIEW.w - TALL_CHIP_HALF, Math.max(TALL_VIEW.x + TALL_CHIP_HALF, at.x)) : mid.x;
-    const chipY = tall ? Math.max(TALL_VIEW.y + TALL_CHIP_HALF_HEIGHT, at.y - TALL_CHIP_LIFT) : mid.y - 92;
-    chipGroup.current?.setAttribute('transform', `translate(${chipX.toFixed(1)} ${chipY.toFixed(1)})`);
-  };
+    const halfWidth = CHIP_HALF_WIDTH * chipScale.current + 12;
+    const halfHeight = CHIP_HALF_HEIGHT * chipScale.current;
+    const chipX = Math.min(ROUTE_VIEW.x + ROUTE_VIEW.width - halfWidth, Math.max(ROUTE_VIEW.x + halfWidth, at.x));
+    const chipY = at.y - 270 - halfHeight;
+    chipGroup.current?.setAttribute('transform', `translate(${chipX.toFixed(1)} ${chipY.toFixed(1)}) scale(${chipScale.current})`);
+  }, [paintStops]);
   usePin(section, update);
 
-  // The markers are drawn after their positions are measured, and the screen shape can change: paint the
-  // lit stops (and the chip) again then, so first paint, a reload part-way down and reduced motion
-  // (which only ever runs `update` once, at progress 1) all show the right state.
+  // Repaint after marker creation and size changes, including when reduced motion has stopped scroll updates.
   useLayoutEffect(() => {
-    if (reached.current >= 0) paintStops(reached.current);
-    if (lastP.current !== null) update(lastP.current);
-  }, [points, tall]);
+    const svg = art.current;
+    if (!svg) return;
+    const measure = () => {
+      const scale = Math.min(svg.clientWidth / ROUTE_VIEW.width, svg.clientHeight / ROUTE_VIEW.height);
+      if (scale > 0) chipScale.current = Math.min(3.5, Math.max(1, 12 / (CHIP_FONT_SIZE * scale)));
+      if (lastP.current !== null) {
+        paintStops(reached.current);
+        update(lastP.current);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [points, paintStops, update]);
 
   const facts = [
     EVENT_2027.mainDates,
@@ -246,16 +223,44 @@ export function VenuesRoute() {
   return (
     <section ref={section} className="ks-pin ks-route" aria-labelledby="ks-route-title">
       <div className="ks-stage">
-        <div className="tana-shell ks-route-head">
-          <Kasavu />
-          <p className="ks-script">From Poovar to Kovalam</p>
-          <h2 id="ks-route-title">Two venues. One coastline.</h2>
+        <div className="tana-shell ks-route-top">
+          <div className="ks-route-head">
+            <Kasavu />
+            <p className="ks-script">From Poovar to Kovalam</p>
+            <h2 id="ks-route-title">Two venues. One coastline.</h2>
+            <div className="ks-route-cards">
+              <div className="ks-venue-card ks-card-pet">
+                <span>{EVENT_2027.petDates}</span>
+                <strong>{EVENT_2027.petTitle}</strong>
+                <small>{EVENT_2027.petVenue}</small>
+              </div>
+              <div className="ks-venue-card ks-card-main">
+                <span>{EVENT_2027.mainDates}</span>
+                <strong>Biennial meeting</strong>
+                <small>{EVENT_2027.mainVenue}</small>
+              </div>
+            </div>
+          </div>
+          <div className="ks-stops-panel">
+            <div className="ks-stops-meta">
+              <ProvenanceBadge collection="BOAT_STOPS" />
+            </div>
+            <ol className="ks-stops-legend" aria-label="Route, in order" style={{ '--ks-legend-rows': Math.ceil(BOAT_STOPS.length / 2) } as CSSProperties}>
+              {BOAT_STOPS.map((stop, i) => (
+                <li key={stop.id} ref={(node) => { legend.current[i] = node; }}>
+                  <b>{stop.name}</b>
+                  {stop.id === 'poovar' || stop.id === 'udayasamudra' ? <small>{stop.note}</small> : null}
+                </li>
+              ))}
+            </ol>
+          </div>
         </div>
 
         <svg
+          ref={art}
           className="ks-route-art"
-          viewBox={tall ? `${TALL_VIEW.x} ${TALL_VIEW.y} ${TALL_VIEW.w} ${TALL_VIEW.h}` : '0 0 1600 900'}
-          preserveAspectRatio={tall ? 'xMidYMax meet' : 'xMidYMax slice'} aria-hidden="true" focusable="false">
+          viewBox={`${ROUTE_VIEW.x} ${ROUTE_VIEW.y} ${ROUTE_VIEW.width} ${ROUTE_VIEW.height}`}
+          preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
           <defs>
             <clipPath id="ks-poovar-clip"><circle cx="300" cy="650" r="56" /></clipPath>
             <mask id="ks-route-mask">
@@ -332,26 +337,6 @@ export function VenuesRoute() {
             <image className="ks-boat" href="/images/mascot/mascot-boat.png" x="-82" y="-150" width="164" height="151" />
           </g>
         </svg>
-
-        <div className="ks-venue-card ks-card-pet">
-          <span>{EVENT_2027.petDates}</span>
-          <strong>{EVENT_2027.petTitle}</strong>
-          <small>{EVENT_2027.petVenue}</small>
-        </div>
-        <div className="ks-venue-card ks-card-main">
-          <span>{EVENT_2027.mainDates}</span>
-          <strong>Biennial meeting</strong>
-          <small>{EVENT_2027.mainVenue}</small>
-        </div>
-
-        <ol ref={legendList} className="ks-stops-legend" aria-label="Route, in order" style={{ '--ks-legend-rows': Math.ceil(BOAT_STOPS.length / 2) } as CSSProperties}>
-          {BOAT_STOPS.map((stop, i) => (
-            <li key={stop.id} ref={(node) => { legend.current[i] = node; }}>
-              <b>{stop.name}</b>
-              {stop.id === 'poovar' || stop.id === 'udayasamudra' ? <small>{stop.note}</small> : null}
-            </li>
-          ))}
-        </ol>
 
         <div className="ks-ticker" aria-hidden="true">
           <div className="ks-ticker-track">

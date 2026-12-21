@@ -1,6 +1,7 @@
 import { Download, ExternalLink } from 'lucide-react';
 import { PageMascot } from '../components/PageMascot';
 import { DOWNLOADS_LIST, EVENT_2027, LEADERSHIP_MESSAGES } from '../data/conference';
+import { ProvenanceBadge } from '../components/ProvenanceBadge';
 
 interface AboutPageProps {
   onOpenPoster: () => void;
@@ -52,7 +53,9 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
                 <div key={dl.id} className="session-row" style={{ gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
                   <div>
                     <h3 style={{ fontSize: '18px', fontWeight: 700 }}>{dl.title}</h3>
-                    <span className="meta-subline" style={{ marginTop: '4px' }}>{dl.badge}</span>
+                    {dl.id === 'poster-2027'
+                      ? <span className="meta-subline" style={{ marginTop: '4px' }}>{dl.badge}</span>
+                      : <ProvenanceBadge collection="DOWNLOADS_LIST" />}
                     <p style={{ fontSize: '14px', color: 'var(--muted)', marginTop: '6px' }}>
                       {dl.subtitle}
                     </p>
@@ -92,8 +95,9 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
                     <div>
                       <h3 style={{ fontSize: '20px', fontWeight: 700 }}>{msg.name}</h3>
                       <p style={{ fontSize: '13px', color: 'var(--muted)' }}>
-                        {msg.role} · {msg.editionBadge}
+                        {msg.role}
                       </p>
+                      <ProvenanceBadge collection="LEADERSHIP_MESSAGES" />
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px', fontSize: '15px', color: 'var(--foreground)' }}>

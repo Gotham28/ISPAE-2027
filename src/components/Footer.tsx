@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Camera, Mail, MapPin } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import type { PageView } from './Header';
+import { MotionToggle } from './MotionToggle';
 
 interface FooterProps {
   onNavigate: (view: PageView) => void;
@@ -99,6 +100,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
             <li>
               <span>Secretariat contacts to be announced</span>
             </li>
+            <li><MotionToggle /></li>
           </ul>
         </div>
       </div>

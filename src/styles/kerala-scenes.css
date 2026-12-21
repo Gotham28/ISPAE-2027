@@ -92,10 +92,37 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 
 /* ---------- Two venues, one coastline ---------- */
 .ks-route { --len: 330vh; }
-.ks-route .ks-stage { background: var(--background); }
-.ks-route-head { position: relative; z-index: 2; padding-top: clamp(96px, 13vh, 130px); --in: clamp(0, calc(var(--p) * 14), 1); opacity: var(--in); transform: translateY(calc((1 - var(--in)) * 24px)); }
-.ks-route-head h2 { font-size: clamp(36px, 3.8vw, 62px); line-height: 1.05; overflow-wrap: break-word; min-width: 0; }
-.ks-route-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ks-route .ks-stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) 44px;
+  padding-top: clamp(88px, 12svh, 120px);
+  background: var(--background);
+}
+.ks-route-top { display: grid; align-items: start; gap: 12px; }
+.ks-route-head { min-width: 0; }
+.ks-route-head h2 { font-size: clamp(30px, 3.8vw, 62px); line-height: 1.05; overflow-wrap: break-word; }
+.ks-route-head .ks-script { font-size: clamp(26px, 3vw, 48px); }
+.ks-route-art { display: block; width: 100%; height: 100%; min-height: 0; }
+.ks-stops-panel { display: grid; gap: 4px; min-width: 0; }
+.ks-stops-meta { display: flex; justify-content: flex-end; }
+.ks-stops-meta .provenance-badge { margin: 0; padding: 0.12em 0.55em; font-size: 0.72rem; line-height: 1.25; }
+.ks-route-cards { display: none; }
+@media (min-width: 850px) {
+  .ks-route-top { grid-template-columns: minmax(0, 1fr) minmax(235px, 27%); gap: clamp(20px, 4vw, 64px); }
+}
+@media (min-width: 1100px) and (min-height: 680px) {
+  .ks-route-cards { display: flex; gap: 12px; margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ks-route .ks-stage { grid-template-rows: auto minmax(200px, 1fr) 44px; }
+  /* A saved or explicit resume restores only the loops controlled by the toggle. */
+  .site-motion-resumed .ks-snakeboat { animation: ks-snake 26s linear infinite !important; }
+  .site-motion-resumed .ks-ticker-track { animation: ks-ticker 42s linear infinite !important; }
+  .site-motion-resumed .ks-ticker:hover .ks-ticker-track { animation-play-state: paused !important; }
+}
+@media (prefers-reduced-motion: reduce) and (max-height: 500px) and (min-width: 500px) {
+  .ks-route .ks-stage { height: 100svh; min-height: 100svh; grid-template-rows: auto minmax(0, 1fr) 36px; }
+}
 .ks-hill { transform: translateY(calc((1 - clamp(0, calc(var(--p) * 10), 1)) * 140px)); }
 .ks-hill-1 { fill: var(--ks-teal-1); }
 .ks-hill-2 { fill: var(--ks-teal-2); }
@@ -111,21 +138,23 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .ks-net circle { fill: var(--ks-wood-dark); }
 .ks-snake-hull { fill: var(--ks-wood-dark); }
 .ks-snake-rower { stroke: var(--ks-wood-dark); stroke-width: 3; stroke-linecap: round; }
-.ks-snakeboat { transform: translate(-260px, 850px); }
+.ks-snakeboat { transform: translate(-260px, 850px); animation: ks-snake 26s linear infinite; animation-play-state: var(--site-loop-state, running); }
 .ks-route-ghost { fill: none; stroke: var(--ks-gold-faint); stroke-width: 3; stroke-dasharray: 2 12; stroke-linecap: round; }
 .ks-route-line { fill: none; stroke: var(--ks-gold); stroke-width: 5; stroke-dasharray: 14 10; stroke-linecap: round; }
 .ks-poovar-ring { fill: var(--ks-white); stroke: var(--ks-gold); stroke-width: 3; }
 .ks-chip rect { fill: var(--foreground); }
 .ks-chip text { fill: var(--ks-white); font: 500 19px var(--font-body); }
 .ks-chip { opacity: clamp(0, calc((var(--p) - 0.14) * 14), 1); }
-.ks-boat { filter: drop-shadow(0 10px 12px var(--ks-card-shadow)); }
+.ks-boat {
+  transform: scale(1.5);
+  transform-origin: 50% 100%;
+  transform-box: fill-box;
+  filter: drop-shadow(0 10px 12px var(--ks-card-shadow));
+}
 
 .ks-venue-card {
-  position: absolute;
-  z-index: 2;
   display: grid;
   gap: 2px;
-  min-width: 220px;
   padding: 14px 20px 16px;
   border-radius: 12px;
   background: var(--surface);
@@ -134,13 +163,17 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .ks-venue-card span { font-size: 14px; color: var(--coral); }
 .ks-venue-card strong { font: 600 24px/1.15 var(--font-display); color: var(--foreground); }
 .ks-venue-card small { font-size: 14px; color: var(--muted); }
-.ks-card-pet { left: max(3%, 20px); bottom: calc(44px + 3vh); --in: clamp(0, calc((var(--p) - 0.06) * 12), 1); }
-.ks-card-main { right: max(3%, 20px); bottom: calc(44px + 24vh); --in: clamp(0, calc((var(--p) - 0.8) * 10), 1); }
-.ks-venue-card { opacity: var(--in); transform: translateY(calc((1 - var(--in)) * 20px)); }
+.ks-card-pet { --in: clamp(0, calc((var(--p) - 0.06) * 12), 1); }
+.ks-card-main { --in: clamp(0, calc((var(--p) - 0.8) * 10), 1); }
+.ks-venue-card { opacity: var(--in); }
 
-.ks-ticker { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 44px; overflow: clip; background: var(--foreground); color: var(--ks-cream); }
+.ks-ticker { min-width: 0; height: 44px; overflow: clip; background: var(--foreground); color: var(--ks-cream); }
 .ks-ticker { -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); } /* words slide off the ends: fade them instead of cutting them mid-letter */
-.ks-ticker-track { display: flex; width: max-content; height: 100%; align-items: center; }
+.ks-ticker-track {
+  display: flex; width: max-content; height: 100%; align-items: center;
+  animation: ks-ticker 42s linear infinite;
+  animation-play-state: var(--site-loop-state, running);
+}
 .ks-ticker:hover .ks-ticker-track { animation-play-state: paused; }
 .ks-route-head h2, .ks-explore-copy h2 { text-wrap: balance; }
 .ks-ticker-run { display: flex; gap: 56px; padding-right: 56px; font: 500 15px var(--font-display); }
@@ -255,8 +288,6 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .vs-copy .gold-button { justify-self: start; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ks-ticker-track { animation: ks-ticker 42s linear infinite; }
-  .ks-snakeboat { animation: ks-snake 26s linear infinite; }
   .vs-lamp { animation: ks-flicker 2.4s ease-in-out infinite alternate; }
 }
 @keyframes ks-ticker { to { transform: translateX(-50%); } }
@@ -279,16 +310,6 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 
 /* ---------- Tall screens ---------- */
 @media (max-aspect-ratio: 23 / 20) {
-  /* The map sits between the numbered list and the ticker. KeralaScenes writes the list's bottom edge to
-     --ks-art-top, so the boat and the moving chip can never slide under the list, whatever the text wraps to. */
-  .ks-route-art { top: var(--ks-art-top, 58%); bottom: 44px; height: calc(100% - var(--ks-art-top, 58%) - 44px); }
-  .ks-boat { transform: scale(2.3); transform-origin: 50% 100%; transform-box: fill-box; }
-  .ks-chip-body { transform: scale(2.4); }
-  .ks-card-pet, .ks-card-main { left: 6%; right: auto; min-width: 0; width: 88%; }
-  .ks-card-pet { bottom: auto; top: 33%; }
-  .ks-card-main { bottom: auto; top: calc(33% + 96px); }
-  .ks-venue-card strong { font-size: 20px; }
-
   .ks-explore-grid { grid-template-columns: minmax(0, 1fr); align-content: center; padding: 90px 0 40px 6%; gap: 8px; }
   .ks-explore-count { margin-top: 14px; }
   .ks-place { width: 64vw; }
@@ -317,28 +338,49 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .ks-stop-label { font: 600 21px var(--font-body); fill: var(--foreground); paint-order: stroke; stroke: var(--background); stroke-width: 6px; stroke-linejoin: round; opacity: 0.6; transition: opacity 0.3s; }
 .ks-stop.is-reached .ks-stop-label { opacity: 1; }
 .ks-stops-legend {
-  position: absolute; z-index: 2; right: max(3%, 20px); top: clamp(110px, 16vh, 150px);
-  display: grid; gap: 6px; margin: 0; padding: 14px 18px 14px 36px; max-width: 290px;
+  display: grid; gap: 4px; margin: 0; padding: 10px 12px 10px 32px;
   border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-float);
-  font-size: 14px; list-style: decimal;
+  font-size: 14px; line-height: 1.25; list-style: decimal;
 }
 .ks-stops-legend li { color: var(--muted); }
 .ks-stops-legend li b { font-weight: 600; }
 .ks-stops-legend li small { display: block; color: var(--muted); }
 .ks-stops-legend li.is-reached { color: var(--foreground); }
 .ks-stops-legend li.is-reached::marker { color: var(--ks-gold); font-weight: 700; }
-@media (max-width: 1100px) { .ks-stops-legend { display: none; } }
-/* Tall screens: the map is too small to carry six names, so the numbered list takes the place of the
-   two venue cards (it holds both venues' dates), the markers grow, and the moving chip names the stop. */
-@media (max-aspect-ratio: 23 / 20) {
+/* On narrow screens the list carries the names and venue dates. */
+@media (max-width: 849px) {
   .ks-stop-label { display: none; }
   .ks-stop-dot { r: 26px; stroke-width: 9px; }
-  .ks-card-pet, .ks-card-main { display: none; }
-  .ks-stops-legend { display: grid; left: 6%; right: 6%; top: 31%; max-width: none; padding: 14px 18px 14px 40px; font-size: 15px; }
+  .ks-stops-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--ks-legend-rows), auto); grid-auto-flow: column; column-gap: 24px; overflow-wrap: anywhere; }
 }
-/* Tablet widths: the list has room for two columns, which leaves the map more height. */
-@media (max-aspect-ratio: 23 / 20) and (min-width: 600px) {
-  .ks-stops-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--ks-legend-rows, 3), auto); grid-auto-flow: column; column-gap: 40px; }
+/* Short landscape screens (e.g. phones turned sideways): compact header row so the map and chip stay legible. */
+@media (max-height: 500px) and (min-width: 500px) {
+  .ks-route .ks-stage {
+    grid-template-rows: auto minmax(0, 1fr) 36px;
+    padding-top: 84px;
+  }
+  .ks-route-top {
+    grid-template-columns: minmax(0, 0.72fr) minmax(280px, 1.28fr);
+    gap: 12px;
+    align-items: center;
+  }
+  .ks-route-head .ks-kasavu { display: none; }
+  .ks-route-head .ks-script { font-size: 19px; line-height: 1.05; }
+  .ks-route-head h2 { font-size: clamp(20px, 3vw, 26px); line-height: 1.05; }
+  .ks-stops-panel { gap: 2px; }
+  .ks-stops-meta .provenance-badge { font-size: 10px; padding: 1px 7px; }
+  .ks-stops-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--ks-legend-rows), auto);
+    grid-auto-flow: column;
+    column-gap: 18px;
+    row-gap: 1px;
+    padding: 5px 10px 5px 24px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .ks-stops-legend li small { display: none; }
+  .ks-ticker { height: 36px; }
 }
 
 /* The text shade over the photo lifts while the photo is only seen through the letters. */
