@@ -41,9 +41,9 @@ export function VenuePage() {
             </div>
             <div className="portrait-body" style={{ padding: '22px' }}>
               <h3>{EVENT_2027.mainVenue}</h3>
-              <span className="meta-subline">Main Congress ? {EVENT_2027.mainDates}</span>
+              <span className="meta-subline">Main Congress · {EVENT_2027.mainDates}</span>
               <p style={{ marginTop: '10px', fontSize: '14px', color: 'var(--muted)' }}>
-                Kovalam?s crescent beaches sit 14 km from Thiruvananthapuram city center and approx.
+                Kovalam’s crescent beaches sit 14 km from Thiruvananthapuram city center and approx.
                 15 km from Trivandrum International Airport (TRV).
               </p>
               <p style={{ marginTop: '14px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '13px' }}>
@@ -61,11 +61,11 @@ export function VenuePage() {
             </div>
             <div className="portrait-body" style={{ padding: '22px' }}>
               <h3>{EVENT_2027.petVenue}</h3>
-              <span className="meta-subline">PET Programme ? {EVENT_2027.petDates}</span>
+              <span className="meta-subline">PET Programme · {EVENT_2027.petDates}</span>
               <ProvenanceBadge collection="EVENT_2027" />
               <p style={{ marginTop: '10px', fontSize: '14px', color: 'var(--muted)' }}>
                 Serene island estuary setting 18 km south of Kovalam where the Neyyar River meets
-                the Arabian Sea?dedicated to the residential Pediatric Endocrinology Training
+                the Arabian Sea—dedicated to the residential Pediatric Endocrinology Training
                 programme.
               </p>
               <p style={{ marginTop: '14px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '13px' }}>
@@ -88,7 +88,7 @@ export function VenuePage() {
             >
               <h3 style={{ fontSize: '20px', fontWeight: 700 }}>{dest.name}</h3>
               <span className="meta-subline" style={{ marginTop: '6px' }}>
-                {dest.category} ? {dest.distance}
+                {dest.category} · {dest.distance}
               </span>
               <p style={{ marginTop: '10px', fontSize: '14px', color: 'var(--muted)' }}>
                 {dest.description}
@@ -109,7 +109,7 @@ export function VenuePage() {
           <h2 className="section-h2" style={{ marginBottom: '10px' }}>Accommodation</h2>
           <div>
             <span className="pill-badge" style={{ background: '#ffffff' }}>
-              <BedDouble size={14} aria-hidden="true" /> 2027 Tariffs ? <Tba />
+              <BedDouble size={14} aria-hidden="true" /> 2027 Tariffs · <Tba />
             </span>
           </div>
           <p style={{ marginTop: '14px', color: 'var(--muted)', maxWidth: '72ch' }}>
