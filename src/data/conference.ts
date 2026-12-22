@@ -283,7 +283,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'reference-content',
     question: 'How are the programme, faculty, and guest portraits populated?',
     answer:
-      'While 2027 Keralam dates and Kovalam/Poovar venues are confirmed, the detailed scientific schedule, 3 workshops, 8 leadership/international portraits, and 106 alphabetical directory names come from the 2026 meeting and are labeled as 2026 Reference until the 2027 announcements.',
+      'The 2027 Keralam scientific programme, workshops, and invited faculty roster will be published here as soon as they are confirmed by KAPE & IAP TVM.',
   },
   {
     id: 'registration-abstracts',

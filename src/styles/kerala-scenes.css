@@ -99,7 +99,7 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 @keyframes ks-arrive { from { opacity: 0; transform: translateY(22px); filter: blur(4px); } to { opacity: 1; transform: none; filter: blur(0); } }
 
 /* ---------- Two venues, one coastline ---------- */
-.ks-route { --len: 370vh; --len: 370svh; }
+.ks-route { --len: 470vh; --len: 470svh; --vessel: min(23vw, 36svh, 470px); }
 .ks-route .ks-stage {
   isolation: isolate;
   background: linear-gradient(var(--background) 8%, #ffe9bc 55%, var(--surface-subtle) 96%);
@@ -165,22 +165,54 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .ks-buoy.is-reached { background: var(--ks-gold-bright); border-color: var(--ks-maroon); }
 .ks-vessel {
   position: absolute;
-  width: min(19vw, 30svh, 390px);
+  width: var(--vessel);
   top: var(--boat-y);
   left: var(--boat-x);
-  translate: -50% -91%;
+  translate: -46% -88%;
   filter: drop-shadow(0 10px 9px #28190350);
 }
 .ks-boat {
-  display: block;
   width: 100%;
-  transform-origin: 50% 86%;
+  aspect-ratio: 560 / 478;
+  background: url('/images/mascot/unni-boat-sprite.webp') 0 0 / 700% 700% no-repeat;
+  transform-origin: 46% 86%;
   animation: ks-float 4.8s ease-in-out infinite;
   animation-play-state: var(--site-loop-state);
 }
 @keyframes ks-float {
   0%, 100% { transform: translateY(1%) rotate(-1.5deg); }
   50% { transform: translateY(-2%) rotate(1.5deg); }
+}
+/* One card per stop, beside the boat on the side with room. */
+.ks-cards { position: absolute; inset: 0; pointer-events: none; }
+.ks-card {
+  position: absolute;
+  top: 46%;
+  left: calc(var(--stop-x) + var(--vessel) * 0.5);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(360px, 30vw);
+  padding: 12px;
+  border: 1px solid var(--ks-gold);
+  border-radius: 14px;
+  background: var(--ks-white);
+  color: var(--foreground);
+  box-shadow: 0 12px 30px #28190338;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px) scale(0.92);
+  transform-origin: 0 100%;
+  transition: opacity 0.22s, transform 0.42s var(--ease-out), visibility 0s 0.22s;
+}
+.ks-card.is-left { left: auto; right: calc(100% - var(--stop-x) + var(--vessel) * 0.5); transform-origin: 100% 100%; }
+.ks-card.is-open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.ks-card img { flex: none; width: 34%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 9px; }
+.ks-card p { margin: 0; font-size: 15px; line-height: 1.4; }
+.ks-card strong { display: block; font: 600 20px/1.15 var(--font-display); text-wrap: balance; }
+.ks-card span { display: block; margin-block: 3px 5px; font-size: 14px; font-weight: 600; color: var(--coral); }
+.ks-stop-about {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .ks-stops-legend {
   position: absolute;
@@ -211,7 +243,17 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   .ks-route-dates time { display: block; }
   .ks-route-dates time::before { content: none; }
   .ks-water { left: 8%; right: 8%; }
-  .ks-vessel { width: min(31vw, 28svh); }
+  .ks-route { --vessel: min(37vw, 31svh); }
+  /* No room beside the boat here: the card sits centred above it. */
+  .ks-cards { inset: 0 8%; }
+  .ks-card, .ks-card.is-left {
+    top: auto; bottom: calc(32% - 0.13% * var(--stop-y) + var(--vessel) * 0.71); left: 50%; right: auto; translate: -50% 0;
+    width: min(92vw, 470px); gap: 12px; padding: 8px; transform-origin: 50% 100%;
+  }
+  .ks-card img { width: 24%; aspect-ratio: 1; }
+  .ks-card p { font-size: clamp(13px, 1.9vw, 15px); line-height: 1.3; }
+  .ks-card strong { font-size: clamp(16px, 2.6vw, 20px); }
+  .ks-card span { margin-block: 1px 2px; font-size: 13px; }
   .ks-stops-legend { grid-template-columns: 1fr; font-size: clamp(17px, 4vw, 22px); }
   .ks-stops-legend li {
     grid-area: 1 / 1;
@@ -230,7 +272,13 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   .ks-route-dates time { display: inline; }
   .ks-route-dates time::before { content: '· '; }
   .ks-water { top: 72%; }
-  .ks-vessel { width: 22svh; }
+  .ks-route { --vessel: 27svh; }
+  .ks-card, .ks-card.is-left { top: auto; bottom: 19%; left: calc(var(--stop-x) + var(--vessel) * 0.5); right: auto; translate: none; width: min(280px, 42vw); padding: 7px 10px; }
+  .ks-card.is-left { left: auto; right: calc(100% - var(--stop-x) + var(--vessel) * 0.5); }
+  .ks-card img { display: none; }
+  .ks-card p { font-size: 13px; line-height: 1.25; }
+  .ks-card strong { font-size: 16px; }
+  .ks-card span { font-size: 13px; margin-block: 0 1px; }
   .ks-stops-legend { top: 86%; font-size: 13px; }
   .ks-stops-legend span { display: inline; margin-right: 6px; }
 }
@@ -239,17 +287,22 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   .ks-route-head h2 { margin-block: 4px 8px; }
   .ks-route-dates { font-size: 13px; line-height: 1.25; }
   .ks-route-head .ks-script { font-size: 24px; }
-  .ks-vessel { width: min(31vw, 18svh); }
+  .ks-route { --vessel: min(35vw, 20svh); }
 }
 @media (max-height: 430px) and (orientation: landscape) {
   .ks-route-head .provenance-badge { font-size: 11px; margin: 0; }
   .ks-route-head h2 { font-size: 24px; }
-  .ks-vessel { width: 18svh; }
+  .ks-route { --vessel: 22svh; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ks-route .ks-stage { height: 100svh; min-height: 610px; }
+  /* Nothing moves, so every stop's description is written out under the scene. */
+  .ks-route .ks-stage { height: auto; min-height: 610px; padding: max(86svh, 525px) 4% 40px; }
+  .ks-water { top: max(68svh, 415px); height: max(13svh, 79px); }
+  .ks-backwaters { inset: 0 0 auto; height: max(92svh, 560px); }
   .ks-boat { animation: none; }
-  .ks-stops-legend { top: 82%; grid-template-columns: repeat(3, 1fr); gap: 8px 0; font-size: 14px; }
+  .ks-cards { display: none; }
+  .ks-stops-legend { position: static; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px 0; font-size: 17px; }
+  .ks-stop-about { position: static; display: block; width: auto; height: auto; margin-top: 4px; clip-path: none; white-space: normal; font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--foreground); }
   .ks-stops-legend li, .ks-stops-legend .is-current { grid-area: auto; opacity: 1; transform: none; }
   .ks-stops-legend span { display: none; }
 }

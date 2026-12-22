@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Bus, Plane, TrainFront, Car } from 'lucide-react';
+import { ArrowRight, Bus, Plane, TrainFront, Car, Play } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { ABOUT_CITY, MEETING_START_ISO, REGISTER_CTA_LABEL, STATS, WELCOME_2027 } from '../data/landing';
 import { ProvenanceBadge } from './ProvenanceBadge';
+import { MascotReveal } from './MascotSwing';
+import { useMotionPaused } from './MotionToggle';
 import type { PageView } from './Header';
 
 function remaining(target: number, now: number) {
@@ -21,6 +23,8 @@ function remaining(target: number, now: number) {
 export function Countdown({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const target = Date.parse(MEETING_START_ISO);
   const [now, setNow] = useState(() => Date.now());
+  const still = useMotionPaused();
+  const [film, setFilm] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -31,10 +35,15 @@ export function Countdown({ onNavigate }: { onNavigate: (view: PageView) => void
 
   return (
     <section className="countdown tana-shell" aria-labelledby="countdown-title">
-      <div className="countdown-arch" aria-hidden="true">
-        <img className="countdown-arch-frame" src="/images/mascot/nalukettu-arch.webp" alt="" width="734" height="1000" />
-        <img className="countdown-unni" src="/images/mascot/unni-excited.webp" alt="" width="728" height="900" />
+      <div className="countdown-mascot">
+        <img className="countdown-unni" src={still ? '/images/mascot/unni-excited-still.webp' : '/images/mascot/unni-excited-loop.webp'} alt="Unni, the official mascot of ISPAE 2027" width="520" height="510" />
+        {!still && (
+          <button type="button" className="countdown-film" onClick={() => setFilm(true)}>
+            <Play size={14} aria-hidden="true" /> Meet Unni
+          </button>
+        )}
       </div>
+      {film && !still && <MascotReveal onDone={() => setFilm(false)} />}
       <div className="countdown-body">
         <h2 id="countdown-title">{done ? 'The meeting is under way' : 'Kovalam opens in'}</h2>
         {!done && (
@@ -47,7 +56,7 @@ export function Countdown({ onNavigate }: { onNavigate: (view: PageView) => void
             ))}
           </dl>
         )}
-        <p className="countdown-where">{EVENT_2027.mainDates} · {EVENT_2027.mainVenueFull}</p>
+        <p className="countdown-where"><span>{EVENT_2027.mainDates} ·</span> <span>{EVENT_2027.mainVenue}</span></p>
         <button className="gold-button countdown-cta" onClick={() => onNavigate('contact')}>
           {REGISTER_CTA_LABEL} <ArrowRight size={18} />
         </button>
@@ -62,9 +71,6 @@ export function WelcomeMessage() {
       <div className="welcome-letter-head">
         <p className="welcome-letter-kicker">Welcome message</p>
         <h2 id="welcome-title">{WELCOME_2027.heading}</h2>
-        {WELCOME_2027.draft && (
-          <p className="draft-note"><ProvenanceBadge collection="WELCOME_2027" /> Welcome message, awaiting approval by the Organising Committee.</p>
-        )}
       </div>
       <div className="welcome-letter-body">
         {WELCOME_2027.paragraphs.map((text) => <p key={text}>{text}</p>)}

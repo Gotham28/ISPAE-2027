@@ -1,180 +1,81 @@
-/* hallmark · design.md locked · mascot film: scroll-scrubbed frame sequence over a gold kolam, with timed titles */
-/* critique: one idea on screen at a time; idle scene motion is slow and small so the mascot leads; everything stills under reduced motion */
+/* hallmark · design.md locked · mascot film: a one-time full-screen opener, one video with timed titles on the sand */
 
 :root {
-  --ms-stage-bg: #fcf4ec;
-  --ms-glow: #fde4c2;
-  --ms-kolam: #c9a24a; /* top of the sky, matches the page edge */
-  --ms-dark-ink: #113c2f;
-  --ms-poster-ink: #fffaf0;
-  --ms-poster-gold: #ffd65c;
-  --ms-poster-1: #f6c232;
-  --ms-poster-2: #e09a1f;
-  --ms-poster-3: #b8591a;
-  --ms-poster-4: #7a2410;
-  --ms-poster-shadow: #2a0a0480;
-  --ms-text-halo: #fdeedd;
+  --ms-sky: #4a9fe0;
+  --ms-sand: #d9b679;
+  --ms-ink: #113c2f;
+  --ms-accent: #8a2f14;
+  --ms-halo: #ffe9bf;
 }
 
+html.film-lock, html.film-lock body { overflow: hidden; }
 .ms-scene {
-  position: relative;
-  height: 100vh;
-  height: 100svh;
-  margin-top: clamp(24px, 4vw, 56px);
-  background: linear-gradient(var(--background), var(--ms-stage-bg) 12% 88%, var(--background));
-}
-.ms-stage {
-  position: relative;
-  height: 100%;
+  position: fixed;
+  inset: 0;
+  z-index: 110;
   overflow: clip;
-  --p: 0;
+  outline: none;
+  background: linear-gradient(var(--ms-sky) 45%, var(--ms-sand) 60%);
+  transition: opacity 0.9s ease;
 }
-.ms-replay {
+.ms-scene.is-leaving { opacity: 0; pointer-events: none; }
+.ms-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: 85% 50%;
+}
+.ms-skip {
   position: absolute;
   right: clamp(16px, 3vw, 32px);
   bottom: clamp(16px, 3vw, 28px);
   z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
+  min-height: 44px;
+  padding: 8px 22px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: var(--surface);
   color: var(--foreground);
-  font: 600 13px/1 var(--font-body);
+  font: 600 15px/1 var(--font-body);
   cursor: pointer;
   box-shadow: var(--shadow-float);
   transition: transform 0.2s var(--ease-out), background 0.2s ease;
 }
-.ms-replay:hover { transform: translateY(-1px); }
-.ms-replay:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
-.ms-film {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 1;
-  aspect-ratio: 16 / 9;
-  transform-origin: 0 0;
-  will-change: transform;
-  pointer-events: none;
-}
-/* Two clips share the stage: Unni's wave and the umbrella film. They cross-fade where they meet
-   (umbrella furled in both). */
-.ms-film { opacity: 0; transition: opacity 0.36s ease-in-out; }
-.ms-film.is-on { opacity: 1; }
-.ms-film video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.ms-wave video { transform: scaleX(-1); }
-/* Safari's white-backed copy: multiply lets the backdrop show where the film is white. */
-.ms-film.is-blended { mix-blend-mode: multiply; }
+.ms-skip:hover { transform: translateY(-1px); }
+.ms-skip:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 
-/* ---------- Backdrop: glow and a slow fine-line kolam ---------- */
-.mb-backdrop { position: absolute; inset: 0; mask-image: linear-gradient(transparent, #000 17% 80%, transparent); }
-.mb-glow { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 70% at 50% 58%, var(--ms-glow), var(--ms-stage-bg) 72%); }
-.mb-kolam {
-  position: absolute; left: 50%; top: 56%;
-  width: min(118vh, 96vw); aspect-ratio: 1;
-  translate: -50% -50%;
-  transform: rotate(calc(var(--p) * 75deg));
-  will-change: transform;
-  opacity: 0.38;
-}
-.mb-line { fill: none; stroke: var(--ms-kolam); stroke-width: 1.4; }
-.mb-dot { fill: var(--ms-kolam); }
-
+/* Titles sit on the open sand, lower left. */
 .ms-line {
   position: absolute;
-  z-index: 2;
+  left: clamp(20px, 3.6vw, 72px);
+  bottom: clamp(20px, 5vh, 56px);
+  max-width: 34vw;
   display: grid;
   gap: 4px;
+  color: var(--ms-ink);
+  text-shadow: 0 0 20px var(--ms-halo), 0 0 6px var(--ms-halo);
   opacity: 0;
   pointer-events: none;
   transform: translateY(12px);
   transition: opacity 0.32s ease, transform 0.46s var(--ease-out);
 }
 .ms-line.is-visible { opacity: 1; transform: none; transition-duration: 0.48s, 0.7s; }
-.ms-centre { inset: 0; place-content: center; justify-items: center; text-align: center; padding-inline: 5vw; }
-.ms-left { left: clamp(20px, 6vw, 120px); top: 50%; translate: 0 -50%; max-width: min(38vw, 600px); }
+.ms-kicker { font: 400 clamp(26px, 2.8vw, 48px)/1.1 var(--font-script); color: var(--ms-accent); }
+.ms-title { font: 600 clamp(42px, 5.4vw, 100px)/0.98 var(--font-display); }
+.ms-sub { margin-top: 4px; font: 600 clamp(15px, 1.35vw, 22px)/1.35 var(--font-body); max-width: 32ch; white-space: pre-line; }
 
-.ms-kicker { font: 400 clamp(28px, 3.4vw, 56px)/1.15 var(--font-script); }
-.ms-title {
-  font: 600 clamp(44px, 5.6vw, 104px)/0.98 var(--font-display);
-  overflow-wrap: break-word;
-  min-width: 0;
-}
-
-/* Poster lettering for the big moments over the open umbrella: cream face, stacked gold-to-brown
-   extrusion and a soft drop, in the manner of Kerala festival and cinema posters. */
-.ms-poster .ms-kicker {
-  color: var(--ms-poster-gold);
-  font-size: clamp(34px, 4.4vw, 72px);
-  text-shadow: 0 2px 0 var(--ms-poster-4), 0 6px 18px var(--ms-poster-shadow);
-}
-.ms-poster .ms-title {
-  color: var(--ms-poster-ink);
-  font-size: clamp(64px, 11vw, 190px);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 0.92;
-  text-shadow:
-    0 2px 0 var(--ms-poster-1),
-    0 4px 0 var(--ms-poster-1),
-    0 6px 0 var(--ms-poster-2),
-    0 8px 0 var(--ms-poster-2),
-    0 10px 0 var(--ms-poster-3),
-    0 12px 0 var(--ms-poster-3),
-    0 14px 0 var(--ms-poster-4),
-    0 26px 34px var(--ms-poster-shadow);
-}
-.ms-poster .ms-title::after {
-  content: '';
-  display: block;
-  width: 38%;
-  height: 4px;
-  margin: 22px auto 0;
-  border-radius: 4px;
-  background: var(--ms-poster-gold);
-  box-shadow: 0 2px 0 var(--ms-poster-4);
-
-}
-
-.ms-dark .ms-kicker { color: var(--coral); }
-.ms-dark .ms-title { color: var(--ms-dark-ink); }
-.ms-dark :is(.ms-kicker, .ms-title, .ms-sub) { text-shadow: 0 0 22px var(--ms-text-halo), 0 0 6px var(--ms-text-halo); }
-
-.ms-sub { display: block; margin-top: 4px; font: 500 clamp(16px, 1.5vw, 24px)/1.35 var(--font-body); }
-.ms-dark .ms-sub { color: var(--ms-dark-ink); }
-
-/* Tall screens: the film sits low, so the side lines move above it. */
-@media (max-aspect-ratio: 23 / 20) {
-  .ms-left { top: max(88px, 15svh); translate: none; left: 6vw; right: 6vw; max-width: none; }
-  .ms-centre { inset: 4vh 0 0; }
-  .ms-title { font-size: clamp(32px, min(10vw, 6.3svh), 76px); }
-  .ms-kicker { font-size: clamp(24px, min(7vw, 4.8svh), 44px); }
-  .ms-poster .ms-title { font-size: clamp(48px, 15vw, 120px); }
-  .ms-sub { font-size: clamp(15px, 4.2vw, 20px); }
-}
-
+/* Upright screens: the picture fills the top, so nothing above it is cut, and the titles get the sand below
+   Unni's feet (0.94 of the width down, or 47% of the height on slim phones). */
+.is-tall .ms-video { object-position: 50% 0; }
+.is-tall .ms-line { top: max(56%, 98vw); bottom: auto; left: 6vw; right: 6vw; max-width: none; justify-items: center; text-align: center; }
+.is-tall .ms-kicker { font-size: clamp(28px, 7vw, 50px); }
+.is-tall .ms-title { font-size: clamp(46px, 13vw, 92px); }
+.is-tall .ms-sub { font-size: clamp(15px, 4vw, 22px); }
 @media (orientation: landscape) and (max-height: 490px) {
-  .ms-left { top: 58%; }
-  .ms-title { font-size: clamp(31px, 10svh, 44px); }
-  .ms-kicker { font-size: clamp(21px, 6.2svh, 28px); }
-  .ms-sub { font-size: 14px; }
-  .ms-centre { top: 13%; }
+  .ms-kicker { font-size: 21px; }
+  .ms-title { font-size: 34px; }
+  .ms-sub { font-size: 13px; }
 }
-
-/* ---------- Still version (reduced motion) ---------- */
-.ms-still {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 32px;
-  padding-block: clamp(42px, 5vw, 78px);
-}
-.ms-still .ms-kicker { color: var(--coral); }
-.ms-still .ms-title { display: block; color: var(--ms-dark-ink); font-size: clamp(44px, 6vw, 96px); }
-.ms-still .ms-still-line { margin-top: 10px; font-size: 18px; color: var(--foreground); }
-.ms-still p:last-child { margin-top: 14px; color: var(--muted); }
-.ms-still-art { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: clip; }
-.ms-still-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-@media (max-width: 760px) { .ms-still { grid-template-columns: minmax(0, 1fr); } }

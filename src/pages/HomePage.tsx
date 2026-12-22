@@ -5,7 +5,6 @@ import {
   Search,
 } from 'lucide-react';
 import { Hero } from '../components/Hero';
-import { MascotSwing } from '../components/MascotSwing';
 import { ClosingMark, ExploreDeck, VenueScene, VenuesRoute } from '../components/KeralaScenes';
 import { OrganisingCommittee } from '../components/OrganisingCommittee';
 import { ProvenanceBadge } from '../components/ProvenanceBadge';
@@ -81,7 +80,6 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
     <>
       <Hero onNavigate={onNavigate} />
       <Countdown onNavigate={onNavigate} />
-      <MascotSwing />
       <WelcomeMessage />
       <OrganisingCommittee />
       <VenuesRoute />
@@ -140,7 +138,6 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
 
       <section className="tana-section tana-shell" data-reveal="banner" aria-label="Search sessions and faculty">
         <div className="tana-search-banner">
-          <ProvenanceBadge collection={['DAY_1_PROGRAMME', 'DAY_2_PROGRAMME', 'WORKSHOPS_2026', 'NATIONAL_FACULTY_2026']} />
           <h2>Find a session or speaker</h2>
           <div className="tana-banner-bottom">
             <div className="tana-banner-search-wrap">
@@ -148,7 +145,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
                 <Search size={18} aria-hidden="true" />
                 <input
                   type="search"
-                  aria-label="Search 106+ faculty, sessions, or workshops"
+                  aria-label="Search sessions, faculty, or workshops"
                   placeholder="Talks, faculty or workshops"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}

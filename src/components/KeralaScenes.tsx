@@ -3,7 +3,6 @@ import { ArrowRight } from 'lucide-react';
 import { EVENT_2027, KERALA_DESTINATIONS } from '../data/conference';
 import { BOAT_STOPS } from '../data/landing';
 import type { PageView } from './Header';
-import { sceneExit } from './sceneExit';
 import { useMotionPaused } from './MotionToggle';
 import { ProvenanceBadge } from './ProvenanceBadge';
 
@@ -114,13 +113,97 @@ export function Kasavu({ className = '' }: { className?: string }) {
 // The path fills the viewport. Only the waterline stretches: the boat and
 // labels stay in CSS pixels, so both keep their proportions on a phone.
 const ROUTE = 'M100 56 C230 6 340 95 500 55 S740 10 900 48';
+// The boat slows into each stop and out again, so there is time to read its card.
+const sailTo = (p: number) => {
+  const leg = clamp(p) * (BOAT_STOPS.length - 1);
+  const from = Math.min(Math.floor(leg), BOAT_STOPS.length - 2);
+  return BOAT_STOPS[from].at + (BOAT_STOPS[from + 1].at - BOAT_STOPS[from].at) * ease(leg - from);
+};
+
+// unni-boat-sprite.webp: 27 frames of one rowing stroke, then 17 frames of the oar lifting out of the water.
+const SPRITE = { cols: 7, rows: 7, stroke: 27, lift: 17 };
+const STROKES = 9;
+
+/**
+ * Unni rows with the scroll. Sailing on turns the stroke, sailing back lifts the oar and holds it up,
+ * and when the scroll rests he lowers it and finishes his stroke.
+ */
+function useRowing(boat: RefObject<HTMLElement | null>, paused: boolean) {
+  const move = useRef<(t: number) => void>(() => {});
+  useEffect(() => {
+    const el = boat.current;
+    if (!el) return;
+    const { cols, rows, stroke, lift } = SPRITE;
+    const show = (frame: number) => {
+      el.style.backgroundPosition = `${(frame % cols) * 100 / (cols - 1)}% ${Math.floor(frame / cols) * 100 / (rows - 1)}%`;
+      el.dataset.frame = String(frame);
+    };
+    show(0);
+    if (paused || reducedMotion()) { move.current = () => {}; return; }
+
+    let last: number | null = null;
+    let phase = 0;
+    let goal = 0;
+    let raised = 0;
+    let back = false;
+    let raf = 0;
+    let rest = 0;
+    let time = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - time) / 1000);
+      time = now;
+      if (back && phase > 0) phase = Math.max(0, phase - dt * 90);
+      else if (back) raised = Math.min(lift, raised + dt * 24);
+      else if (raised > 0) raised = Math.max(0, raised - dt * 40);
+      else phase = Math.min(goal, phase + dt * Math.min(60, Math.max(16, (goal - phase) * 5)));
+      if (!back && phase >= stroke) { phase -= stroke; goal -= stroke; }
+      show(raised > 0 ? stroke + Math.min(lift - 1, Math.floor(raised)) : Math.floor(phase) % stroke);
+      const moving = back ? phase > 0 || raised < lift : raised > 0 || phase < goal;
+      raf = moving ? requestAnimationFrame(tick) : 0;
+    };
+    const wake = () => {
+      if (raf) return;
+      time = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+    move.current = (t) => {
+      const step = last === null ? 0 : t - last;
+      last = t;
+      if (Math.abs(step) < 1e-5) return;
+      if (step < 0) {
+        back = true;
+        goal = 0;
+      } else {
+        back = false;
+        goal = Math.min(goal + step * STROKES * stroke, phase + stroke);
+      }
+      wake();
+      window.clearTimeout(rest);
+      rest = window.setTimeout(() => {
+        goal = back ? 0 : Math.ceil(goal / stroke) * stroke;
+        back = false;
+        wake();
+      }, 900);
+    };
+    return () => {
+      move.current = () => {};
+      cancelAnimationFrame(raf);
+      window.clearTimeout(rest);
+    };
+  }, [boat, paused]);
+  return move;
+}
+
 const stopNumber = (n: number) => String(n + 1).padStart(2, '0');
 
 export function VenuesRoute() {
   const section = useRef<HTMLElement>(null);
   const water = useRef<HTMLDivElement>(null);
   const route = useRef<SVGPathElement>(null);
+  const boat = useRef<HTMLDivElement>(null);
+  const row = useRowing(boat, useMotionPaused());
   const [current, setCurrent] = useState(0);
+  const [docked, setDocked] = useState(true);
   const [points, setPoints] = useState<{ x: number; y: number }[]>([]);
   const length = useRef(0);
 
@@ -138,7 +221,8 @@ export function VenuesRoute() {
     const path = route.current;
     const surface = water.current;
     if (!path || !surface) return;
-    const t = ease(clamp((p - 0.055) / 0.89));
+    const t = sailTo((p - 0.055) / 0.89);
+    row.current(t);
     const { x, y } = path.getPointAtLength(length.current * t);
     surface.style.setProperty('--boat-x', `${x / 10}%`);
     surface.style.setProperty('--boat-y', `${y}%`);
@@ -148,6 +232,7 @@ export function VenuesRoute() {
       if (Math.abs(t - at) < Math.abs(t - BOAT_STOPS[nearest].at)) nearest = i;
     });
     setCurrent(nearest);
+    setDocked(Math.abs(t - BOAT_STOPS[nearest].at) < 0.06);
   });
 
   return (
@@ -174,13 +259,24 @@ export function VenuesRoute() {
               aria-hidden="true" style={{ left: `${x}%`, top: `${y}%` }} />
           ))}
           <div className="ks-vessel" aria-hidden="true">
-            <img className="ks-boat" src="/images/mascot/mascot-boat.png" alt="" />
+            <div className="ks-boat" ref={boat} />
           </div>
+        </div>
+        {/* The same text is in the list below for screen readers, so the moving cards are decorative. */}
+        <div className="ks-cards" aria-hidden="true">
+          {BOAT_STOPS.map((stop, i) => (
+            <div key={stop.id} className={`ks-card ${docked && i === current ? 'is-open' : ''} ${stop.at > 0.5 ? 'is-left' : ''}`}
+              style={{ '--stop-x': `${points[i]?.x ?? 50}%`, '--stop-y': points[i]?.y ?? 50 } as CSSProperties}>
+              {stop.image && <img src={stop.image} alt="" loading="lazy" style={{ objectPosition: stop.focus }} />}
+              <p><strong>{stop.name}</strong><span>{stop.note}</span>{stop.about}</p>
+            </div>
+          ))}
         </div>
         <ol className="ks-stops-legend" aria-label="Route, in order">
           {BOAT_STOPS.map((stop, i) => (
             <li key={stop.id} className={i === current ? 'is-current' : ''} aria-current={i === current ? 'step' : undefined}>
               <span>{stopNumber(i)}</span>{stop.name}
+              <small className="ks-stop-about">{stop.note}. {stop.about}</small>
             </li>
           ))}
         </ol>
@@ -262,54 +358,9 @@ const TERRACE_LIGHTS = [
 
 export function VenueScene({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const section = useRef<HTMLElement>(null);
-  const paused = useMotionPaused();
   useEffect(() => {
-    const el = section.current;
-    const stage = el?.firstElementChild;
-    if (!el || !stage) return;
-    if (paused || reducedMotion()) {
-      el.style.setProperty('--p', '1');
-      return;
-    }
-
-    const exit = sceneExit();
-    let raf = 0;
-    let lastTime = 0;
-    let progress = 0;
-    let target = 0;
-    const draw = () => el.style.setProperty('--p', ease(progress).toFixed(4));
-    const tick = (time: number) => {
-      const step = clamp((time - lastTime) / 2850);
-      lastTime = time;
-      progress = Math.abs(target - progress) <= step ? target : progress + Math.sign(target - progress) * step;
-      draw();
-      if (progress === 1) exit.release();
-      raf = progress === target ? 0 : requestAnimationFrame(tick);
-    };
-    const sync = () => {
-      const rect = el.getBoundingClientRect();
-      const position = exit.read(rect.top, Math.max(1, rect.height - stage.clientHeight), progress === 1);
-      target = clamp(position / 0.88);
-      if (position <= -0.4 || position >= 1) {
-        progress = target;
-        draw();
-      }
-      if (!raf && target !== progress) {
-        lastTime = performance.now();
-        raf = requestAnimationFrame(tick);
-      }
-    };
-    sync();
-    draw();
-    window.addEventListener('scroll', sync, { passive: true });
-    window.addEventListener('resize', sync);
-    return () => {
-      exit.release();
-      cancelAnimationFrame(raf);
-      window.removeEventListener('scroll', sync);
-      window.removeEventListener('resize', sync);
-    };
-  }, [paused]);
+    section.current?.style.setProperty('--p', '1');
+  }, []);
 
   return (
     <section ref={section} className="ks-pin ks-venue" aria-labelledby="ks-venue-title">
@@ -320,7 +371,7 @@ export function VenueScene({ onNavigate }: { onNavigate: (view: PageView) => voi
               <img src="/images/hotel-udayasamudra.jpg" alt="" width="1024" height="625" loading="lazy" />
               <div className="vs-lighting" />
               {TERRACE_LIGHTS.map(([x, y, cue]) => (
-                <i key={x} style={{ left: `${100 * x / 1024}%`, top: `${100 * y / 625}%`, '--cue': cue } as CSSProperties} />
+                <i key={`${x}-${y}`} style={{ left: `${100 * x / 1024}%`, top: `${100 * y / 625}%`, '--cue': cue } as CSSProperties} />
               ))}
               <div className="vs-pool" />
             </div>

@@ -19,23 +19,39 @@ export const EVENT_MESSAGING = {
   theme: ['Healthy Children', 'Brighter Tomorrows', 'Through Science', 'Together'],
 };
 
-/** Organising committee roles. Names are announced later; none are invented here. */
+/** Organising committee members confirmed for ISPAE 2027. */
 export const COMMITTEE_ROLES = [
-  { role: 'Organising Chairperson', name: '' },
-  { role: 'Organising Secretary', name: '' },
-  { role: 'Treasurer', name: '' },
-  { role: 'Scientific Committee Chair', name: '' },
-] as { role: string; name: string }[];
+  { role: 'Organising Chairperson', name: 'Dr. Vijaykumar', photo: '/images/committee/dr-vijaykumar.jpg' },
+  { role: 'Organising Secretary', name: 'Dr. Veena', photo: '/images/committee/dr-veena.jpg' },
+] as { role: string; name: string; photo?: string }[];
 
 /** The sailing route, in order. `at` is the place along the path (0 to 1). Provisional until the organisers confirm. */
 export const BOAT_STOPS = [
-  { id: 'poovar', name: 'Poovar Island Resort', note: `PET programme, ${EVENT_FACTS.petDates}`, at: 0 },
-  { id: 'vizhinjam', name: 'Vizhinjam Lighthouse', note: 'Sightseeing', at: 0.2 },
-  { id: 'padmanabhaswamy', name: 'Sree Padmanabhaswamy Temple', note: 'Sightseeing', at: 0.4 },
-  { id: 'napier', name: 'Napier Museum', note: 'Sightseeing', at: 0.6 },
-  { id: 'kanakakunnu', name: 'Kanakakunnu Palace', note: 'Sightseeing', at: 0.8 },
-  { id: 'udayasamudra', name: 'Hotel Udayasamudra, Kovalam', note: `Biennial Meeting, ${EVENT_FACTS.meetingDates}`, at: 1 },
-] as { id: string; name: string; note: string; at: number }[];
+  {
+    id: 'poovar', name: 'Poovar Island Resort', note: `PET programme, ${EVENT_FACTS.petDates}`, at: 0,
+    about: 'Where the Neyyar river meets the sea. Home of the PET programme.', image: '/images/trivandrum/poovar.jpg',
+  },
+  {
+    id: 'vizhinjam', name: 'Vizhinjam Lighthouse', note: 'Sightseeing', at: 0.2,
+    about: 'A red-and-white tower above the harbour, with wide views along the Kovalam coast.', image: '/images/trivandrum/kovalam.jpg', focus: '0%',
+  },
+  {
+    id: 'padmanabhaswamy', name: 'Sree Padmanabhaswamy Temple', note: 'Sightseeing', at: 0.4,
+    about: 'The city’s landmark temple, in Dravidian style, at the heart of the old fort.', image: '/images/trivandrum/padmanabhaswamy.jpg', focus: '35%',
+  },
+  {
+    id: 'napier', name: 'Napier Museum', note: 'Sightseeing', at: 0.6,
+    about: 'A 19th-century museum of art and natural history in landscaped grounds.', image: '/images/trivandrum/napier.jpg',
+  },
+  {
+    id: 'kanakakunnu', name: 'Kanakakunnu Palace', note: 'Sightseeing', at: 0.8,
+    about: 'A hilltop palace of the Travancore royals, now a venue for the city’s cultural festivals.',
+  },
+  {
+    id: 'udayasamudra', name: 'Hotel Udayasamudra, Kovalam', note: `Biennial Meeting, ${EVENT_FACTS.meetingDates}`, at: 1,
+    about: 'Journey’s end, by the sea. Home of the Biennial Meeting.', image: '/images/hotel-udayasamudra.jpg',
+  },
+] as { id: string; name: string; note: string; at: number; about: string; image?: string; focus?: string }[];
 
 /** "15–17 October 2027" read as running prose ("15 to 17 October 2027"), so the draft letter keeps its wording. */
 const spoken = (dates: string) => dates.replace('–', ' to ');

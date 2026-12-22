@@ -1,326 +1,137 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { EVENT_2027 } from '../data/conference';
-import { MascotBackdrop } from './MascotBackdrop';
-import { useMotionPaused } from './MotionToggle';
-import { POSES } from './mascotStops';
 
-// Both files contain a forward take followed by its reverse, encoded at 48 fps.
-// Play the takes natively from start to finish the first time the scene appears — no scrolling required.
-const FPS = 48;
-const WAVE_END = 479;
-const FILM_END = 188;
-const JOIN = POSES[1];
-const OPEN = POSES[2];
-const END = POSES[3];
-const PLAYED_KEY = 'ispae-unni-played';
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const ease = (v: number) => { const t = clamp(v); return t * t * (3 - 2 * t); };
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+// One ten-second film (arrival_film.py): Unni sails in, jumps ashore and waves. Times are seconds into it.
+const SEEN_KEY = 'ispae-unni-film-seen';
+const LOAD_LIMIT_MS = 6000; // on a slow connection, go on to the site instead of waiting
+const STALL_LIMIT_MS = 4000;
+const LAST_POSE_MS = 900;
+const FADE_MS = 900;
 
 const LINES = [
-  { title: 'Meet Unni', sub: 'The official mascot of ISPAE 2027', style: 'ms-dark ms-left' },
-  { kicker: 'Welcome to', title: 'ISPAE 2027', style: 'ms-poster ms-centre' },
-  { kicker: EVENT_2027.mainDates, title: 'Welcome to Keralam', sub: EVENT_2027.mainVenueFull, style: 'ms-dark ms-left' },
+  { from: 0.5, to: 4.8, kicker: 'Meet', title: 'Unni', sub: 'The official mascot of ISPAE 2027' },
+  { from: 6.9, to: Infinity, kicker: 'Welcome to', title: 'ISPAE 2027', sub: `${EVENT_2027.mainDates}\n${EVENT_2027.mainVenueFull}` },
 ];
 
+const FILMS = {
+  wide: { src: '/video/unni-arrival-wide.mp4', poster: '/video/unni-arrival-wide-poster.jpg' },
+  small: { src: '/video/unni-arrival-small.mp4', poster: '/video/unni-arrival-wide-poster.jpg' },
+  tall: { src: '/video/unni-arrival-tall.mp4', poster: '/video/unni-arrival-tall-poster.jpg' },
+};
+
+/** Upright screens get their own cut, with Unni on the upper half and open sand below for the titles. */
+function pickFilm(): keyof typeof FILMS {
+  if (window.innerWidth / window.innerHeight < 0.8) return 'tall';
+  return window.innerWidth * Math.min(2, window.devicePixelRatio || 1) <= 1200 ? 'small' : 'wide';
+}
+
+/** The film opens the site once per visit: remembered for the tab, across page changes and reloads. */
+export function unniFilmSeen() {
+  try { return window.sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
+}
+function markSeen() {
+  try { window.sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* storage blocked: plays again on the next load */ }
+}
+
 /**
- * Safari plays WebM but drops VP9 alpha, so it gets the white-backed H.264 copy. Every browser on an
- * iPhone or iPad (Safari, Chrome "crios", Firefox "fxios", Edge "edgios") is WebKit and drops it too, so
- * those are matched by device, not by the browser token. iPadOS 13+ reports a Mac UA, hence the touch check.
- * Not tested on a real iOS device (see HANDOFF.md).
+ * The Meet Unni film, full screen over the page. It starts by itself, can be skipped, then fades out.
+ * onLeave runs as the fade starts, so what comes next can already be in place; onDone when it is gone.
  */
-function clipSources() {
-  const small = window.innerWidth * Math.min(2, window.devicePixelRatio || 1) <= 1100;
-  const size = small ? 960 : 1600;
-  const ua = navigator.userAgent;
-  const ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-  const safari = ios || /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(ua);
-  const probe = document.createElement('video');
-  const alpha = !safari && probe.canPlayType('video/webm; codecs="vp9"') !== '';
-  const ext = alpha ? 'webm' : 'mp4';
-  return { film: `/video/mascot-film-${size}.${ext}`, wave: `/video/unni-wave-${size}.${ext}`, blend: !alpha };
-}
+export function MascotReveal({ onLeave, onDone }: { onLeave?: () => void; onDone: () => void }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [film] = useState(pickFilm);
+  const [line, setLine] = useState(-1);
+  const [leaving, setLeaving] = useState(false);
+  const callbacks = useRef({ onLeave, onDone });
+  useEffect(() => { callbacks.current = { onLeave, onDone }; });
 
-function readPlayed() {
-  try {
-    return window.sessionStorage.getItem(PLAYED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function markPlayed() {
-  try {
-    window.sessionStorage.setItem(PLAYED_KEY, '1');
-  } catch {
-    // ignore storage denials
-  }
-}
-
-export function MascotSwing() {
-  const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const waveBox = useRef<HTMLDivElement>(null);
-  const filmBox = useRef<HTMLDivElement>(null);
-  const waveRef = useRef<HTMLVideoElement>(null);
-  const filmRef = useRef<HTMLVideoElement>(null);
-  const lines = useRef<(HTMLDivElement | null)[]>([]);
-  const reduced = useMotionPaused();
-  const [failed, setFailed] = useState(false);
-  const [finished, setFinished] = useState(false);
-  const [replayCount, setReplayCount] = useState(0);
-  const still = reduced || failed;
-  const [source] = useState(clipSources);
-
-  const replay = useCallback(() => {
-    setFinished(false);
-    setReplayCount((c) => c + 1);
+  const leave = useCallback(() => {
+    markSeen();
+    setLeaving(true);
   }, []);
 
   useEffect(() => {
-    if (still) return;
-    const el = section.current;
-    const wbox = waveBox.current;
-    const fbox = filmBox.current;
-    const wave = waveRef.current;
-    const film = filmRef.current;
-    const screen = stage.current;
-    if (!el || !wbox || !fbox || !wave || !film || !screen) return;
+    if (!leaving) return;
+    callbacks.current.onLeave?.();
+    const timer = window.setTimeout(() => callbacks.current.onDone(), FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
 
-    let width = screen.clientWidth;
-    let height = screen.clientHeight;
-    let frame: number = POSES[0];
-    let raf = 0;
-    let hold = 0;
-    let generation = 0;
-    let activeLine = -1;
+  // Hold the page still and keep the keyboard on the film while it covers the site.
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = document.activeElement;
+    root.classList.add('film-lock');
+    dialog.current?.focus({ preventScroll: true });
+    return () => {
+      root.classList.remove('film-lock');
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') leave();
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      dialog.current?.querySelector('button')?.focus();
+    }
+  };
+
+  useEffect(() => {
+    const el = video.current;
+    if (!el) return;
     let started = false;
-    let watchdog = 0;
-    let lastMotion = 0;
+    let hold = 0;
+    let lastTime = 0;
+    let lastMotion = performance.now();
 
-    const clearWatchdog = () => {
-      window.clearInterval(watchdog);
-      watchdog = 0;
-    };
-
-    // The wave is mirrored to match the umbrella hand in the second take.
-    // Match the feet, size and centre of both closed poses before dissolving.
-    const render = () => {
-      lastMotion = performance.now();
-      const tall = width / height < 1.15;
-      const closing = ease((frame - 320) / 100);
-      const filmFrame = Math.max(0, frame - JOIN);
-      const opening = ease((filmFrame - 52) / 44);
-      const landing = ease((filmFrame - 104) / 36);
-      const push = (tall ? ease((filmFrame - 74) / 28) : opening) * (1 - landing);
-      const base = Math.min(height * (tall ? 0.56 : 0.84), width * (tall ? 0.82 : 0.43));
-      const centerY = tall ? 0.642 : Math.min(0.63, Math.max(0.55, 0.48 + 48 / height));
-      const waveX = tall ? 0.5 : mix(0.7, 0.63, closing);
-      const waveWidth = base * (16 / 9);
-      const waveFocus = mix(0.51, 0.54, closing);
-      wbox.style.width = waveWidth + 'px';
-      wbox.style.transform = `translate3d(${width * waveX - waveFocus * waveWidth}px, ${height * centerY - base * 0.53}px, 0)`;
-
-      const resting = Math.min(height * (tall ? 0.57 : Math.min(0.85, 1 - 92 / height)), width * (tall ? 0.93 : 0.48));
-      const filmHeight = mix(mix(base * 1.16, resting, landing), height * 1.08, push);
-      const focus = mix(mix(0.38, 0.5, opening), 0.59, landing);
-      const focusY = mix(mix(0.57, 0.5, opening), 0.5, landing);
-      const filmX = tall ? 0.5 : mix(mix(0.63, 0.5, opening), 0.708, landing);
-      const filmWidth = filmHeight * (16 / 9);
-      fbox.style.width = filmWidth + 'px';
-      fbox.style.transform = `translate3d(${width * filmX - focus * filmWidth}px, ${height * mix(centerY, 0.52, push) - focusY * filmHeight}px, 0)`;
-
-      const line = filmFrame < 38 ? 0 : filmFrame >= 94 && filmFrame <= 106 ? 1 : filmFrame >= 140 ? 2 : -1;
-      if (line !== activeLine) {
-        activeLine = line;
-        lines.current.forEach((node, i) => node?.classList.toggle('is-visible', i === line));
-      }
-      screen.style.setProperty('--p', ((frame - POSES[0]) / (END - POSES[0])).toFixed(4));
-    };
-
-    const show = (isWave: boolean) => {
-      wbox.classList.toggle('is-on', isWave);
-      fbox.classList.toggle('is-on', !isWave);
-    };
-
-    const stop = () => {
-      generation++;
-      cancelAnimationFrame(raf);
-      window.clearTimeout(hold);
-      hold = 0;
-      clearWatchdog();
-      wave.pause();
-      film.pause();
-    };
-
-    const park = (pose: number) => {
-      stop();
-      frame = pose;
-      const isWave = pose <= JOIN;
-      const video = isWave ? wave : film;
-      video.currentTime = ((isWave ? pose : pose - JOIN) + 0.5) / FPS;
-      show(isWave);
-      render();
-      if (pose === END) setFinished(true);
-    };
-
-    const playSegment = (to: number) => {
-      const id = ++generation;
-      const isWave = frame < JOIN;
-      const video = isWave ? wave : film;
-      const last = isWave ? WAVE_END : FILM_END;
-      const local = isWave ? frame : frame - JOIN;
-      video.currentTime = (local + 0.5) / FPS;
-
-      const adjustRate = () => {
-        const spread = ease((frame - JOIN - 55) / 22) * (1 - ease((frame - OPEN - 2) / 20));
-        const rate = mix(isWave ? 1.35 : 1.04, 0.58, spread);
-        if (Math.abs(rate - video.playbackRate) > 0.05) video.playbackRate = rate;
-      };
-      adjustRate();
-
-      const tick = () => {
-        if (generation !== id) return;
-        if (!video.seeking && video.readyState >= 2) {
-          const localFrame = Math.min(Math.floor(video.currentTime * FPS), last);
-          const now = (isWave ? 0 : JOIN) + localFrame;
-          if (now >= to || video.ended) {
-            video.pause();
-            if (Math.abs(now - to) > 1) video.currentTime = (to - (isWave ? 0 : JOIN) + 0.5) / FPS;
-            frame = to;
-            render();
-            if (to === JOIN) {
-              playSegment(OPEN);
-            } else if (to === OPEN) {
-              hold = window.setTimeout(() => { hold = 0; playSegment(END); }, 1050);
-            } else {
-              clearWatchdog();
-              markPlayed();
-              setFinished(true);
-            }
-            return;
-          }
-          if (frame !== now) {
-            frame = now;
-            render();
-            adjustRate();
-          }
-        }
-        raf = requestAnimationFrame(tick);
-      };
-
-      void video.play().then(() => {
-        if (generation !== id) return;
-        show(isWave);
-        raf = requestAnimationFrame(tick);
-      }).catch(() => {
-        if (generation === id) setFailed(true);
-      });
-    };
-
-    const startAutoplay = () => {
+    const start = () => {
       if (started) return;
       started = true;
-      setFinished(false);
-      frame = POSES[0];
-      show(true);
-      render();
       lastMotion = performance.now();
-      watchdog = window.setInterval(() => {
-        if (performance.now() - lastMotion < 4000) return;
-        markPlayed();
-        park(END);
-      }, 500);
-      playSegment(JOIN);
+      void el.play().catch((error: DOMException) => { if (error.name !== 'AbortError') leave(); });
     };
+    const onEnded = () => { hold = window.setTimeout(leave, LAST_POSE_MS); };
 
-    const onResize = () => {
-      width = screen.clientWidth;
-      height = screen.clientHeight;
-      render();
-    };
-    window.addEventListener('resize', onResize);
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const t = el.currentTime;
+      if (t !== lastTime) { lastTime = t; lastMotion = now; }
+      if (started) setLine(LINES.findIndex((l) => t >= l.from && t < l.to));
+      if (!el.ended && now - lastMotion > (started ? STALL_LIMIT_MS : LOAD_LIMIT_MS)) leave();
+    }, 100);
 
-    // On a replay click, run the sequence right away. On repeat visits in the same session, rest on the final frame.
-    if (replayCount > 0) {
-      startAutoplay();
-    } else if (readPlayed()) {
-      park(END);
-    } else {
-      park(POSES[0]);
-      const io = new IntersectionObserver(([entry]) => {
-        if (!entry.isIntersecting) return;
-        io.disconnect();
-        startAutoplay();
-      }, { threshold: 0.25 });
-      io.observe(el);
-      return () => {
-        io.disconnect();
-        stop();
-        window.removeEventListener('resize', onResize);
-      };
-    }
-
+    el.addEventListener('ended', onEnded);
+    el.addEventListener('canplaythrough', start);
+    if (el.readyState >= 4) start();
     return () => {
-      stop();
-      window.removeEventListener('resize', onResize);
+      window.clearInterval(timer);
+      window.clearTimeout(hold);
+      el.removeEventListener('ended', onEnded);
+      el.removeEventListener('canplaythrough', start);
+      el.pause();
     };
-  }, [still, replayCount]);
+  }, [leave]);
 
-  if (still) {
-    return (
-      <section className="ms-still tana-shell" aria-label="Meet Unni, the official mascot of ISPAE 2027">
-        <div>
-          <p className="ms-kicker">Meet Unni</p>
-          <h2 className="ms-title">Welcome to Keralam</h2>
-          <p className="ms-still-line">Unni is the official mascot of ISPAE 2027.</p>
-          <p className="ms-still-line">Welcome to ISPAE 2027, the 10th Biennial Meeting.</p>
-          <p>{EVENT_2027.mainDates}, {EVENT_2027.mainVenueFull}. PET programme {EVENT_2027.petDates}, {EVENT_2027.petVenue}.</p>
+  return createPortal(
+    <div ref={dialog} className={`ms-scene ${film === 'tall' ? 'is-tall' : ''} ${leaving ? 'is-leaving' : ''}`} role="dialog" aria-modal="true" tabIndex={-1}
+      aria-label="Meet Unni, the official mascot of ISPAE 2027" onKeyDown={onKeyDown}>
+      <p className="visually-hidden">
+        Meet Unni, the official mascot of ISPAE 2027. He sails to the beach in his boat, jumps ashore and waves. Welcome to
+        ISPAE 2027, the 10th Biennial Meeting at {EVENT_2027.mainVenueFull}, {EVENT_2027.mainDates}.
+      </p>
+      <video ref={video} className="ms-video" src={FILMS[film].src} poster={FILMS[film].poster}
+        muted playsInline preload="auto" onError={leave} aria-hidden="true" />
+      {LINES.map((l, i) => (
+        <div key={l.title} className={`ms-line ${i === line ? 'is-visible' : ''}`} aria-hidden="true">
+          <span className="ms-kicker">{l.kicker}</span>
+          <span className="ms-title">{l.title}</span>
+          <span className="ms-sub">{l.sub}</span>
         </div>
-        <div className="ms-still-art">
-          <MascotBackdrop />
-          <img src="/images/mascot/mascot-umbrella.webp" alt="Unni, the official ISPAE 2027 mascot, an elephant holding a ceremonial umbrella" />
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section ref={section} className="ms-scene" aria-label="Meet Unni, the official mascot of ISPAE 2027">
-      <div ref={stage} className="ms-stage">
-        <p className="visually-hidden">
-          Meet Unni, the official mascot of ISPAE 2027. Welcome to ISPAE 2027, the 10th Biennial Meeting at {EVENT_2027.mainVenueFull},{' '}
-          {EVENT_2027.mainDates}. PET programme at {EVENT_2027.petVenue}, {EVENT_2027.petDates}. Welcome to Keralam.
-        </p>
-        <MascotBackdrop />
-        <div ref={waveBox} className={`ms-film ms-wave ${source.blend ? 'is-blended' : ''}`} aria-hidden="true">
-          <video ref={waveRef} src={source.wave} muted playsInline preload="auto"
-            onError={() => setFailed(true)} disablePictureInPicture tabIndex={-1} />
-        </div>
-        <div ref={filmBox} className={`ms-film ${source.blend ? 'is-blended' : ''}`} aria-hidden="true">
-          <video ref={filmRef} src={source.film} muted playsInline preload="auto"
-            onError={() => setFailed(true)} disablePictureInPicture tabIndex={-1} />
-        </div>
-        {LINES.map((line, i) => (
-          <div
-            key={line.title}
-            ref={(node) => { lines.current[i] = node; }}
-            aria-hidden="true"
-            className={`ms-line ${line.style}`}
-          >
-            {line.kicker && <span className="ms-kicker">{line.kicker}</span>}
-            <span className="ms-title">{line.title}</span>
-            {line.sub && <span className="ms-sub" aria-hidden="true">{line.sub}</span>}
-          </div>
-        ))}
-        {finished && (
-          <button type="button" className="ms-replay" onClick={replay} aria-label="Replay Unni reveal animation">
-            <RotateCcw size={15} aria-hidden="true" />
-            Replay
-          </button>
-        )}
-      </div>
-    </section>
+      ))}
+      <button type="button" className="ms-skip" onClick={leave}>Skip</button>
+    </div>,
+    document.body,
   );
 }

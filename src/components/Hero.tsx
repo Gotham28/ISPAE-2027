@@ -3,44 +3,35 @@ import { ArrowRight, CalendarDays, MapPin, Pause, Play } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { EVENT_MESSAGING, REGISTER_CTA_LABEL } from '../data/landing';
 import { useMotionPaused } from './MotionToggle';
-import { LandingIntro } from './LandingIntro';
+import { MascotReveal, unniFilmSeen } from './MascotSwing';
 import type { PageView } from './Header';
 
-const BEACH_VIDEO = '/video/hero-kovalam-shore.mp4';
-const BEACH_POSTER = '/video/hero-kovalam-shore-poster.jpg';
+const BEACH_VIDEO = '/video/hero-kovalam-noon.mp4';
+const BEACH_POSTER = '/video/hero-kovalam-noon-poster.jpg';
 
 /**
- * Full-bleed looping video of the Kovalam shore, shaded behind the title. The clip was cleaned of its
- * watermark and cross-faded end-to-start with FFmpeg so the loop has no seam. Under
+ * Full-bleed looping video of an empty Kovalam beach at noon behind the title, made in Google Flow.
+ * It is cropped and cross-faded end-to-start with FFmpeg so the loop has no seam. Under
  * prefers-reduced-motion it stays paused on its poster frame.
  *
- * On a fresh page load the landing screen (LandingIntro) sits over the hero; the first scroll flies
- * through its letters into this section, whose lines then rise in one after another.
+ * When someone opens the site, the Meet Unni film (MascotReveal) plays before everything, once per visit,
+ * then fades straight into this beach, whose lines rise in one after another.
  */
-const INTRO_KEY = 'ispae-intro-seen';
-/** The landing screen plays once per visit: remembered for the tab, across page changes and reloads. */
-function introSeen() {
-  try { return sessionStorage.getItem(INTRO_KEY) === '1'; } catch { return false; }
-}
-function markIntroSeen() {
-  try { sessionStorage.setItem(INTRO_KEY, '1'); } catch { /* storage blocked: the in-memory state still holds */ }
-}
-
 export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const reduced = useMotionPaused();
   const paused = useRef(false);
   const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [intro, setIntro] = useState(() => !introSeen() && !reduced);
-  const [entering, setEntering] = useState(false);
-  useEffect(() => { if (intro) markIntroSeen(); }, [intro]);
-  const fly = useCallback(() => setEntering(true), []);
-  const done = useCallback(() => setIntro(false), []);
+  // 'playing' covers the page; 'leaving' is the fade, with the hero already in place.
+  const [film, setFilm] = useState<'playing' | 'leaving' | 'done'>(() => (unniFilmSeen() || reduced ? 'done' : 'playing'));
+  const filmOn = film === 'playing' && !reduced;
+  const filmLeaving = useCallback(() => setFilm('leaving'), []);
+  const filmDone = useCallback(() => setFilm('done'), []);
 
   useEffect(() => {
     const el = video.current;
-    if (!el || failed || reduced) return;
+    if (!el || failed || reduced || filmOn) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting || paused.current) el.pause();
       else void el.play().catch(() => setRunning(false));
@@ -50,7 +41,7 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
       observer.disconnect();
       el.pause();
     };
-  }, [failed, reduced]);
+  }, [failed, reduced, filmOn]);
 
   const toggle = () => {
     const el = video.current;
@@ -66,8 +57,8 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   };
 
   return (
-    <section className={`tana-hero beach-hero ${reduced ? 'is-still' : 'is-arriving'} ${intro && !reduced ? 'has-intro' : ''} ${entering ? 'is-entering' : ''}`} aria-labelledby="meeting-title">
-      {intro && !reduced && <LandingIntro onFly={fly} onDone={done} />}
+    <section className={`tana-hero beach-hero ${reduced ? 'is-still' : 'is-arriving'} ${filmOn ? 'has-intro' : ''}`} aria-labelledby="meeting-title">
+      {film !== 'done' && !reduced && <MascotReveal onLeave={filmLeaving} onDone={filmDone} />}
       <div className="beach-stage" aria-hidden="true">
         {failed || reduced ? <img className="beach-video" src={BEACH_POSTER} alt="" /> : <video
           ref={video}
@@ -78,7 +69,7 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
           muted
           loop
           playsInline
-          preload="auto"
+          preload={filmOn ? 'none' : 'auto'}
           onPlaying={() => setRunning(true)}
           onPause={() => setRunning(false)}
         />}
@@ -110,7 +101,7 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
         </div>
         <p className="hosts">{EVENT_2027.hosts}</p>
       </div>
-      {!intro && !reduced && !failed && (
+      {!filmOn && !reduced && !failed && (
         <button
           type="button"
           className="video-control"

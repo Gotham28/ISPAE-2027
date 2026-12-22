@@ -5,9 +5,9 @@
   --hero-text-edge: #0b2a2080;
   --hero-text-halo: #0b2a2099;
   --hero-text: #fffdf6;
-  --countdown-surface: #113c2f;
-  --countdown-ink: #fffdf6;
-  --countdown-muted: #d9e4d6;
+  --countdown-surface: #ffffff;
+  --countdown-gold: #c9a24c;
+  --countdown-label: #80601c;
   --stats-surface: #fbf1d9;
   --draft-surface: #fff2c7;
   --draft-ink: #5b3c00;
@@ -39,8 +39,8 @@
 .beach-hero { color: var(--hero-text); }
 .beach-hero::before { background: var(--foreground); }
 .beach-hero::after {
-  /* Keep the beach scene bright and natural; fade only the bottom edge into the page. */
-  background: linear-gradient(0deg, var(--background), transparent 13%);
+  /* Keep the beach bright: fade the bottom edge into the page and shade only the sand and foam behind the small text. */
+  background: linear-gradient(0deg, var(--background), transparent 13%), radial-gradient(ellipse 62% 48% at 14% 72%, #06231b80, #06231b52 45%, transparent);
 }
 .beach-hero .tana-shell {
   padding-top: clamp(104px, 14svh, 136px);
@@ -88,70 +88,54 @@
   .subpage-hero .tana-mascot-doctor { width: 56px; }
 }
 
-/* ---------- Countdown (concept 2): forest-green panel, nalukettu arch with an eager Unni, temple-arch tiles ---------- */
+/* ---------- Countdown: white panel, gold-line backwaters along the foot, eager Unni, one gold arch per number ---------- */
 .countdown {
-  --tile-arch: polygon(0% 100%, 0% 27%, 7% 23%, 15% 18%, 29% 14%, 40% 8%, 50% 0%, 60% 8%, 71% 14%, 85% 18%, 93% 23%, 100% 27%, 100% 100%);
   position: relative;
   z-index: 2;
   margin-top: -88px;
   display: grid;
-  grid-template-columns: clamp(220px, 24vw, 330px) minmax(0, 1fr);
-  align-items: stretch;
-  gap: clamp(24px, 4vw, 64px);
-  padding: 0 clamp(28px, 4vw, 56px) 0 clamp(14px, 2vw, 28px);
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, 3vw, 48px);
+  padding: clamp(30px, 3vw, 44px) clamp(28px, 4vw, 60px);
   border-radius: 14px;
   overflow: clip;
-  background:
-    radial-gradient(ellipse 60% 90% at 88% 8%, #ffdb9122, transparent 70%),
-    radial-gradient(ellipse 50% 70% at 6% 100%, #ffdb9114, transparent 70%),
-    var(--countdown-surface);
-  color: var(--countdown-ink);
+  isolation: isolate;
+  background: url('/images/mascot/countdown-backwaters.webp') 50% calc(100% - 8px) / calc(100% - 16px) auto no-repeat, var(--countdown-surface);
+  color: var(--foreground);
   box-shadow: var(--shadow-float);
 }
-.countdown-arch { position: relative; align-self: end; width: 100%; aspect-ratio: 734 / 1000; margin-top: 18px; }
-.countdown-arch img { position: absolute; display: block; height: auto; }
-.countdown-arch-frame { inset: 0; width: 100%; }
-/* Unni stands on the plinth inside the arch opening (opening roughly 18–82% across, plinth top at 80%). */
-.countdown-unni { left: 20%; bottom: 20%; width: 58%; transform-origin: 50% 100%; }
-.countdown-body { display: grid; align-content: center; justify-items: start; gap: 22px; padding-block: clamp(28px, 4vw, 52px); }
-.countdown h2 { font: 600 clamp(32px, 3.4vw, 52px)/1.08 var(--font-display); color: var(--countdown-ink); }
-.countdown-where { margin: 0; max-width: 46ch; color: var(--countdown-muted); font-size: 17px; line-height: 1.5; }
-.countdown-clock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.2vw, 16px); margin: 0; width: min(100%, 620px); }
-/* Temple-arch tile: a cream cusped arch with a thin gold edge (outer gold shape, inner cream shape). */
+.countdown::before { content: ''; position: absolute; inset: 8px; border: 1px solid var(--countdown-gold); border-radius: 9px; pointer-events: none; }
+.countdown-mascot { position: relative; justify-self: center; display: grid; justify-items: center; gap: 6px; width: min(100%, 390px); }
+.countdown-unni { display: block; width: 100%; height: auto; }
+.countdown-film {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 18px;
+  border: 1px solid var(--countdown-gold); border-radius: 999px;
+  background: var(--countdown-surface); color: var(--foreground); font: 600 15px/1 var(--font-body); cursor: pointer;
+}
+.countdown-film:hover { background: var(--stats-surface); }
+.countdown-body { position: relative; display: grid; justify-items: center; gap: 18px; text-align: center; }
+.countdown h2 { font: 600 clamp(32px, 3.6vw, 54px)/1.08 var(--font-display); color: var(--foreground); }
+.countdown-where { margin: 0; padding: 4px 30px; font-size: 18px; line-height: 1.5; text-wrap: balance; background: radial-gradient(closest-side, var(--countdown-surface) 78%, transparent); }
+.countdown-where span { display: inline-block; }
+.countdown-clock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.4vw, 20px); margin: 0; width: min(100%, 640px); }
 .countdown-clock > div {
-  position: relative;
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
-  justify-content: center;
-  min-height: clamp(104px, 9vw, 132px);
-  padding: 26px 4px 10px;
-  background: var(--hero-gold);
-  clip-path: var(--tile-arch);
+  justify-content: flex-start;
+  aspect-ratio: 170 / 206;
+  padding-bottom: 13%;
+  background: url('/images/mascot/countdown-arch.svg') center / 100% 100% no-repeat;
 }
-.countdown-clock > div::before { content: ''; position: absolute; inset: 2px; background: var(--stats-surface); clip-path: var(--tile-arch); }
-.countdown-clock dd, .countdown-clock dt { position: relative; }
 .countdown-clock dd {
   margin: 0;
-  font: 600 clamp(32px, 3.4vw, 50px)/1 var(--font-display);
+  font: 600 clamp(32px, 3.9vw, 58px)/1 var(--font-display);
   font-variant-numeric: tabular-nums;
-  color: var(--countdown-surface);
+  color: var(--foreground);
 }
-.countdown-clock dt { margin-top: 6px; font-size: 14px; color: var(--foreground); }
+.countdown-clock dt { margin-top: 6px; font-size: clamp(14px, 1.2vw, 17px); font-weight: 500; color: var(--countdown-label); }
 .countdown-cta { white-space: nowrap; }
-
-.countdown-unni {
-  animation: countdown-eager 1.3s ease-in-out infinite;
-  animation-play-state: var(--site-loop-state, running);
-}
-@media (prefers-reduced-motion: reduce) {
-  .site-motion-resumed .countdown-unni { animation: countdown-eager 1.3s ease-in-out infinite !important; }
-}
-@keyframes countdown-eager {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  45% { transform: translateY(-3.5%) rotate(-1.5deg); }
-  70% { transform: translateY(0) rotate(0.8deg); }
-}
 
 /* ---------- Welcome message ---------- */
 .welcome-letter {
@@ -260,8 +244,7 @@
 .terms-list { display: grid; gap: 22px; }
 .terms-link { color: var(--coral-text); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 
-:is(.terms-link, .countdown-cta, .about-city-cta):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; transition: none; }
-.countdown-cta:focus-visible { outline-color: var(--hero-gold); }
+:is(.terms-link, .countdown-film, .countdown-cta, .about-city-cta):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; transition: none; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
@@ -272,11 +255,16 @@
   .guide-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
-  /* The arch shrinks and sits above the tiles; tiles stack 2 x 2. */
-  .countdown { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 20px 4px; justify-items: center; }
-  .countdown-arch { width: min(190px, 52vw); align-self: center; margin-top: 20px; }
-  .countdown-body { justify-items: center; text-align: center; padding-block: 22px 28px; width: 100%; }
-  .countdown-clock { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 360px); gap: 12px; }
+  /* Unni sits above the numbers; the arches stack 2 x 2 and the drawing keeps its size at the foot. */
+  .countdown { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 26px 22px 34px; background-size: 680px auto; background-position: 18% calc(100% - 8px); }
+  .countdown-mascot { width: min(230px, 62vw); }
+  .countdown-clock { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 290px); gap: 12px; }
+  .countdown-clock dd { font-size: 44px; }
+  .countdown-where { padding-inline: 8px; font-size: 17px; }
+}
+@media (min-width: 520px) and (max-width: 720px) {
+  .countdown-clock { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 480px); }
+  .countdown-clock dd { font-size: 36px; }
 }
 @media (max-width: 560px) {
   .stats-band li { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 14px; }
