@@ -7,7 +7,7 @@
 // the organisers have approved the matching content (AGENTS.md §5.2, §5.5).
 
 export interface EventGates {
-  /** Server accepts registrations and the form renders. Needs final fees, GST, gateway and refund rules. */
+  /** Allow delegate registration requests. Fees and payment are separate from this form. */
   readonly registrationOpen: boolean;
   /** Server accepts abstracts and the portal renders. Needs scientific dates and rules. */
   readonly abstractsOpen: boolean;
@@ -22,7 +22,7 @@ export interface EventGates {
 }
 
 export const EVENT_GATES: EventGates = {
-  registrationOpen: false,
+  registrationOpen: true,
   abstractsOpen: false,
   tariffsPublished: false,
   termsPublished: false,

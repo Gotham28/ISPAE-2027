@@ -11,7 +11,7 @@ export const MEETING_START_ISO: string = EVENT_FACTS.meetingStartIso;
  * Label of every button that leads to the registration page. While registration is closed the page is
  * a status page only, so the button says so instead of promising a form. Same destination either way.
  */
-export const REGISTER_CTA_LABEL: string = EVENT_GATES.registrationOpen ? 'Register now' : 'Registration updates';
+export const REGISTER_CTA_LABEL: string = EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates';
 
 /** Tagline: PROJECT_CONTEXT.md (developer's exact wording). Theme: the invitation books line. Provisional until the organisers confirm. */
 export const EVENT_MESSAGING = {

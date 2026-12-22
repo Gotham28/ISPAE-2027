@@ -2,7 +2,9 @@ import type { CSSProperties } from 'react';
 import { Camera, Mail, MapPin } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import type { PageView } from './Header';
+import { REGISTER_CTA_LABEL } from '../data/landing';
 import { MotionToggle } from './MotionToggle';
+import { ConferenceLogo } from './ConferenceLogo';
 
 interface FooterProps {
   onNavigate: (view: PageView) => void;
@@ -18,11 +20,10 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
             <button
               type="button"
               className="tana-footer-wordmark"
+              aria-label="ISPAE 2027 home"
               onClick={() => onNavigate('home')}
             >
-              ISPAE 2027
-              <br />
-              <span>KERALAM</span>
+              <ConferenceLogo />
             </button>
             <img
               src="/images/mascot/mascot-namaste.png"
@@ -84,7 +85,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
             </li>
             <li>
               <button type="button" onClick={() => onNavigate('contact')}>
-                Registration status
+                {REGISTER_CTA_LABEL}
               </button>
             </li>
             <li><button type="button" onClick={() => onNavigate('terms')}>Terms and conditions</button></li>
@@ -138,7 +139,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
               <button
                 type="button"
                 className="tana-footer-icon-btn"
-                aria-label="Open registration status"
+                aria-label={REGISTER_CTA_LABEL}
                 onClick={() => onNavigate('contact')}
               >
                 <Mail size={16} aria-hidden="true" />

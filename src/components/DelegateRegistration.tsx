@@ -1,0 +1,141 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
+import { categories, meals, type RegistrationSummary } from '../config/registration';
+import { EVENT_2027 } from '../data/conference';
+
+const fields = [
+  ['name', 'Full name', 'name'],
+  ['contactNo', 'Phone number', 'tel'],
+  ['designation', 'Designation', 'organization-title'],
+  ['institution', 'Institution', 'organization'],
+  ['stateCity', 'City and state', 'address-level2'],
+] as const;
+
+export function DelegateRegistration() {
+  const [lookup, setLookup] = useState(false);
+  const [member, setMember] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [receipt, setReceipt] = useState<RegistrationSummary>();
+  const panel = useRef<HTMLElement>(null);
+
+  function changeMode(check: boolean) {
+    setLookup(check);
+    setMember(false);
+    setReceipt(undefined);
+    setError('');
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...fields, action: lookup ? 'lookup' : 'register' }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.registration?.referenceCode) {
+        setError(result.error || 'Could not complete your request. Please try again.');
+        return;
+      }
+      setReceipt(result.registration);
+      requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
+    } catch {
+      setError('Could not reach the registration service. Please check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section ref={panel} className="delegate-portal tana-shell" aria-label="Registration portal">
+      {receipt ? (
+        <div className="reg-success-panel selection-content" role="status">
+          <div className="reg-success-head">
+            <CheckCircle2 aria-hidden="true" />
+            <div>
+              <h2>Registration received</h2>
+              <p>{EVENT_2027.title} · {EVENT_2027.mainDates}</p>
+              <p>Save this private reference. Use it with your email to retrieve this record.</p>
+            </div>
+          </div>
+          <div className="reg-summary-grid">
+            <div><small>Reference</small><strong>{receipt.referenceCode}</strong></div>
+            <div><small>Delegate</small><strong>{receipt.name}</strong><span>{receipt.email}</span></div>
+            <div><small>Category</small><strong>{receipt.category}</strong></div>
+            <div><small>Submitted</small><strong>{new Date(receipt.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long' })}</strong></div>
+          </div>
+          <p className="reg-lookup-lead">This acknowledges your submission. Payment and attendance confirmation are separate.</p>
+          <div className="reg-success-actions no-print">
+            <button className="btn-lime" onClick={() => window.print()}><Printer size={16} />Print or save</button>
+            <button className="btn-outline" onClick={() => changeMode(false)}>New registration</button>
+            <button className="btn-outline" onClick={() => changeMode(true)}>Check registration</button>
+          </div>
+        </div>
+      ) : (
+        <div className="reg-form-card">
+          <div className="reg-mode-bar" role="group" aria-label="Registration options">
+            {['New registration', 'Check registration'].map((text, i) => (
+              <button key={text} disabled={busy} aria-pressed={Number(lookup) === i}
+                className={Number(lookup) === i ? 'reg-mode-tab is-active' : 'reg-mode-tab'}
+                onClick={() => { if (Number(lookup) !== i) changeMode(i === 1); }}>{text}</button>
+            ))}
+          </div>
+          <form key={String(lookup)} className="reg-form-body selection-content" onSubmit={submit} aria-busy={busy}>
+            <h2>{lookup ? 'Find your registration' : 'Delegate details'}</h2>
+            <div className="form-grid-2">
+              <div className="form-field">
+                <label htmlFor="reg-email">{lookup ? 'Registered email' : 'Email address'}</label>
+                <input id="reg-email" name="email" type="email" autoComplete="email" maxLength={200} required disabled={busy} />
+              </div>
+              {lookup ? (
+                <div className="form-field">
+                  <label htmlFor="reg-ref">Registration reference</label>
+                  <input id="reg-ref" name="ref" autoComplete="off" placeholder="ISPAE27-…" required maxLength={64} disabled={busy} />
+                </div>
+              ) : (
+                <>
+                  {fields.map(([name, label, auto]) => (
+                    <div className="form-field" key={name}>
+                      <label htmlFor={'reg-' + name}>{label}</label>
+                      <input id={'reg-' + name} name={name} type={auto === 'tel' ? 'tel' : 'text'} autoComplete={auto}
+                        minLength={auto === 'tel' ? 7 : 1} maxLength={auto === 'tel' ? 32 : 160} required disabled={busy} />
+                    </div>
+                  ))}
+                  <div className="form-field">
+                    <label htmlFor="reg-category">Registration category</label>
+                    <select name="category" id="reg-category" defaultValue="" required disabled={busy}
+                      onChange={e => setMember(e.target.value === 'ISPAE Member')}>
+                      <option disabled value="">Choose a category</option>
+                      {categories.map(c => <option key={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="reg-diet">Meal preference</label>
+                    <select id="reg-diet" name="dietary" defaultValue="" required disabled={busy}>
+                      <option disabled value="">Choose a meal</option>
+                      {meals.map(m => <option key={m}>{m}</option>)}
+                    </select>
+                  </div>
+                  {member && <div className="form-field">
+                    <label htmlFor="reg-member">ISPAE membership number (optional)</label>
+                    <input id="reg-member" name="membershipNo" maxLength={80} disabled={busy} />
+                  </div>}
+                </>
+              )}
+            </div>
+            {error && <p className="reg-error-banner" role="alert">{error}</p>}
+            <button className="btn-lime reg-submit-btn" disabled={busy}>
+              {busy ? 'Please wait…' : lookup ? 'Find registration' : 'Submit registration'} <ArrowRight size={17} />
+            </button>
+          </form>
+        </div>
+      )}
+    </section>
+  );
+}

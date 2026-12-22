@@ -117,22 +117,52 @@ svg { flex-shrink: 0; }
   gap: 10px;
 }
 .tana-header-inner {
+  --logo-width: clamp(96px, 13.5svh, 124px);
+  /* Keep the angled fade beyond the lower right corner of the artwork. */
+  --logo-edge: calc(41px + var(--logo-width));
+  --logo-fade: clamp(78px, 8vw, 126px);
   width: min(1300px, 93%);
   margin: auto;
   justify-content: space-between;
-  padding: 13px 22px;
+  padding: 4px 22px;
   border-radius: 16px;
-  background: #102e26ed;
+  background-color: #102e26ed;
+  background-origin: border-box;
+  background-image: linear-gradient(99deg,
+    #faf2e5 var(--logo-edge),
+    #faf2e5e6 calc(var(--logo-edge) + var(--logo-fade) * .18),
+    #faf2e51a calc(var(--logo-edge) + var(--logo-fade) * .82),
+    #faf2e500 calc(var(--logo-edge) + var(--logo-fade)));
   color: #fff9ed;
   border: 1px solid #ffe3aa59;
   box-shadow: 0 8px 30px #0c251d22;
   backdrop-filter: blur(21px);
-  transition: background .4s;
+  transition: background-color .4s;
   pointer-events: auto;
 }
-.is-overlay .tana-header-inner { background: #101f19a1; }
-.brand { text-align: left; color: var(--hero-gold); font: 600 26px/1 var(--font-display); }
-.brand small { display: block; font: 400 12px var(--font-body); color: #fffaec; margin-top: 3px; }
+.is-overlay .tana-header-inner { background-color: #101f19a1; }
+.brand { flex: none; width: var(--logo-width); margin-right: 52px; border-radius: 8px; }
+.tana-header .brand:focus-visible { outline-color: var(--ring); outline-offset: 1px; }
+/* Scale the complete JPEG at its natural ratio before clipping the margins.
+   The full mark and caption occupy a 1200 × 880 frame at (200, 93). */
+.conference-logo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200 / 880;
+  overflow: hidden;
+  mix-blend-mode: multiply;
+}
+.conference-logo img {
+  display: block;
+  width: 133.3333%;
+  max-width: none;
+  height: auto;
+  margin: -7.75% 0 0 -16.6667%;
+  filter: brightness(1.125);
+}
+.brand .conference-logo { mix-blend-mode: normal; }
+.brand .conference-logo img { filter: none; }
+.drawer-top .conference-logo { width: min(175px, 70%); }
 .tana-nav { gap: clamp(15px, 2vw, 34px); }
 .tana-nav-link { font-size: clamp(14px, 1.14vw, 17px); padding: 8px 0; position: relative; }
 .tana-nav-link:is(.is-active, :hover) { color: var(--hero-gold); }
@@ -299,7 +329,7 @@ main { background: radial-gradient(ellipse 55% 480px at 0 27%,#f6cd741f,transpar
 .tana-faq-answer { padding: 0 18px 18px; font-size: 16px; color: var(--muted); }
 .tana-footer { padding-top: 64px; }
 .tana-footer-columns { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 32px; font-size: 15px; }
-.tana-footer-wordmark { text-align: left; font: 600 38px/1 var(--font-display); }
+.tana-footer-wordmark { width: min(245px, 100%); min-width: 0; }
 .tana-footer-brand-top { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
 .tana-footer-brand-mascot { width: 72px; }
 .tana-footer ul { list-style: none; padding: 0; }
@@ -972,10 +1002,14 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 760px) {
   body { font-size: 16px; }
   .tana-shell { width: calc(100% - 36px); }
-  .tana-header-inner { padding: 10px 9px 10px 12px; gap: 6px; }
-  .brand { font-size: clamp(15px, 4.45vw, 20px); gap: 5px; white-space: nowrap; }
-  .brand small { font-size: 10px; }
-  .brand svg { flex: none; width: clamp(18px, 5.6vw, 26px); }
+  .tana-header-inner {
+    --logo-width: clamp(76px, min(24vw, 11.5svh), 100px);
+    --logo-edge: calc(28px + var(--logo-width));
+    --logo-fade: clamp(34px, calc(100vw - 290px), 74px);
+    padding: 4px 9px 4px 12px;
+    gap: 6px;
+  }
+  .brand { margin-right: 28px; }
   .tana-header .gold-button { font-size: 13px; padding: 9px 12px; min-height: 36px; }
   .tana-header .gold-button svg { display: none; }
   .tana-hero { min-height: max(685px,96svh); padding: 124px 0 156px; }
@@ -1014,7 +1048,16 @@ html:has(dialog[open]) { overflow: hidden; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* Registration mode switcher and lookup panel (unused since P0.1; removal is a follow-up) */
+/* Registration mode switcher and lookup panel */
+.delegate-portal { max-width: 940px; margin: 0 auto; scroll-margin-top: 120px; }
+.delegate-portal .reg-form-card { padding: clamp(16px, 3vw, 34px); }
+.delegate-portal h2 { font: 600 clamp(28px, 3vw, 38px)/1.2 var(--font-display); }
+.delegate-portal .form-field { min-width: 0; margin: 0; }
+.delegate-portal :is(input,select) { font-size: 16px; min-height: 46px; }
+.delegate-portal .reg-mode-bar { margin-bottom: 24px; padding: 6px; border: 0; border-radius: 12px; }
+.delegate-portal .reg-mode-tab { justify-content: center; flex: 1 0 auto; min-height: 44px; }
+.delegate-portal .reg-submit-btn { justify-content: center; gap: 12px; }
+.delegate-portal .reg-success-panel { overflow-wrap: anywhere; }
 .reg-mode-bar {
   display: flex;
   flex-wrap: wrap;

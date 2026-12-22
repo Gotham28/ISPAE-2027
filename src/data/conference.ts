@@ -447,7 +447,7 @@ export const TRAVEL_ITINERARIES_2026_REF: TravelItinerary[] = [
 
 export const ACCOMMODATION_2026_REF = {
   venue: 'Hyatt Regency, Ahmedabad (2026 Reference Benchmark)',
-  note: 'The organising committee offered limited rooms at preferential rates. 2027 preferential tariffs for Hotel Udayasamudra (Kovalam) and Poovar Island Resort (Poovar) will be announced upon registration launch.',
+  note: 'The organising committee offered limited rooms at preferential rates. 2027 preferential tariffs for Hotel Udayasamudra (Kovalam) and Poovar Island Resort (Poovar) will be announced by the organisers.',
   rates: [
     {
       roomType: 'Single Occupancy (breakfast included)',

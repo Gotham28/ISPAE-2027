@@ -6,7 +6,7 @@ import { useEffect, type RefObject } from 'react';
  * Elements are only hidden once this script has armed the root, so content is visible without
  * scripting, and nothing is hidden under reduced motion.
  */
-export function useFlyIn(root: RefObject<HTMLElement | null>, deps: unknown[] = []) {
+export function useFlyIn(root: RefObject<HTMLElement | null>, contentKey?: string) {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -22,5 +22,5 @@ export function useFlyIn(root: RefObject<HTMLElement | null>, deps: unknown[] = 
     }, { rootMargin: '0px 0px -10% 0px', threshold: 0.12 });
     el.querySelectorAll('[data-fly]:not(.is-in)').forEach((node) => io.observe(node));
     return () => io.disconnect();
-  }, deps); // re-scan when the caller's content changes
+  }, [root, contentKey]); // re-scan when the caller's content changes
 }

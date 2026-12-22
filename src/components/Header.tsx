@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Menu, TreePalm, X } from 'lucide-react';
+import { ArrowRight, Menu, X } from 'lucide-react';
+import { ConferenceLogo } from './ConferenceLogo';
 import { EVENT_FACTS } from '../config/event';
 import { abbreviated, withoutYear } from '../data/conference';
 import { REGISTER_CTA_LABEL } from '../data/landing';
@@ -71,8 +72,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       >
         <div className="tana-header-inner">
           <button className="brand" onClick={() => go('home')} aria-label="ISPAE 2027 home">
-            <TreePalm size={38} strokeWidth={1.4} />
-            <span>ISPAE 2027<small>10th Biennial Meeting</small></span>
+            <ConferenceLogo />
           </button>
           <nav className="tana-nav" aria-label="Primary navigation">
             {NAV_ITEMS.map((item) => (
@@ -117,9 +117,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
       >
         <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
           <div className="drawer-top">
-            <span style={{ fontFamily: 'var(--font-display)', fontSize: '26px', color: 'var(--coral)' }}>
-              ISPAE 2027
-            </span>
+            <ConferenceLogo />
             <button
               type="button"
               className="drawer-close"
@@ -142,7 +140,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
                 </button>
               </li>
             ))}
-            <li><button type="button" onClick={() => go('contact')}>Registration &amp; contact</button></li>
+            <li><button type="button" onClick={() => go('contact')}>{REGISTER_CTA_LABEL}</button></li>
           </ul>
 
           <p className="drawer-footer-meta">

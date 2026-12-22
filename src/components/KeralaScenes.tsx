@@ -1,15 +1,17 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { EVENT_2027, KERALA_DESTINATIONS } from '../data/conference';
 import { BOAT_STOPS } from '../data/landing';
 import type { PageView } from './Header';
+import { sceneExit } from './sceneExit';
+import { useMotionPaused } from './MotionToggle';
 import { ProvenanceBadge } from './ProvenanceBadge';
 
 /**
  * The scroll story that follows the hero and the mascot film, modelled on the team's motion concept:
  *   VenuesRoute   the mascot sails from Poovar to Kovalam, drawing the coastal route
  *   ExploreDeck   six places slide sideways while the page scrolls down
- *   VenueScene    dusk falls over Kovalam and Hotel Udayasamudra builds up level by level, lamps lighting
+ *   VenueScene    the camera pulls back from the pool as the hotel terraces light up
  *   ClosingMark   the sign-off before the footer
  * Pinned scenes write their scroll progress to --p (0 to 1) and CSS maps it to motion.
  * Under reduced motion every scene is shown finished and unpinned.
@@ -36,7 +38,7 @@ function usePin(ref: RefObject<HTMLElement | null>, onFrame?: (p: number) => voi
     const tick = () => {
       raf = 0;
       const rect = el.getBoundingClientRect();
-      const p = clamp(-rect.top / Math.max(1, rect.height - window.innerHeight));
+      const p = clamp(-rect.top / Math.max(1, rect.height - (el.firstElementChild?.clientHeight ?? window.innerHeight)));
       const value = p.toFixed(4);
       // Off-screen scenes sit at 0 or 1: skip the write so the browser does not restyle them every frame.
       if (value === last) return;
@@ -109,247 +111,79 @@ export function Kasavu({ className = '' }: { className?: string }) {
 /* Two venues, one coastline                                           */
 /* ------------------------------------------------------------------ */
 
-const ROUTE = 'M300 650C470 780 640 540 860 610S1180 560 1350 470';
-
-type StopLabel = { y: number; x: number; anchor: 'start' | 'middle' | 'end' };
-
-/** Where each stop's name sits against its marker. Chosen so neighbouring names never overlap and the
- *  Poovar name clears the PET card at the bottom left. Keyed by the stop's `id` in BOAT_STOPS, so a
- *  reordered list keeps each name where it was placed; a stop with no entry (one added later) falls
- *  back to `DEFAULT_STOP_LABEL`, below its marker, instead of breaking the page. */
-const STOP_LABELS: Record<string, StopLabel> = {
-  poovar: { y: 122, x: 66, anchor: 'start' },
-  vizhinjam: { y: 50, x: 0, anchor: 'middle' },
-  padmanabhaswamy: { y: -28, x: 0, anchor: 'middle' },
-  napier: { y: 50, x: 0, anchor: 'middle' },
-  kanakakunnu: { y: 50, x: 0, anchor: 'middle' },
-  udayasamudra: { y: -28, x: 18, anchor: 'end' },
-};
-const DEFAULT_STOP_LABEL: StopLabel = { y: 50, x: 0, anchor: 'middle' };
-
-const tallQuery = '(max-aspect-ratio: 23 / 20)';
-const ROUTE_VIEW = { x: 75, y: 45, width: 1450, height: 855 };
-const CHIP_HALF_WIDTH = 190;
-const CHIP_HALF_HEIGHT = 22;
-const CHIP_FONT_SIZE = 19;
+// The path fills the viewport. Only the waterline stretches: the boat and
+// labels stay in CSS pixels, so both keep their proportions on a phone.
+const ROUTE = 'M100 56 C230 6 340 95 500 55 S740 10 900 48';
+const stopNumber = (n: number) => String(n + 1).padStart(2, '0');
 
 export function VenuesRoute() {
   const section = useRef<HTMLElement>(null);
-  const art = useRef<SVGSVGElement>(null);
-  const chipScale = useRef(1);
+  const water = useRef<HTMLDivElement>(null);
   const route = useRef<SVGPathElement>(null);
-  const reveal = useRef<SVGPathElement>(null);
-  const boat = useRef<SVGGElement>(null);
-  const chip = useRef<SVGTextElement>(null);
-  const chipGroup = useRef<SVGGElement>(null);
-  const markers = useRef<(SVGGElement | null)[]>([]);
-  const legend = useRef<(HTMLLIElement | null)[]>([]);
+  const [current, setCurrent] = useState(0);
   const [points, setPoints] = useState<{ x: number; y: number }[]>([]);
-  const reached = useRef(-1);
+  const length = useRef(0);
 
-  // Where each stop sits on the path, measured once the path is in the document.
   useLayoutEffect(() => {
     const path = route.current;
     if (!path) return;
-    const length = path.getTotalLength();
-    setPoints(BOAT_STOPS.map((stop) => {
-      const point = path.getPointAtLength(length * stop.at);
-      return { x: Math.round(point.x), y: Math.round(point.y) };
+    length.current = path.getTotalLength();
+    setPoints(BOAT_STOPS.map(stop => {
+      const { x, y } = path.getPointAtLength(length.current * stop.at);
+      return { x: x / 10, y };
     }));
   }, []);
 
-  /** Lights the markers and legend entries up to `stop` and names it on the chip. */
-  const paintStops = useCallback((stop: number) => {
-    markers.current.forEach((node, i) => node?.classList.toggle('is-reached', i <= stop));
-    legend.current.forEach((node, i) => node?.classList.toggle('is-reached', i <= stop));
-    if (chip.current) chip.current.textContent = BOAT_STOPS[stop].name;
-  }, []);
-
-  const lastP = useRef<number | null>(null);
-  const update = useCallback((p: number) => {
-    lastP.current = p;
+  usePin(section, (p) => {
     const path = route.current;
-    if (!path) return;
-    const t = ease(clamp((p - 0.14) / 0.66));
-    const length = path.getTotalLength();
-    const at = path.getPointAtLength(length * t);
-    const ahead = path.getPointAtLength(Math.min(length, length * t + 4));
-    const tilt = Math.atan2(ahead.y - at.y, ahead.x - at.x) * (180 / Math.PI);
-    boat.current?.setAttribute('transform', `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) rotate(${(tilt * 0.35).toFixed(1)})`);
-    reveal.current?.setAttribute('stroke-dashoffset', (1 - t).toFixed(4));
-    // The stop the boat is at: the last one it has reached.
-    let stop = 0;
-    BOAT_STOPS.forEach((s, i) => { if (t >= s.at - 0.015) stop = i; });
-    if (stop !== reached.current) {
-      reached.current = stop;
-      paintStops(stop);
-    }
-    const halfWidth = CHIP_HALF_WIDTH * chipScale.current + 12;
-    const halfHeight = CHIP_HALF_HEIGHT * chipScale.current;
-    const chipX = Math.min(ROUTE_VIEW.x + ROUTE_VIEW.width - halfWidth, Math.max(ROUTE_VIEW.x + halfWidth, at.x));
-    const chipY = at.y - 270 - halfHeight;
-    chipGroup.current?.setAttribute('transform', `translate(${chipX.toFixed(1)} ${chipY.toFixed(1)}) scale(${chipScale.current})`);
-  }, [paintStops]);
-  usePin(section, update);
-
-  // Repaint after marker creation and size changes, including when reduced motion has stopped scroll updates.
-  useLayoutEffect(() => {
-    const svg = art.current;
-    if (!svg) return;
-    const measure = () => {
-      const scale = Math.min(svg.clientWidth / ROUTE_VIEW.width, svg.clientHeight / ROUTE_VIEW.height);
-      if (scale > 0) chipScale.current = Math.min(3.5, Math.max(1, 12 / (CHIP_FONT_SIZE * scale)));
-      if (lastP.current !== null) {
-        paintStops(reached.current);
-        update(lastP.current);
-      }
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(svg);
-    return () => observer.disconnect();
-  }, [points, paintStops, update]);
-
-  const facts = [
-    EVENT_2027.mainDates,
-    'Kovalam, Poovar and Thiruvananthapuram',
-    'Two venues',
-    'On the Arabian Sea',
-    'About 15 km from TRV airport',
-    `PET programme ${EVENT_2027.petDates}`,
-    EVENT_2027.hosts,
-  ];
+    const surface = water.current;
+    if (!path || !surface) return;
+    const t = ease(clamp((p - 0.055) / 0.89));
+    const { x, y } = path.getPointAtLength(length.current * t);
+    surface.style.setProperty('--boat-x', `${x / 10}%`);
+    surface.style.setProperty('--boat-y', `${y}%`);
+    surface.style.setProperty('--sail', String(t));
+    let nearest = 0;
+    BOAT_STOPS.forEach(({ at }, i) => {
+      if (Math.abs(t - at) < Math.abs(t - BOAT_STOPS[nearest].at)) nearest = i;
+    });
+    setCurrent(nearest);
+  });
 
   return (
     <section ref={section} className="ks-pin ks-route" aria-labelledby="ks-route-title">
       <div className="ks-stage">
-        <div className="tana-shell ks-route-top">
-          <div className="ks-route-head">
-            <Kasavu />
-            <p className="ks-script">From Poovar to Kovalam</p>
-            <h2 id="ks-route-title">Two venues. One coastline.</h2>
-            <div className="ks-route-cards">
-              <div className="ks-venue-card ks-card-pet">
-                <span>{EVENT_2027.petDates}</span>
-                <strong>{EVENT_2027.petTitle}</strong>
-                <small>{EVENT_2027.petVenue}</small>
-              </div>
-              <div className="ks-venue-card ks-card-main">
-                <span>{EVENT_2027.mainDates}</span>
-                <strong>Biennial meeting</strong>
-                <small>{EVENT_2027.mainVenue}</small>
-              </div>
-            </div>
+        <div className="ks-backwaters" aria-hidden="true" />
+        <div className="ks-route-head">
+          <p className="ks-script">From Poovar to Kovalam</p>
+          <h2 id="ks-route-title">Two venues. One coastline.</h2>
+          <div className="ks-route-dates">
+            <p><span>{EVENT_2027.petTitle} <time>{EVENT_2027.petDates}</time></span>{EVENT_2027.petVenue}</p>
+            <p><span>Biennial meeting <time>{EVENT_2027.mainDates}</time></span>{EVENT_2027.mainVenue}</p>
           </div>
-          <div className="ks-stops-panel">
-            <div className="ks-stops-meta">
-              <ProvenanceBadge collection="BOAT_STOPS" />
-            </div>
-            <ol className="ks-stops-legend" aria-label="Route, in order" style={{ '--ks-legend-rows': Math.ceil(BOAT_STOPS.length / 2) } as CSSProperties}>
-              {BOAT_STOPS.map((stop, i) => (
-                <li key={stop.id} ref={(node) => { legend.current[i] = node; }}>
-                  <b>{stop.name}</b>
-                  {stop.id === 'poovar' || stop.id === 'udayasamudra' ? <small>{stop.note}</small> : null}
-                </li>
-              ))}
-            </ol>
-          </div>
+          <ProvenanceBadge collection="BOAT_STOPS" />
         </div>
 
-        <svg
-          ref={art}
-          className="ks-route-art"
-          viewBox={`${ROUTE_VIEW.x} ${ROUTE_VIEW.y} ${ROUTE_VIEW.width} ${ROUTE_VIEW.height}`}
-          preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
-          <defs>
-            <clipPath id="ks-poovar-clip"><circle cx="300" cy="650" r="56" /></clipPath>
-            <mask id="ks-route-mask">
-              <path ref={reveal} d={ROUTE} pathLength={1} stroke="#fff" strokeWidth="14" fill="none" strokeDasharray="1 1" strokeDashoffset="1" />
-            </mask>
-          </defs>
-
-          {/* Hills and sea, back to front */}
-          <path className="ks-hill ks-hill-1" d="M0 700C240 640 420 690 640 650S1060 600 1300 640 1500 660 1600 640V900H0Z" />
-          <path className="ks-hill ks-hill-2" d="M0 760C300 720 520 770 820 735S1300 700 1600 740V900H0Z" />
-          <path className="ks-sea" d="M0 800C320 785 640 815 960 798S1400 790 1600 805V900H0Z" />
-          <g className="ks-sea-lines">
-            <path d="M120 840h90M420 860h70M760 845h110M1120 865h80M1380 842h90" />
-          </g>
-
-          {/* Lighthouse on the Kovalam headland */}
-          <g className="ks-lighthouse" transform="translate(1460 330)">
-            <path d="M-14 0h28l8 120h-44z" className="ks-lh-white" />
-            <path d="M-12 24h24l2 22h-28zM-9 70h18l3 22h-24z" className="ks-lh-red" />
-            <rect x="-17" y="-10" width="34" height="10" rx="2" className="ks-lh-cap" />
-            <path d="M-11-10l11-14 11 14z" className="ks-lh-red" />
-          </g>
-
-          {/* House by the Poovar estuary */}
-          <g transform="translate(205 600)" className="ks-house">
-            <path d="M-30 0h60v38h-60z" className="ks-house-wall" />
-            <path d="M-40 2L0-28 40 2z" className="ks-house-roof" />
-            <rect x="-7" y="16" width="14" height="22" className="ks-house-door" />
-          </g>
-
-          {/* Chinese fishing net */}
-          <g className="ks-net" transform="translate(560 770)">
-            <path d="M0 0L60-70M60-70L130-20M60-70L20 10M60-70L100 15" />
-            <path d="M-20 0q20 26 40 0" />
-            <circle cx="130" cy="-20" r="5" />
-          </g>
-
-          {/* Snake boat paddling along the water */}
-          <g className="ks-snakeboat">
-            <path d="M0 0h170c20 0 34-8 40-20-10 22-30 30-60 30H20C8 10 0 6 0 0z" className="ks-snake-hull" />
-            {Array.from({ length: 9 }, (_, i) => <path key={i} d={`M${22 + i * 16} -2v-10`} className="ks-snake-rower" />)}
-          </g>
-
-          {/* The route: a faint full dashed line, and the gold one drawn behind the boat */}
-          <path d={ROUTE} className="ks-route-ghost" />
-          <path d={ROUTE} className="ks-route-line" ref={route} mask="url(#ks-route-mask)" />
-
-          {/* Poovar */}
-          <circle cx="300" cy="650" r="64" className="ks-poovar-ring" />
-          <image href="/images/trivandrum/poovar.jpg" x="244" y="594" width="112" height="112" preserveAspectRatio="xMidYMid slice" clipPath="url(#ks-poovar-clip)" />
-
-          {/* One labelled marker per stop, lit as the boat passes */}
-          {points.map((point, i) => {
-            const stop = BOAT_STOPS[i];
-            const label = STOP_LABELS[stop.id] ?? DEFAULT_STOP_LABEL;
-            return (
-              <g key={stop.id} ref={(node) => { markers.current[i] = node; }} className="ks-stop" transform={`translate(${point.x} ${point.y})`}>
-                <circle r="13" className="ks-stop-dot" />
-                <text className="ks-stop-label" textAnchor={label.anchor} x={label.x} y={label.y}>
-                  {stop.name}
-                </text>
-              </g>
-            );
-          })}
-
-          <g ref={chipGroup} className="ks-chip" transform="translate(420 560)">
-            <g className="ks-chip-body">
-              <rect x="-190" y="-22" width="380" height="44" rx="22" />
-              <text ref={chip} textAnchor="middle" dominantBaseline="central">{BOAT_STOPS[0].name}</text>
-            </g>
-          </g>
-
-          <g ref={boat} transform="translate(300 650)">
-            <image className="ks-boat" href="/images/mascot/mascot-boat.png" x="-82" y="-150" width="164" height="151" />
-          </g>
-        </svg>
-
-        <div className="ks-ticker" aria-hidden="true">
-          <div className="ks-ticker-track">
-            {[0, 1].map((copy) => (
-              <span key={copy} className="ks-ticker-run">
-                {facts.map((fact) => <span key={fact}>{fact}</span>)}
-              </span>
-            ))}
+        <div className="ks-water" ref={water}>
+          <svg className="ks-route-art" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path d={ROUTE} className="ks-route-ghost" vectorEffect="non-scaling-stroke" />
+            <path d={ROUTE} className="ks-route-line" ref={route} pathLength={1} />
+          </svg>
+          {points.map(({ x, y }, i) => (
+            <span key={BOAT_STOPS[i].id} className={`ks-buoy ${i <= current ? 'is-reached' : ''}`}
+              aria-hidden="true" style={{ left: `${x}%`, top: `${y}%` }} />
+          ))}
+          <div className="ks-vessel" aria-hidden="true">
+            <img className="ks-boat" src="/images/mascot/mascot-boat.png" alt="" />
           </div>
         </div>
-        <p className="visually-hidden">
-          {EVENT_2027.petTitle}, {EVENT_2027.petDates} at {EVENT_2027.petVenue}. Biennial meeting, {EVENT_2027.mainDates} at {EVENT_2027.mainVenue}.
-        </p>
+        <ol className="ks-stops-legend" aria-label="Route, in order">
+          {BOAT_STOPS.map((stop, i) => (
+            <li key={stop.id} className={i === current ? 'is-current' : ''} aria-current={i === current ? 'step' : undefined}>
+              <span>{stopNumber(i)}</span>{stop.name}
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
@@ -417,123 +251,86 @@ export function ExploreDeck({ onNavigate }: { onNavigate: (view: PageView) => vo
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* The conference venue: dusk over Kovalam, the hotel builds up        */
-/* ------------------------------------------------------------------ */
-
-/** Levels from the ground up. Each is a curved terrace slab, a wall band, pillars, a railing and lamps. */
-const LEVELS = [
-  { left: 585, right: 1085, y: 720 },
-  { left: 615, right: 1075, y: 628 },
-  { left: 650, right: 1060, y: 536 },
-  { left: 690, right: 1040, y: 444 },
+/* The conference venue, lit from the pool up to the rooftop. */
+const TERRACE_LIGHTS = [
+  // x, y positions in the 1024 × 625 venue photograph, then the light-on cue
+  [539, 473, 0.16], [645, 475, 0.19], [731, 472, 0.22], [808, 478, 0.25],
+  [372, 428, 0.30], [422, 406, 0.33], [526, 357, 0.36], [663, 350, 0.39],
+  [714, 358, 0.42], [769, 346, 0.45], [802, 364, 0.48],
+  [380, 343, 0.52], [465, 312, 0.55], [526, 270, 0.58], [704, 135, 0.62],
 ];
-const LAMPS_PER_LEVEL = 7;
-
-function Palm({ x, y, flip = false, scale = 1, cls }: { x: number; y: number; flip?: boolean; scale?: number; cls: string }) {
-  const fronds = ['M0 0C-60-30-120-10-170 50', 'M0 0C-40-60-100-70-150-30', 'M0 0C0-70-20-110-60-130', 'M0 0C40-60 100-70 150-30', 'M0 0C60-30 120-10 170 50', 'M0 0C20-50 70-90 120-90'];
-  return (
-    <g className={`vs-palm ${cls}`}>
-      <g transform={`translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})`}>
-        <path d="M0 0C14 120 6 260 22 420" className="vs-palm-trunk" />
-        <g className="vs-palm-crown">{fronds.map((d, i) => <path key={i} d={d} className="vs-palm-frond" />)}</g>
-      </g>
-    </g>
-  );
-}
 
 export function VenueScene({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const section = useRef<HTMLElement>(null);
-  const [tall, setTall] = useState(() => window.matchMedia(tallQuery).matches);
+  const paused = useMotionPaused();
   useEffect(() => {
-    const media = window.matchMedia(tallQuery);
-    const sync = () => setTall(media.matches);
-    media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
-  }, []);
-  usePin(section);
+    const el = section.current;
+    const stage = el?.firstElementChild;
+    if (!el || !stage) return;
+    if (paused || reducedMotion()) {
+      el.style.setProperty('--p', '1');
+      return;
+    }
+
+    const exit = sceneExit();
+    let raf = 0;
+    let lastTime = 0;
+    let progress = 0;
+    let target = 0;
+    const draw = () => el.style.setProperty('--p', ease(progress).toFixed(4));
+    const tick = (time: number) => {
+      const step = clamp((time - lastTime) / 2850);
+      lastTime = time;
+      progress = Math.abs(target - progress) <= step ? target : progress + Math.sign(target - progress) * step;
+      draw();
+      if (progress === 1) exit.release();
+      raf = progress === target ? 0 : requestAnimationFrame(tick);
+    };
+    const sync = () => {
+      const rect = el.getBoundingClientRect();
+      const position = exit.read(rect.top, Math.max(1, rect.height - stage.clientHeight), progress === 1);
+      target = clamp(position / 0.88);
+      if (position <= -0.4 || position >= 1) {
+        progress = target;
+        draw();
+      }
+      if (!raf && target !== progress) {
+        lastTime = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    sync();
+    draw();
+    window.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    return () => {
+      exit.release();
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, [paused]);
 
   return (
     <section ref={section} className="ks-pin ks-venue" aria-labelledby="ks-venue-title">
       <div className="ks-stage">
-        <div className="vs-sky vs-sky-day" aria-hidden="true" />
-        <div className="vs-sky vs-sky-dusk" aria-hidden="true" />
-        <div className="vs-stars" aria-hidden="true">
-          {Array.from({ length: 28 }, (_, i) => (
-            <i key={i} style={{ left: `${(i * 37) % 97 + 1}%`, top: `${(i * 23) % 46 + 3}%`, '--s': i % 5 } as CSSProperties} />
-          ))}
+        <div className="vs-night" aria-hidden="true">
+          <div className="vs-camera">
+            <div className="vs-hotel">
+              <img src="/images/hotel-udayasamudra.jpg" alt="" width="1024" height="625" loading="lazy" />
+              <div className="vs-lighting" />
+              {TERRACE_LIGHTS.map(([x, y, cue]) => (
+                <i key={x} style={{ left: `${100 * x / 1024}%`, top: `${100 * y / 625}%`, '--cue': cue } as CSSProperties} />
+              ))}
+              <div className="vs-pool" />
+            </div>
+          </div>
         </div>
-
-        <svg
-          className="vs-art"
-          viewBox={tall ? '580 250 700 650' : '0 0 1600 900'}
-          preserveAspectRatio={tall ? 'xMidYMax meet' : 'xMidYMax slice'}
-          aria-hidden="true"
-          focusable="false"
-        >
-          <circle className="vs-sun" cx="420" cy="430" r="74" />
-          <path className="vs-sea" d="M0 640H1600V900H0Z" />
-          <path className="vs-sea-glint" d="M300 700h120M520 740h90M170 780h140M840 800h110" />
-
-          {/* The Kovalam headland with the Vizhinjam lighthouse */}
-          <g className="vs-headland">
-            <path d="M1180 700C1250 600 1340 540 1450 520S1560 560 1600 600V700Z" className="vs-hill" />
-            <g transform="translate(1448 410)">
-              <path d="M-12 0h24l7 110h-38z" className="ks-lh-white" />
-              <path d="M-10 22h20l2 20h-24zM-7 64h14l3 20h-20z" className="ks-lh-red" />
-              <rect x="-15" y="-9" width="30" height="9" rx="2" className="ks-lh-cap" />
-              <path d="M-10-9l10-13 10 13z" className="ks-lh-red" />
-              <circle cx="0" cy="-4" r="5" className="vs-beacon" />
-            </g>
-          </g>
-
-          {/* Pool and terrace at the foot of the hotel */}
-          <g className="vs-pool">
-            <ellipse cx="430" cy="800" rx="300" ry="44" className="vs-pool-water" />
-            <path d="M200 800h470M260 818h350" className="vs-pool-glint" />
-          </g>
-          <path d="M520 742H1120l40 36H480z" className="vs-plaza" />
-
-          {/* The hotel, level by level */}
-          <g className="vs-hotel">
-            {LEVELS.map((lv, i) => {
-              const mid = (lv.left + lv.right) / 2;
-              const wall = `M${lv.left + 14} ${lv.y - 74}H${lv.right - 14}V${lv.y}H${lv.left + 14}Z`;
-              const slab = `M${lv.left} ${lv.y}C${lv.left + 80} ${lv.y + 44} ${lv.right - 80} ${lv.y + 44} ${lv.right} ${lv.y}L${lv.right - 10} ${lv.y - 16}C${lv.right - 90} ${lv.y + 22} ${lv.left + 90} ${lv.y + 22} ${lv.left + 10} ${lv.y - 16}Z`;
-              const pillars = Array.from({ length: 6 }, (_, k) => lv.left + 40 + k * ((lv.right - lv.left - 80) / 5));
-              const lamps = Array.from({ length: LAMPS_PER_LEVEL }, (_, k) => {
-                const t = (k + 0.5) / LAMPS_PER_LEVEL;
-                const x = lv.left + 30 + t * (lv.right - lv.left - 60);
-                const y = lv.y - 6 + 22 * Math.sin(Math.PI * t) * 0.8;
-                return { x, y };
-              });
-              return (
-                <g key={i} className="vs-level" style={{ '--n': i } as CSSProperties}>
-                  <path d={wall} className="vs-wall" />
-                  <path d={`M${lv.left + 30} ${lv.y - 58}h${lv.right - lv.left - 60}`} className="vs-window" />
-                  {pillars.map((x) => <path key={x} d={`M${x} ${lv.y - 72}V${lv.y - 2}`} className="vs-pillar" />)}
-                  <path d={slab} className="vs-slab" pathLength={1} />
-                  <path d={`M${lv.left + 22} ${lv.y - 84}h${lv.right - lv.left - 44}`} className="vs-rail" />
-                  <g className="vs-lamps">{lamps.map((l, k) => <circle key={k} cx={l.x} cy={l.y} r="5" className="vs-lamp" />)}</g>
-                  <ellipse cx={mid} cy={lv.y - 38} rx={(lv.right - lv.left) / 2 - 24} ry="34" className="vs-glow" />
-                </g>
-              );
-            })}
-            {/* The curved roof */}
-            <path d="M672 408C760 330 960 330 1058 408L1040 424C950 370 780 370 690 424Z" className="vs-roof" />
-          </g>
-
-          <Palm x={170} y={500} scale={1.1} cls="vs-palm-l" />
-          <Palm x={330} y={540} scale={0.8} flip cls="vs-palm-l2" />
-          <Palm x={1500} y={470} scale={1.2} flip cls="vs-palm-r" />
-        </svg>
-
         <div className="vs-copy tana-shell">
-          <Kasavu />
           <p className="ks-script">The conference venue</p>
-          <h2 id="ks-venue-title">Hotel Udayasamudra, Kovalam</h2>
+          <h2 id="ks-venue-title">Hotel Udayasamudra</h2>
+          <p className="vs-place">Kovalam, {EVENT_2027.mainCity}</p>
           <p className="vs-dates">{EVENT_2027.mainDates}</p>
-          <p className="vs-place">{EVENT_2027.mainVenueFull}</p>
           <button type="button" className="gold-button" onClick={() => onNavigate('venue')}>Plan your visit <ArrowRight size={18} aria-hidden="true" /></button>
         </div>
       </div>

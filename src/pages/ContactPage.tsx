@@ -1,5 +1,7 @@
 import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
 import { RegistrationTariffs } from '../components/RegistrationTariffs';
+import { EVENT_GATES } from '../config/event';
+import { DelegateRegistration } from '../components/DelegateRegistration';
 import { PageMascot } from '../components/PageMascot';
 import type { PageView } from '../components/Header';
 
@@ -18,19 +20,14 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
                 </span>
               </div>
             </div>
-            <div>
-              <p>
-                <strong>Registration opens soon.</strong> {EVENT_2027.registrationStatus}
-              </p>
-              <p style={{ marginTop: '12px' }}>
-                Fees, categories and payment details will be published here when the organisers
-                confirm them.
-              </p>
-            </div>
+            <p>{EVENT_GATES.registrationOpen
+              ? 'Submit your delegate details and save your registration reference. No payment is collected here.'
+              : EVENT_2027.registrationStatus}</p>
           </div>
         </section>
       </div>
 
+      {EVENT_GATES.registrationOpen && <DelegateRegistration />}
       <RegistrationTariffs onOpenTerms={() => onNavigate('terms')} />
 
       <section className="tana-section tana-shell" style={{ paddingTop: 0 }} aria-label="Secretariat details">

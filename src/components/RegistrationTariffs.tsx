@@ -47,7 +47,7 @@ export function RegistrationTariffs({ onOpenTerms }: { onOpenTerms: () => void }
             <span className="abs-num" aria-hidden="true">01</span>
             <div>
               <h2 id="tariffs-title">Registration fees</h2>
-              <p role="status">Fees, categories and payment details will be published by the Organising Committee.</p>
+              <p role="status">Fees and payment details will be published by the Organising Committee.</p>
             </div>
           </header>
         </section>

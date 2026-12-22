@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Kasavu } from './KeralaScenes';
 
@@ -13,7 +13,7 @@ import { Kasavu } from './KeralaScenes';
  */
 
 const ROWS = ['ISPAE', '2027'];
-const FLY_MS = 1300;
+const FLY_MS = 1800;
 
 type Glyph = { ch: string; x: number; y: number; i: number };
 
@@ -33,7 +33,7 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
   const measure = useRef<(SVGTextElement | null)[]>([]);
   const fired = useRef(false);
   const enterRef = useRef<() => void>(() => {});
-  const { size, baselines, top } = layout(view.w, view.h);
+  const { size, baselines, top } = useMemo(() => layout(view.w, view.h), [view.w, view.h]);
 
   // Place every letter from the measured rows once Anton has loaded, and find the I's stem.
   useLayoutEffect(() => {
@@ -57,7 +57,7 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
     };
     void document.fonts.load(`${Math.round(size)}px Anton`).then(place, place);
     return () => { alive = false; };
-  }, [view.w, view.h]); // size and baselines are derived from view
+  }, [baselines, size]);
 
   useEffect(() => {
     const resize = () => setView({ w: window.innerWidth, h: window.innerHeight });
@@ -71,12 +71,13 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
     root.classList.add('intro-lock');
     window.scrollTo(0, 0);
     let touchY = 0;
+    let exitTimer = 0;
     const go = () => {
       if (fired.current) return;
       fired.current = true;
       setFlying(true);
       onFly();
-      window.setTimeout(() => { root.classList.remove('intro-lock'); onDone(); }, FLY_MS);
+      exitTimer = window.setTimeout(() => { root.classList.remove('intro-lock'); onDone(); }, FLY_MS);
     };
     const wheel = (e: WheelEvent) => { if (e.deltaY > 0) go(); };
     const touchStart = (e: TouchEvent) => { touchY = e.touches[0]?.clientY ?? 0; };
@@ -88,6 +89,7 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
     window.addEventListener('keydown', key);
     enterRef.current = go;
     return () => {
+      window.clearTimeout(exitTimer);
       root.classList.remove('intro-lock');
       window.removeEventListener('wheel', wheel);
       window.removeEventListener('touchstart', touchStart);
@@ -101,7 +103,7 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
   const font = { fontFamily: 'Anton, var(--font-display)', fontSize: size } as CSSProperties;
 
   return createPortal(
-    <div className={`landing-intro ${ready ? 'is-ready' : ''} ${flying ? 'is-flying' : ''}`}>
+    <div style={{ '--fly-duration': `${FLY_MS}ms` } as CSSProperties} className={`landing-intro ${ready ? 'is-ready' : ''} ${flying ? 'is-flying' : ''}`}>
       <svg
         className="li-sheet"
         width={view.w}

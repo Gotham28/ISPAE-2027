@@ -390,7 +390,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
   }
 
   const root = useRef<HTMLDivElement>(null);
-  useFlyIn(root, [service?.available, tab]);
+  useFlyIn(root, `${service?.available}-${tab}`);
 
   // Closed (P0.1b): status only, placed after all hooks. The open-state portal below is kept for P3.
   if (!abstractsOpen) {

@@ -11,8 +11,6 @@ import 'lenis/dist/lenis.css';
  */
 let lenis: Lenis | null = null;
 
-export const getLenis = () => lenis;
-
 export function startSmoothScroll() {
   if (lenis || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   lenis = new Lenis({

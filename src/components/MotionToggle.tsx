@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 
 const storageKey = 'ispae-animation-preference';
 const motionQuery = '(prefers-reduced-motion: reduce)';
@@ -17,17 +17,27 @@ function readPreference() {
 function subscribeToMotion(callback: () => void) {
   const media = window.matchMedia(motionQuery);
   media.addEventListener('change', callback);
-  return () => media.removeEventListener('change', callback);
+  window.addEventListener('motion-preference', callback);
+  window.addEventListener('storage', callback);
+  return () => {
+    media.removeEventListener('change', callback);
+    window.removeEventListener('motion-preference', callback);
+    window.removeEventListener('storage', callback);
+  };
 }
 
-function prefersReducedMotion() {
-  return window.matchMedia(motionQuery).matches;
+let temporaryChoice: boolean | null = null;
+
+function motionPaused() {
+  return temporaryChoice ?? readPreference() ?? window.matchMedia(motionQuery).matches;
+}
+
+export function useMotionPaused() {
+  return useSyncExternalStore(subscribeToMotion, motionPaused);
 }
 
 export function MotionToggle() {
-  const [preference, setPreference] = useState(readPreference);
-  const systemPaused = useSyncExternalStore(subscribeToMotion, prefersReducedMotion);
-  const paused = preference ?? systemPaused;
+  const paused = useMotionPaused();
 
   useLayoutEffect(() => {
     const { classList } = document.documentElement;
@@ -38,12 +48,12 @@ export function MotionToggle() {
 
   const toggle = () => {
     const next = !paused;
-    setPreference(next);
     try {
       window.localStorage.setItem(storageKey, next ? 'paused' : 'running');
     } catch {
-      // The current page keeps the selection even when it cannot be saved.
+      temporaryChoice = next;
     }
+    window.dispatchEvent(new Event('motion-preference'));
   };
 
   return (

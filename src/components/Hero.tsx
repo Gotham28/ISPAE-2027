@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, MapPin, Pause, Play } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { EVENT_MESSAGING, REGISTER_CTA_LABEL } from '../data/landing';
+import { useMotionPaused } from './MotionToggle';
 import { LandingIntro } from './LandingIntro';
 import type { PageView } from './Header';
 
@@ -9,7 +10,7 @@ const BEACH_VIDEO = '/video/hero-kovalam-shore.mp4';
 const BEACH_POSTER = '/video/hero-kovalam-shore-poster.jpg';
 
 /**
- * Full-bleed looping video of the Kovalam shore, bright and unshaded. The clip was cleaned of its
+ * Full-bleed looping video of the Kovalam shore, shaded behind the title. The clip was cleaned of its
  * watermark and cross-faded end-to-start with FFmpeg so the loop has no seam. Under
  * prefers-reduced-motion it stays paused on its poster frame.
  *
@@ -27,66 +28,60 @@ function markIntroSeen() {
 
 export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const video = useRef<HTMLVideoElement>(null);
-  // `reduced`: the visitor's system asks for less motion, so the video stays on its poster frame and
-  // there is nothing to pause. `paused`: the visitor used the pause button (WCAG 2.2.2 Pause, Stop, Hide).
-  const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [paused, setPaused] = useState(false);
-  const playing = !reduced && !paused;
-  // `running`: what the video element is really doing. It follows the element's own play/pause events and
-  // the result of `play()`, so a refused autoplay or a pause from outside the button is reflected in the
-  // button's name and icon instead of the button claiming the video plays. Optimistic until the first event.
-  const [running, setRunning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-
-  const [intro, setIntro] = useState(() => !introSeen() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reduced = useMotionPaused();
+  const paused = useRef(false);
+  const [running, setRunning] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [intro, setIntro] = useState(() => !introSeen() && !reduced);
   const [entering, setEntering] = useState(false);
   useEffect(() => { if (intro) markIntroSeen(); }, [intro]);
   const fly = useCallback(() => setEntering(true), []);
   const done = useCallback(() => setIntro(false), []);
 
   useEffect(() => {
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setReduced(motion.matches);
-    motion.addEventListener('change', sync);
-    return () => motion.removeEventListener('change', sync);
-  }, []);
-
-  useEffect(() => {
     const el = video.current;
-    if (!el) return;
-    if (playing) void el.play().catch(() => setRunning(false)); // autoplay refused: the poster frame stays
-    else el.pause();
-  }, [playing]);
+    if (!el || failed || reduced) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || paused.current) el.pause();
+      else void el.play().catch(() => setRunning(false));
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      el.pause();
+    };
+  }, [failed, reduced]);
 
-  /** One button, two jobs, decided by what the video is doing now (not by what we last asked of it). */
   const toggle = () => {
     const el = video.current;
     if (!el) return;
-    if (el.paused) {
-      setPaused(false);
-      void el.play().catch(() => setRunning(false));
-    } else {
-      setPaused(true);
+    if (!el.paused) {
       el.pause();
+      paused.current = true;
+    } else {
+      // Call play in the click handler for browsers that block autoplay.
+      paused.current = false;
+      void el.play().catch(() => setRunning(false));
     }
   };
 
   return (
-    <section className={`tana-hero beach-hero ${reduced ? 'is-still' : 'is-arriving'} ${intro ? 'has-intro' : ''} ${entering ? 'is-entering' : ''}`} aria-labelledby="meeting-title">
-      {intro && <LandingIntro onFly={fly} onDone={done} />}
+    <section className={`tana-hero beach-hero ${reduced ? 'is-still' : 'is-arriving'} ${intro && !reduced ? 'has-intro' : ''} ${entering ? 'is-entering' : ''}`} aria-labelledby="meeting-title">
+      {intro && !reduced && <LandingIntro onFly={fly} onDone={done} />}
       <div className="beach-stage" aria-hidden="true">
-        <video
+        {failed || reduced ? <img className="beach-video" src={BEACH_POSTER} alt="" /> : <video
           ref={video}
           className="beach-video"
           src={BEACH_VIDEO}
           poster={BEACH_POSTER}
-          autoPlay={playing}
+          onError={() => setFailed(true)}
           muted
           loop
           playsInline
           preload="auto"
           onPlaying={() => setRunning(true)}
           onPause={() => setRunning(false)}
-        />
+        />}
       </div>
       <div className="tana-shell">
         <p className="welcome">Welcome to Keralam</p>
@@ -115,7 +110,7 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
         </div>
         <p className="hosts">{EVENT_2027.hosts}</p>
       </div>
-      {!intro && !reduced && (
+      {!intro && !reduced && !failed && (
         <button
           type="button"
           className="video-control"

@@ -1,9 +1,7 @@
-import { Kasavu } from './KeralaScenes';
-
 /**
  * A quiet, designed ground for the mascot film: a warm glow, one large fine-line kolam in faint gold
  * that turns slowly with the scroll (--p from the stage; a single composited layer, so it costs
- * nothing per frame), and kasavu borders top and bottom. No scenery to compete with the mascot.
+ * nothing per frame), with feathered edges. No scenery to compete with the mascot.
  */
 
 function petals(count: number, radius: number, length: number, width: number, offset = 0) {
@@ -43,8 +41,6 @@ export function MascotBackdrop() {
         {dots(24, 222, 3, 7.5)}
         {dots(48, 440, 2.6)}
       </svg>
-      <Kasavu className="mb-border mb-border-top" />
-      <Kasavu className="mb-border mb-border-bottom" />
     </div>
   );
 }

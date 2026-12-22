@@ -10,7 +10,7 @@ import { CONTENT_COLLECTIONS, CONTENT_REGISTRY, contentTreatment } from './prove
 
 describe('gate driven public content', () => {
   it('takes its public state from the canonical gates', () => {
-    expect(REGISTER_CTA_LABEL).toBe(EVENT_GATES.registrationOpen ? 'Register now' : 'Registration updates');
+    expect(REGISTER_CTA_LABEL).toBe(EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates');
     expect(TARIFFS.published).toBe(EVENT_GATES.tariffsPublished);
     expect(abstractsOpen).toBe(EVENT_GATES.abstractsOpen);
   });

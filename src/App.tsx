@@ -24,7 +24,7 @@ const PATH_TO_VIEW: Record<string, PageView> = {
   '/venue': 'venue',
   '/abstracts': 'abstracts',
   '/about': 'about',
-  '/contact': 'contact',
+  '/register': 'contact',
   '/terms': 'terms',
 };
 
@@ -36,13 +36,14 @@ const VIEW_TO_PATH: Record<PageView, string> = {
   venue: '/venue',
   abstracts: '/abstracts',
   about: '/about',
-  contact: '/contact',
+  contact: '/register',
   terms: '/terms',
 };
 
 function getInitialView(): PageView {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
-  return PATH_TO_VIEW[path] ?? 'home';
+  // Keep links shared before the registration portal opened working.
+  return PATH_TO_VIEW[path === '/contact' ? '/register' : path] ?? 'home';
 }
 
 export function App() {
