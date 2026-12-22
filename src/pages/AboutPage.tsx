@@ -1,13 +1,13 @@
 import { Download, ExternalLink } from 'lucide-react';
 import { PageMascot } from '../components/PageMascot';
-import { DOWNLOADS_LIST, EVENT_2027, LEADERSHIP_MESSAGES } from '../data/conference';
-import { ProvenanceBadge } from '../components/ProvenanceBadge';
+import { DOWNLOADS_LIST, EVENT_2027 } from '../data/conference';
 
 interface AboutPageProps {
   onOpenPoster: () => void;
 }
 
 export function AboutPage({ onOpenPoster }: AboutPageProps) {
+  const downloads = DOWNLOADS_LIST.filter((dl) => dl.id === 'poster-2027');
   return (
     <div className="tana-shell">
       <section className="subpage-hero">
@@ -21,9 +21,9 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
           </div>
           <div>
             <p>
-              Official conference poster for the <strong>{EVENT_2027.title}</strong> in Keralam,
-              combined with complete leadership letters and reference circulars preserved from{' '}
-              <strong>ispae2026.com</strong>.
+              Official conference poster and announcements for the{' '}
+              <strong>{EVENT_2027.title}</strong> in Kovalam and Poovar, Thiruvananthapuram,
+              Keralam.
             </p>
           </div>
         </div>
@@ -49,13 +49,11 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
           <div>
             <h2 className="section-h2">Downloads &amp; Official Flyers</h2>
             <div className="session-list">
-              {DOWNLOADS_LIST.map((dl) => (
+              {downloads.map((dl) => (
                 <div key={dl.id} className="session-row" style={{ gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
                   <div>
                     <h3 style={{ fontSize: '18px', fontWeight: 700 }}>{dl.title}</h3>
-                    {dl.id === 'poster-2027'
-                      ? <span className="meta-subline" style={{ marginTop: '4px' }}>{dl.badge}</span>
-                      : <ProvenanceBadge collection="DOWNLOADS_LIST" />}
+                    <span className="meta-subline" style={{ marginTop: '4px' }}>{dl.badge}</span>
                     <p style={{ fontSize: '14px', color: 'var(--muted)', marginTop: '6px' }}>
                       {dl.subtitle}
                     </p>
@@ -71,41 +69,6 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
                     <span>{dl.downloadName ? 'Download' : 'Open PDF'}</span>
                   </a>
                 </div>
-              ))}
-            </div>
-
-            <div style={{ marginTop: '36px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              {LEADERSHIP_MESSAGES.map((msg) => (
-                <article
-                  key={msg.id}
-                  style={{
-                    background: 'var(--surface-subtle)',
-                    padding: '26px 28px',
-                    border: '1px solid var(--border)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                    {msg.image && (
-                      <img
-                        src={msg.image}
-                        alt={msg.name}
-                        style={{ width: '52px', height: '52px', objectFit: 'cover', objectPosition: 'top' }}
-                      />
-                    )}
-                    <div>
-                      <h3 style={{ fontSize: '20px', fontWeight: 700 }}>{msg.name}</h3>
-                      <p style={{ fontSize: '13px', color: 'var(--muted)' }}>
-                        {msg.role}
-                      </p>
-                      <ProvenanceBadge collection="LEADERSHIP_MESSAGES" />
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px', fontSize: '15px', color: 'var(--foreground)' }}>
-                    {msg.paragraphs.map((p, idx) => (
-                      <p key={idx}>{p}</p>
-                    ))}
-                  </div>
-                </article>
               ))}
             </div>
           </div>

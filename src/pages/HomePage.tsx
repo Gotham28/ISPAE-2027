@@ -184,7 +184,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
             </h2>
             <ProvenanceBadge collection="FAQ_ITEMS" />
             <p className="tana-faq-sub">
-              Key dates, venue logistics, workshop tracks, and 2026 reference archives for delegates
+              Key dates, venue logistics, and workshop tracks for delegates
               planning their trip to Keralam.
             </p>
             <div className="tana-faq-title-footer">

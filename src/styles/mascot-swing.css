@@ -18,19 +18,37 @@
 
 .ms-scene {
   position: relative;
-  height: 530vh;
-  height: 530svh;
+  height: 100vh;
+  height: 100svh;
   margin-top: clamp(24px, 4vw, 56px);
   background: linear-gradient(var(--background), var(--ms-stage-bg) 12% 88%, var(--background));
 }
 .ms-stage {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
+  position: relative;
+  height: 100%;
   overflow: clip;
   --p: 0;
 }
+.ms-replay {
+  position: absolute;
+  right: clamp(16px, 3vw, 32px);
+  bottom: clamp(16px, 3vw, 28px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: 600 13px/1 var(--font-body);
+  cursor: pointer;
+  box-shadow: var(--shadow-float);
+  transition: transform 0.2s var(--ease-out), background 0.2s ease;
+}
+.ms-replay:hover { transform: translateY(-1px); }
+.ms-replay:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .ms-film {
   position: absolute;
   left: 0;

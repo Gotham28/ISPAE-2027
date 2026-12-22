@@ -1,0 +1,14 @@
+.env
+.env.*
+.neon
+.git
+.github
+.agents
+.agy-jobs
+.impeccable
+.vercel
+node_modules
+dist
+background
+*.tsbuildinfo
+*.md

@@ -39,19 +39,11 @@
 .beach-hero { color: var(--hero-text); }
 .beach-hero::before { background: var(--foreground); }
 .beach-hero::after {
-  /* Keep the horizon bright on the right, with a deeper green under the copy. */
-  background:
-    linear-gradient(0deg, var(--background), transparent 13%),
-    linear-gradient(90deg, #06271fee, #092d24bc 32%, #092d2470 58%, #092d240a 91%),
-    linear-gradient(0deg, #041f1aa6, transparent 68%);
+  /* Keep the beach scene bright and natural; fade only the bottom edge into the page. */
+  background: linear-gradient(0deg, var(--background), transparent 13%);
 }
-@media (max-width: 1150px) {
-  .beach-hero::after {
-    background:
-      linear-gradient(0deg, var(--background), transparent 13%),
-      linear-gradient(95deg, #04241ddb, #092d2499 58%, #092d2433),
-      linear-gradient(0deg, #041f1abf, transparent 80%);
-  }
+.beach-hero .tana-shell {
+  padding-top: clamp(104px, 14svh, 136px);
 }
 .beach-hero .tana-shell { text-shadow: 0 1px 2px var(--hero-text-edge), 0 2px 22px var(--hero-text-halo); }
 .beach-hero .welcome { color: var(--hero-gold); text-shadow: 0 1px 2px var(--hero-text-edge), 0 0 6px var(--hero-text-halo), 0 0 24px var(--hero-text-halo); }

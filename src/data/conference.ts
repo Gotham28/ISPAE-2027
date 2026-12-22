@@ -295,7 +295,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'accommodation-guide',
     question: 'What stay benchmarks and travel guides are available?',
     answer:
-      'The Venue page details both Hotel Udayasamudra (Kovalam) and Poovar Island Resort alongside Thiruvananthapuram coastal excursions, plus the 2026 Hyatt Regency tariff reference (₹8,500 Single / ₹9,500 Double + 18% GST).',
+      'The Venue page details both Hotel Udayasamudra (Kovalam) and Poovar Island Resort alongside Thiruvananthapuram coastal excursions. Preferential accommodation tariffs for 2027 will be announced by the organisers.',
   },
 ];
 

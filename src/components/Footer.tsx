@@ -117,7 +117,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
           <div className="tana-footer-pill">
             <span className="tana-footer-copyright">
               © 2027 10th ISPAE Biennial Meeting · Hotel Udayasamudra, Kovalam &amp; Poovar Island
-              Resort · Reference archive from ispae2026.com
+              Resort
             </span>
             <div className="tana-footer-icon-group">
               <button

@@ -25,6 +25,9 @@ const NAV_ITEMS: { view: PageView; label: string }[] = [
 export function Header({ currentView, onNavigate }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const hovered = useRef(false);
+  const hideTimer = useRef(0);
   const drawer = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -53,6 +56,50 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
   }, [currentView]);
 
   useEffect(() => {
+    const HIDE_AFTER_MS = 2500;
+    const TOP_ZONE = 100;
+    let lastY = window.scrollY;
+    const clearTimer = () => {
+      if (hideTimer.current) {
+        window.clearTimeout(hideTimer.current);
+        hideTimer.current = 0;
+      }
+    };
+    const scheduleHide = () => {
+      clearTimer();
+      hideTimer.current = window.setTimeout(() => {
+        if (window.scrollY > TOP_ZONE && !hovered.current && !drawer.current?.open) {
+          setHidden(true);
+        }
+      }, HIDE_AFTER_MS);
+    };
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - lastY;
+      lastY = y;
+      if (y <= TOP_ZONE || drawer.current?.open) {
+        clearTimer();
+        setHidden(false);
+        return;
+      }
+      if (delta < -6) {
+        setHidden(false);
+        scheduleHide();
+      } else if (delta > 6 && !hovered.current) {
+        clearTimer();
+        setHidden(true);
+      }
+    };
+    clearTimer();
+    setHidden(window.scrollY > TOP_ZONE && !drawer.current?.open);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      clearTimer();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [currentView]);
+
+  useEffect(() => {
     const closeDrawer = () => drawer.current?.close();
     window.addEventListener('popstate', closeDrawer);
     return () => window.removeEventListener('popstate', closeDrawer);
@@ -68,7 +115,24 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
   return (
     <>
       <header
-        className={`tana-header ${isHeroOverlay ? (scrolledPastHero ? 'is-scrolled' : 'is-overlay') : 'is-solid'}`}
+        className={`tana-header ${isHeroOverlay ? (scrolledPastHero ? 'is-scrolled' : 'is-overlay') : 'is-solid'}${hidden && !mobileOpen ? ' is-hidden' : ''}`}
+        onMouseEnter={() => { hovered.current = true; if (hideTimer.current) { window.clearTimeout(hideTimer.current); hideTimer.current = 0; } }}
+        onMouseLeave={() => {
+          hovered.current = false;
+          if (window.scrollY > 100 && !mobileOpen) {
+            if (hideTimer.current) window.clearTimeout(hideTimer.current);
+            hideTimer.current = window.setTimeout(() => { if (window.scrollY > 100 && !hovered.current && !drawer.current?.open) setHidden(true); }, 2500);
+          }
+        }}
+        onFocus={() => { hovered.current = true; setHidden(false); if (hideTimer.current) { window.clearTimeout(hideTimer.current); hideTimer.current = 0; } }}
+        onBlur={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+          hovered.current = false;
+          if (window.scrollY > 100 && !mobileOpen) {
+            if (hideTimer.current) window.clearTimeout(hideTimer.current);
+            hideTimer.current = window.setTimeout(() => { if (window.scrollY > 100 && !hovered.current && !drawer.current?.open) setHidden(true); }, 2500);
+          }
+        }}
       >
         <div className="tana-header-inner">
           <button className="brand" onClick={() => go('home')} aria-label="ISPAE 2027 home">

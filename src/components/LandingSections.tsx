@@ -62,9 +62,6 @@ export function WelcomeMessage() {
       <div className="welcome-letter-head">
         <p className="welcome-letter-kicker">Welcome message</p>
         <h2 id="welcome-title">{WELCOME_2027.heading}</h2>
-        {WELCOME_2027.draft && (
-          <p className="draft-note"><ProvenanceBadge collection="WELCOME_2027" /> Welcome message, awaiting approval by the Organising Committee.</p>
-        )}
       </div>
       <div className="welcome-letter-body">
         {WELCOME_2027.paragraphs.map((text) => <p key={text}>{text}</p>)}

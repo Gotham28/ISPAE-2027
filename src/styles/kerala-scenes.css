@@ -310,8 +310,8 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 
 /* ---------- A slow move from the pool towards the illuminated terraces ---------- */
 .ks-venue {
-  --len: 290vh;
-  --len: 290svh;
+  --len: 100vh;
+  --len: 100svh;
   background: linear-gradient(var(--surface-subtle) 35%, var(--background) 65%);
 }
 .ks-venue .ks-stage { container-type: size; }
@@ -345,12 +345,7 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .vs-hotel {
   position: absolute;
   inset: 0;
-  transform-origin: 65% 52%;
-  transform-style: preserve-3d;
-  transform:
-    translate3d(calc((1 - var(--p)) * -4%), calc((1 - var(--p)) * -8%), calc((1 - var(--p)) * 24vh))
-    rotateY(calc((var(--p) - 1) * 8deg))
-    rotateX(calc((1 - var(--p)) * 4deg));
+  transform: none;
 }
 .vs-hotel img {
   position: absolute;
@@ -362,7 +357,7 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   position: absolute;
   inset: 0;
   background: linear-gradient(#031623d9 0%, #061523cc 44%, transparent 100%);
-  transform: translateY(calc(-100% * var(--p)));
+  transform: translateY(-100%);
   mask-image: linear-gradient(90deg, transparent, #000 23%);
 }
 .vs-hotel i {
@@ -372,7 +367,7 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   translate: -50% -50%;
   background: radial-gradient(closest-side, #fffeda 1%, #ffdf95a8 6%, #ff9f3347 36%, transparent 100%);
   mix-blend-mode: screen;
-  opacity: clamp(0, (var(--p) - var(--cue)) * 5, 1);
+  opacity: 1;
 }
 .vs-pool {
   position: absolute;
@@ -383,7 +378,7 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   transform-origin: 50% 0;
   transform: rotateX(50deg) scaleY(1.5);
   background: radial-gradient(ellipse, #62e8ee70, transparent 68%);
-  opacity: var(--p);
+  opacity: 1;
   mix-blend-mode: screen;
 }
 .vs-copy {
@@ -394,7 +389,7 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   color: var(--ks-white);
   translate: 0 -50%;
   text-shadow: 0 2px 14px #001915;
-  transform: translateY(calc((1 - var(--p)) * 3svh));
+  transform: none;
 }
 .vs-copy .ks-script { color: var(--hero-gold); }
 .vs-copy h2 { margin-block: 10px 16px; font-size: clamp(42px, min(5.4vw, 9svh), 104px); line-height: 0.98; overflow-wrap: anywhere; }
