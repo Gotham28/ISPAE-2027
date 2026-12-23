@@ -1,4 +1,6 @@
 import { PageMascot } from '../components/PageMascot';
+import { SaveButton } from '../components/Planner';
+import { faculty } from '../data/itinerary';
 import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
 import { COMMITTEE_ROLES } from '../data/landing';
@@ -28,6 +30,13 @@ export function FacultyPage(_props: FacultyPageProps) {
             </p>
           </div>
         </div>
+
+        <div className="subpage-banner-media">
+          <img
+            src="/images/generated/spotlight-5.jpg"
+            alt="Pediatric endocrinology faculty and delegates conversing in a traditional Keralam courtyard"
+          />
+        </div>
       </section>
 
       <section className="tana-section" style={{ paddingTop: '48px' }}>
@@ -53,6 +62,7 @@ export function FacultyPage(_props: FacultyPageProps) {
                 <h3 style={{ fontSize: '20px', fontWeight: 700, margin: 0 }}>{member.name}</h3>
                 <p className="meta-subline" style={{ marginTop: '4px' }}>{member.role}</p>
               </div>
+              <SaveButton id={'committee-' + member.name} />
             </article>
           ))}
         </div>
@@ -61,9 +71,10 @@ export function FacultyPage(_props: FacultyPageProps) {
       <section className="tana-section" style={{ paddingTop: 0 }}>
         <div style={{ padding: '28px', border: '1px solid var(--border)', borderRadius: '14px', background: 'var(--surface-subtle)' }}>
           <h2 className="section-h2" style={{ marginBottom: '8px' }}>Invited Faculty</h2>
-          <p style={{ color: 'var(--muted)', fontSize: '15px' }}>
+          {faculty.map(member => <article key={member.id}><h3>{member.name}</h3><p>{member.detail}</p><SaveButton id={member.id} /></article>)}
+          {!faculty.length && <p style={{ color: 'var(--muted)', fontSize: '15px' }}>
             International and national faculty roster <Tba />.
-          </p>
+          </p>}
         </div>
       </section>
     </div>

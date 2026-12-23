@@ -4,7 +4,7 @@ import { Tba } from './Tba';
 /** Organising committee: confirmed members show their portrait and name; pending roles show TBA. */
 export function OrganisingCommittee() {
   return (
-    <section className="committee tana-section tana-shell" aria-labelledby="committee-title">
+    <section className="committee tana-section tana-shell" data-reveal="committee" aria-labelledby="committee-title">
       <p className="eyebrow">KAPE &amp; IAP TVM</p>
       <h2 id="committee-title">Organising committee</h2>
       <ul className="committee-grid">

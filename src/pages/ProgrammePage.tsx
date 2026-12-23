@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
-import { Tba } from '../components/Tba';
+import { PageMascot } from '../components/PageMascot';
+import { Schedule } from '../components/Planner';
 import { EVENT_2027 } from '../data/conference';
 import type { PageView } from '../components/Header';
 
@@ -14,15 +15,8 @@ export function ProgrammePage({ onNavigate }: ProgrammePageProps) {
       <section className="subpage-hero">
         <div className="subpage-hero-grid">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-              <h1>Scientific Programme</h1>
-              <img
-                src="/images/mascot/mascot-doctor.png"
-                alt=""
-                aria-hidden="true"
-                className="tana-mascot-inline tana-mascot-doctor"
-              />
-            </div>
+            <PageMascot pose="scroll" />
+            <h1>Scientific Programme</h1>
             <div style={{ marginTop: '12px' }}>
               <span className="pill-badge">
                 {EVENT_2027.mainDates} · {EVENT_2027.mainVenue}
@@ -54,22 +48,7 @@ export function ProgrammePage({ onNavigate }: ProgrammePageProps) {
         </div>
       </section>
 
-      <section className="tana-section" style={{ paddingTop: '48px' }}>
-        <div
-          style={{
-            background: 'var(--surface-subtle)',
-            border: '1px solid var(--border)',
-            borderRadius: '14px',
-            padding: '32px',
-          }}
-        >
-          <h2 className="section-h2" style={{ marginBottom: '10px' }}>Detailed Schedule</h2>
-          <p style={{ color: 'var(--muted)', fontSize: '15px', maxWidth: '68ch' }}>
-            The full three-day scientific schedule for {EVENT_2027.mainDates} at{' '}
-            {EVENT_2027.mainVenue} is <Tba />.
-          </p>
-        </div>
-      </section>
+      <Schedule />
     </div>
   );
 }

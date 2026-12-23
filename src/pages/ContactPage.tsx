@@ -11,7 +11,7 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
       <div className="tana-shell">
         <section className="subpage-hero">
           <div className="subpage-hero-grid">
-            <PageMascot pose="scroll" />
+            <PageMascot pose="ticket" />
             <div>
               <h1>ISPAE 2027 Registration</h1>
               <div style={{ marginTop: '12px' }}>
@@ -23,6 +23,13 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
             <p>{EVENT_GATES.registrationOpen
               ? 'Submit your delegate details and save your registration reference. No payment is collected here.'
               : EVENT_2027.registrationStatus}</p>
+          </div>
+
+          <div className="subpage-banner-media">
+            <img
+              src="/images/hotel-udayasamudra.jpg"
+              alt="Hotel Udayasamudra Leisure Beach Resort in Kovalam illuminated beside the pool at dusk"
+            />
           </div>
         </section>
       </div>

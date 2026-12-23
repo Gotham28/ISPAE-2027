@@ -1,0 +1,141 @@
+.unni-art { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; }
+.unni-launch {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 78px;
+  z-index: 43;
+  isolation: isolate;
+  color: var(--background);
+  border-radius: 45% 45% 16px 16px;
+  filter: drop-shadow(0 5px 8px #38230826);
+}
+.unni-launch .unni-art { margin-bottom: -3px; }
+.unni-launch span {
+  position: relative;
+  display: block;
+  padding: 5px 4px;
+  background: var(--foreground);
+  border-radius: 20px;
+  font: 600 13px/1.2 var(--font-body, sans-serif);
+  box-shadow: inset 0 0 0 1px #ffdc8da1;
+}
+.unni-launch:hover span { background: var(--coral); }
+.unni-launch:focus-visible { outline: 3px solid var(--ks-gold); outline-offset: 4px; }
+.unni-launch ~ .plan-launch { right: 108px; }
+body:has(.has-intro, .ms-scene.is-open, .ks-route.is-sailing, .trip-dialog[open], .reg-form-body :focus, .reg-form-card :focus) .unni-launch,
+body:has(.has-intro, .ms-scene.is-open, .reg-form-body :focus, .reg-form-card :focus) .plan-launch { visibility: hidden; }
+.footer-guide { flex: none; color: var(--foreground); font-size: 13px; font-weight: 600; }
+.footer-guide img { display: block; margin: auto; }
+.footer-guide:hover span { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 760px) {
+  .unni-launch.at-footer:not(:focus-visible), .unni-launch.at-footer ~ .plan-launch:not(:focus-visible),
+  body:has(.beach-hero) .plan-launch { visibility: hidden; }
+}
+.unni-scene {
+  pointer-events: none; position: absolute; top: 36%; left: 90%; color: var(--coral);
+  opacity: 0; stroke-width: 1.7; fill: #ffe1a6;
+}
+@keyframes unni-send {
+  0% { opacity: 0; transform: translate(-12px, 12px) scale(.45); }
+  25%,70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(46px, -36px) rotate(10deg); }
+}
+@keyframes unni-sail {
+  from { opacity: 0; transform: translate(-58px, 12px) rotate(-10deg); }
+  30%,68% { opacity: 1; }
+  to { opacity: 0; transform: translate(32px, 8px) rotate(7deg); }
+}
+@keyframes unni-page {
+  from { opacity: 0; transform: perspective(70px) rotateY(-80deg); }
+  30%,70% { opacity: 1; transform: perspective(70px) rotateY(0deg); }
+  to { opacity: 0; transform: translateY(-15px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-motion-resumed .unni-scene { animation: unni-page 1.6s .35s ease both; }
+  .site-motion-resumed [data-pose="laptop"] + .unni-scene { animation-name: unni-send; }
+  .site-motion-resumed [data-pose="explore"] + .unni-scene { animation-name: unni-sail; top: 70%; }
+  .site-motion-resumed .unni-launch { view-transition-name: guide; }
+  .site-motion-resumed .footer-guide:hover img { animation: unni-bow .9s ease; }
+}
+main:has(.unni-guide) .unni-guide { min-height: 44px; }
+dialog.unni-panel { width: min(450px,94vw); padding: 28px; }
+dialog.unni-panel[open] { display: block; }
+.unni-welcome { display: flex; align-items: center; gap: 14px; padding-right: 24px; }
+.unni-welcome .unni-art { width: 96px; flex: none; }
+.unni-welcome #unni-title { padding: 0; font-size: clamp(25px, 7vw, 34px); }
+.unni-welcome p { font-size: 15px; line-height: 1.45; margin: 6px 0 0; }
+.unni-panel .travel-options { margin: 22px auto 16px; }
+.unni-panel .travel-options button { padding-inline: 18px; }
+.unni-links { display: grid; gap: 4px; }
+.unni-links button {
+  display: flex; align-items: center; gap: 14px; text-align: left; color: var(--foreground);
+  padding: 12px 15px; min-height: 48px; border-radius: 13px; font-weight: 500;
+}
+.unni-links svg { width: 20px; height: 20px; color: var(--coral); }
+.unni-links svg:last-child { width: 16px; margin-left: auto; color: var(--foreground); }
+.unni-links button:is(:hover,:focus-visible) { background: #f4d2864a; }
+.unni-passport > svg { display: block; width: 100%; height: auto; }
+.unni-passport p, .unni-passport small { display: block; text-align: center; font-size: 14px; }
+.unni-passport small { font-size: 12px; }
+.unni-passport details { margin: 14px 0; font-size: 14px; }
+.unni-passport summary { color: var(--coral); cursor: pointer; text-align: center; }
+.unni-passport ul { list-style: none; line-height: 1.8; padding-left: 12px; }
+.unni-passport .gold-button { margin: 14px auto; display: flex; }
+.unni-celebrate { position: relative; max-width: 420px; margin: auto; pointer-events: none; }
+.unni-celebrate i { display: none; }
+@media (max-width: 600px) {
+  .unni-launch { width: 62px; right: 10px; }
+  .unni-launch span { font-size: 11px; }
+  .unni-launch ~ .plan-launch { right: 80px; min-height: 38px; padding: 8px 12px; font-size: 13px; }
+  dialog.unni-panel { padding: 20px 15px; }
+  .unni-welcome .unni-art { width: 66px; }
+  .unni-welcome p { font-size: 13px; }
+  .unni-welcome { gap: 8px; padding-right: 32px; }
+  .unni-panel .plan-close { top: 6px; right: 6px; }
+  .unni-panel .travel-options { margin: 16px auto 10px; }
+}
+@keyframes unni-breathe { 50% { transform: scale(1.012, .982); } }
+@keyframes unni-blink { 0%,44%,47%,91%,94%,100% { opacity: 0; } 45%,46%,92%,93% { opacity: 1; } }
+@keyframes unni-fan { 0%,65%,100% { rotate: 0deg; } 75%,90% { rotate: 3deg; } 82% { rotate: -1deg; } }
+@keyframes unni-wave { 30%,75% { rotate: -7deg; } 0%,50%,100% { rotate: 0deg; } }
+@keyframes unni-happy { 0%,100% { translate: 0 0; } 40% { translate: 0 -9%; rotate: -3deg; } 76% { translate: 0 -3%; } }
+@keyframes unni-stamp { from { opacity: 0; transform: scale(1.38) rotate(-15deg); } 75% { opacity: 1; transform: scale(.95); } to { transform: none; } }
+@keyframes unni-cross { from { translate: -38px 6px; opacity: 0; } 55% { translate: 3px -4px; } to { translate: 0; opacity: 1; } }
+@keyframes unni-bow { 48% { rotate: 5deg; scale: .99 .94; } }
+@keyframes unni-lean { 30% { rotate: -6deg; } 75% { rotate: 3deg; } }
+@keyframes unni-petals {
+  0% { opacity: 0; translate: -14px 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; translate: 16px 130px; rotate: 270deg; }
+}
+.unni-lid { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .unni-breathe { transform-origin: 260px 488px; animation: unni-breathe 4.2s ease-in-out infinite; }
+  .unni-ear { transform-origin: 225px 292px; animation: unni-fan 6s ease-in-out infinite; }
+  .unni-hand { transform-origin: 367px 333px; }
+  .unni-lid { animation: unni-blink 8.3s linear infinite; }
+  .unni-gaze { transform: translate(var(--look-x,0px), var(--look-y,0px)); transition: transform .18s ease-out; }
+  .unni-art[data-mood="sleepy"] .unni-lid { animation: none; opacity: 1; }
+  .unni-art[data-mood="sleepy"] { rotate: -7deg; }
+  .unni-art[data-mood="sailing"] { rotate: 6deg; }
+  .unni-art { transition: rotate .45s ease; }
+  .unni-launch:hover .unni-hand, [data-mood="happy"] .unni-hand { animation: unni-wave .84s ease; }
+  .unni-launch:hover .unni-ear { animation-duration: 1.2s; }
+  .unni-launch [data-mood="happy"] { animation: unni-happy .68s ease; }
+  .unni-links button, .unni-links svg { transition: background .25s ease, translate .32s var(--ease-out); }
+  .unni-links button:hover svg:last-child { translate: 3px 0; }
+  .site-motion-resumed .seal { animation: unni-stamp .5s var(--ease-out) both; }
+  .seal:nth-of-type(even) { animation-delay: .14s; }
+  .site-motion-resumed .unni-guide { animation: unni-cross .85s var(--ease-out) both; }
+  .site-motion-resumed .unni-guide [data-pose="namaste"] { animation: unni-bow 1.25s ease both; }
+  .site-motion-resumed .unni-guide :is([data-pose="explore"],[data-pose="search"],[data-pose="doctor"]) { animation: unni-lean 1.45s ease both; }
+  .site-motion-resumed .unni-guide [data-pose="scroll"] { animation: unni-stamp .8s var(--ease-out) both; }
+  .site-motion-resumed .unni-guide [data-pose="laptop"] { animation: unni-bow 1.4s ease 2; }
+  .site-motion-resumed .unni-celebrate i {
+    display: block; position: absolute; top: -8px; width: 8px; height: 13px; border-radius: 75% 10%;
+    background: var(--ks-gold); animation: unni-petals 1.65s ease-out both;
+  }
+  .unni-celebrate i:nth-of-type(odd) { background: var(--coral); }
+}
+@media print { .unni-launch, .unni-panel { display: none !important; } }
