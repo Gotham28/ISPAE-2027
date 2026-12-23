@@ -8,7 +8,7 @@ import type { PageView } from '../components/Header';
 export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   return (
     <div>
-      <div className="tana-shell">
+      <div className="tana-shell no-print">
         <section className="subpage-hero">
           <div className="subpage-hero-grid">
             <PageMascot pose="ticket" />
@@ -21,7 +21,7 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
               </div>
             </div>
             <p>{EVENT_GATES.registrationOpen
-              ? 'Submit your delegate details and save your registration reference. No payment is collected here.'
+              ? 'Submit your delegate details and save your reference to check your registration and payment status.'
               : EVENT_2027.registrationStatus}</p>
           </div>
 
@@ -35,9 +35,9 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
       </div>
 
       <DelegateRegistration />
-      <RegistrationTariffs onOpenTerms={() => onNavigate('terms')} />
+      <div className="no-print"><RegistrationTariffs onOpenTerms={() => onNavigate('terms')} /></div>
 
-      <section className="tana-section tana-shell" style={{ paddingTop: 0 }} aria-label="Secretariat details">
+      <section className="tana-section tana-shell no-print" style={{ paddingTop: 0 }} aria-label="Secretariat details">
         <div
           className="roster-grid"
           style={{

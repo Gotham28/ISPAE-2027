@@ -1,0 +1,82 @@
+# ISPAE 2027 payments
+
+## Local checkout
+
+Use Node 22.13 or later. Install dependencies with `npm ci`. Keep credentials in the ignored project-root `.env` or the host's secret settings. The template is `.env.example`. Keep `PAYMENT_MODE=test` on a separate development database.
+
+1. Set `DATABASE_URL` to the development connection. For a new development database run `npm run payments:setup -- <endpoint-id>` using the endpoint ID from Neon without the pooler suffix. The command checks the target and runs registration, email queue, form limit and payment migrations in one transaction. It can be repeated.
+2. Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` to a matching Axis Razorpay test pair. Restart after editing the environment. To preview while registration is closed, set `$env:PAYMENT_TEST_PREVIEW='true'` in your local PowerShell session before starting Vite. Leave live credentials out of the local environment.
+3. Run `npm run dev -- --port 4187 --strictPort` and open [registration](http://localhost:4187/register#registration-form). Use sample delegate details. The ISPAE member rate requires a membership number. Review the amount, save the reference, then open Checkout. A cancelled payment can be resumed with the reference and registered email.
+4. Check the captured amount and payment ID against the merchant's test dashboard. Test a failed payment, a retry, and a closed tab. Refresh the status after returning. Only verified captures produce a paid receipt. The browser print dialog can save a PDF.
+5. Set a unique random `PAYMENT_ADMIN_TOKEN` of at least 32 characters to enable [the organiser report](http://localhost:4187/payments-admin). Keep the token private and separate from provider secrets. This read-only report uses one shared key, held in page memory until sign-out or timeout. Filter and export include the selected attempts. Refunds show the processed amounts recorded through webhooks. Use the merchant dashboard for settlement and refund initiation.
+
+## Before switching environments
+
+Run the following from the project root in PowerShell after changing code. For credentials-only changes, restart the Node process. A new build is unnecessary.
+
+```powershell
+npm.cmd run build
+npm.cmd run payments:check
+npm.cmd start
+```
+
+Use `sslmode=verify-full` for Neon and retain the remaining connection parameters. Do not copy the local environment file to another environment. Use separate credentials for test and live databases, API keys, webhook signatures and report access. A local test webhook secret alone cannot receive events from Razorpay.
+
+The check reads the configured database and tests settings without sending requests to Razorpay or Resend. It shows today's payable categories, last signed event, and old open orders. It cannot verify provider credentials, public DNS, delivery or settlement. Use `npm.cmd run payments:check -- --hosted` on staging and production to additionally require a public HTTPS origin and webhook secret. Resolve any failures before launch. The built server checks live configuration before listening and rejects databases containing test orders or test events. Use Vite only in Test Mode.
+
+Before opening public registration, get KAPE's decision on the draft 18% GST and transaction fee language, post-March rates, international and one-day delegates, allied healthcare fees, eligibility checks, cancellation policy and 2027 support contact. The three current early-bird INR prices include GST. Never add a second GST charge to these prices.
+
+## Vercel deployment
+
+Keep production and preview secrets separate. Scope Preview credentials to a trusted payment branch. Do not share a production database, keys, or organiser tokens with a preview or an untrusted pull request. Use server-side variables only, without a VITE_ prefix. Redeploy after changing settings.
+
+| Setting | Dedicated Vercel Preview | Production after approval |
+| --- | --- | --- |
+| PAYMENT_MODE | test | live |
+| PAYMENT_TEST_PREVIEW | true | false |
+| PAYMENT_ORDERS_PAUSED | false | false when opening |
+| ISPAE_ORIGIN | Stable HTTPS branch origin | Exact approved HTTPS origin |
+| DATABASE_URL | Isolated development database | Production database without test orders or test events |
+| RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET | Matching test pair | Matching live pair |
+| RAZORPAY_WEBHOOK_SECRET | Unique Test Mode webhook secret | Different Live Mode webhook secret |
+| PAYMENT_ADMIN_TOKEN | Optional independent random secret, 32+ characters | Separate production value if using reports |
+| PAYMENT_EMAILS_ENABLED | false | false until receipt sender is configured |
+
+1. Keep registrationOpen, tariffsPublished and termsPublished closed in src/config/event.ts until KAPE signs off. Use a non-production branch for the preview. Run npm run check before publishing. Confirm Preview and Production have the correct VERCEL_ENV and remove any inherited production secrets from the preview.
+2. Use a stable preview URL without a trailing slash. Configure its Test Mode webhook at /api/payments/webhook using the events below. Razorpay must be able to POST to that path without a Vercel sign-in. Retain signature checks. Do not expose production data to test requests.
+3. POST /api/payments/config should report test mode with enabled and preview both true. Visit /register, use synthetic details and verify both a capture and a failed attempt followed by retry. Check event delivery in the dashboard and the corresponding payment_webhook_events row in that database. Seeing the receipt alone does not prove webhook delivery.
+4. Before production, verify the exact payment website in the Axis Razorpay dashboard, confirm automatic capture and approve fees, terms, refund rules and eligibility with KAPE. The current early-bird checkout supports only INR member, non-member and trainee rates inclusive of GST. Resolve the draft GST and fee language and the missing refund schedule before publishing. The public tariff table also contains future and international rates, so review all visible rows.
+5. Back up production and check which migrations are already installed. Follow database/README.md for the registration, email, and abstract workflow tables. Apply db/payments.sql to the production database. Never run payments:setup against production. Check that ispae_2027.form_use, email_outbox and paid_registrations exist. Do not import simulated payments. Keep the abstract portal switches independent.
+6. Set the Production values, configure the separate live webhook and redeploy. Keep public registration closed until approved. After approval publish the agreed content and switches, redeploy, then check that /api/payments/config reports live mode, preview false and enabled true. Verify one authorised real payment, receipt, webhook delivery and settlement with KAPE.
+7. To pause new paid registrations and orders, set PAYMENT_ORDERS_PAUSED=true and redeploy. Leave live keys and the webhook active for verification, status and refunds. Review previously issued orders separately. Vercel relies on webhooks and returning delegates for reconciliation. It does not run the standalone server's minute timer. Receipt delivery is attempted on successful status, verification and webhook requests. Scheduled retries require a separate worker.
+
+## Standalone Node hosting
+
+Run `npm run build`, then `npm start` from the repository root with production dependencies installed. Ship both `dist` and `dist-server`. Bind `HOST=0.0.0.0` on a managed host and set `PORT` as required. Configure `ISPAE_ORIGIN` to the exact public HTTPS origin without a trailing slash. Preserve the host header. Keep the admin report behind HTTPS. Use an always-on server for background payment checks.
+
+For an empty database, apply `db/schema.sql` and then `db/payments.sql`. For an existing registration database apply only `db/payments.sql`. The latter includes optional email delivery columns and is repeatable. The abstract portal uses the separate scripts in `database/README.md`.
+
+- In each dashboard environment configure the public HTTPS path `/api/payments/webhook` with a distinct `RAZORPAY_WEBHOOK_SECRET`. Subscribe to `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed`, and `refund.failed`. Preserve the raw body, signature and event ID headers. Confirm successful deliveries on staging.
+- The server checks recent open orders in batches of ten each minute. Returning delegates can also reconcile an open order through status lookup. Orders from a previous fee period require manual review. Reconcile legacy registrations marked unverified with the Secretariat.
+- For optional automatic live receipt email, apply the latest payment migration and set `RESEND_API_KEY`, `PAYMENT_RECEIPTS_FROM` (verified sender), and `PAYMENT_EMAILS_ENABLED=true`. The hosted worker retries within 23 hours of capture, up to six attempts. Review provider delivery logs for failures. Test mode skips email.
+- Before launch, confirm the approved domain, auto-capture settings, policy pages, eligibility rules and fee schedule with KAPE. Only GST-inclusive INR categories with published dates are currently payable. Other rates need approved rules in `server/registrationQuote.ts` and corresponding tests. Review the branch expiry in Neon before extended testing.
+- Deploy with the separate production database, live key pair, live webhook secret, HTTPS origin and `PAYMENT_MODE=live` only after approval. Verify a controlled authorised payment, webhook, receipt and settlement before public registration. Keep test and production databases separate.
+
+## Staging verification
+
+1. Deploy with test keys and an isolated database. Keep email off. Copy the webhook URL printed by the hosted check into the merchant's Test Mode dashboard and configure the matching test webhook secret. Keep all secrets out of URLs, chat, screenshots and source control.
+2. Register two synthetic delegates. Simulate success for one, then a declined payment and retry for the other. Confirm one capture per registration. Use the organiser report to compare payment IDs and amounts to the provider dashboard.
+3. Verify a successful webhook response in the merchant dashboard. Run the hosted check again and confirm the signed event timestamp advanced. A paid registration alone does not prove webhook delivery because the browser callback and background checks can also update it.
+4. In Test Mode check the processed refund amounts on both the registration receipt and the report. Refund initiation stays with the merchant. Investigate discrepancies before reconciling settlement.
+5. For live email, the report shows queued, retry pending, accepted or needs review. Accepted means the email provider acknowledged the request. Inspect delivery events and bounces separately. If delivery fails, the registration remains paid and the delegate can retrieve the printable receipt.
+
+If a live incident occurs, suspend new checkout at the host by blocking `POST /api/payments/create-order` while keeping verification, status and webhook routes available. Check outstanding orders against the merchant dashboard before reopening. Never switch a live database to test mode for debugging.
+
+## Automated tests
+
+Set `ISPAE_TEST_DATABASE_URL` in the shell to a disposable PostgreSQL database on `127.0.0.1` with permission to create a schema. Apply db/schema.sql and database/emails.sql there first for the shared form counters. Never use a production database for these checks.
+
+- `npm run test:payments` runs the Vite APIs and simulates Checkout and external provider responses. The suite uses a fixed early-bird date. The mixed-mode rejection and the first failed email attempt are intentional. Use the final test result to determine success.
+- After building, `npm run test:payments:hosted` runs the built server on a temporary loopback port. It checks configuration, repeatable database setup, protected reports, a signed test webhook without a browser callback, tampering, duplicate delivery and refusal to start live on a test database. No public service is created.
+
+Each suite uses a separate temporary schema and removes it on completion.

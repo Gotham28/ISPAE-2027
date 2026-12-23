@@ -60,7 +60,7 @@ Serve the Node handler at `/api/abstracts` on the same HTTPS origin as the websi
 
 ## Who may submit, and when
 
-Only a registration listed in `ispae_2027.paid_registrations` (registration, time, source) may send a new abstract. **Nothing fills this table yet.** The payment work must add a row when a payment is confirmed and remove it if the payment is returned. Until then every new abstract is refused, even with the switches open. Status checks and revisions do not need it.
+Only a registration listed in `ispae_2027.paid_registrations` (registration, time, source) may send a new abstract. A verified live capture adds a Razorpay confirmation. A full refund removes that confirmation. A partial refund retains existing access. Test Mode payments never grant access. Status checks and revisions do not need it.
 
 | Date, in India | Value | Setting in `src/config/event.ts` |
 |---|---|---|
