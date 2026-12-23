@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { EVENT_2027 } from '../data/conference';
 import type { PageView } from './Header';
 import { REGISTER_CTA_LABEL } from '../data/landing';
-import { MotionToggle } from './MotionToggle';
+import { MotionPreference } from './MotionToggle';
 import { ConferenceLogo } from './ConferenceLogo';
 
 interface FooterProps {
@@ -13,6 +13,7 @@ interface FooterProps {
 export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
   return (
     <footer className="tana-footer" data-reveal="footer">
+      <MotionPreference />
       <div className="tana-shell tana-footer-columns">
         <div className="tana-footer-brand-col">
           <div className="tana-footer-brand-top">
@@ -59,11 +60,8 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
                 Scientific Programme
               </button>
             </li>
-            <li>
-              <button type="button" onClick={() => onNavigate('workshops')}>
-                PET &amp; Clinical Workshops
-              </button>
-            </li>
+            <li><button type="button" onClick={() => onNavigate('pet')}>PET programme</button></li>
+            <li><button type="button" onClick={() => onNavigate('workshops')}>Clinical Workshops</button></li>
             <li><button type="button" onClick={() => onNavigate('abstracts')}>Abstracts</button></li>
             <li>
               <button type="button" onClick={() => onNavigate('faculty')}>
@@ -87,7 +85,6 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
             <li>
               <span>Secretariat contacts to be announced</span>
             </li>
-            <li><MotionToggle /></li>
           </ul>
         </div>
       </div>

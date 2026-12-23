@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { ArrowRight, CalendarDays, MapPin, Pause, Play } from 'lucide-react';
+import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { EVENT_MESSAGING, REGISTER_CTA_LABEL } from '../data/landing';
 import { LandingIntro } from './LandingIntro';
@@ -98,8 +98,6 @@ function useLeavingHero(hero: RefObject<HTMLElement | null>, active: boolean, on
 export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const reduced = useMotionPaused();
-  const paused = useRef(false);
-  const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState(false);
   const section = useRef<HTMLElement>(null);
   const [intro, setIntro] = useState(() => !introSeen() && !reduced);
@@ -120,8 +118,8 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
     const el = video.current;
     if (!el || failed || reduced) return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting || paused.current) el.pause();
-      else void el.play().catch(() => setRunning(false));
+      if (!entry.isIntersecting) el.pause();
+      else void el.play().catch(() => undefined);
     });
     observer.observe(el);
     return () => {
@@ -129,19 +127,6 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
       el.pause();
     };
   }, [failed, reduced]);
-
-  const toggle = () => {
-    const el = video.current;
-    if (!el) return;
-    if (!el.paused) {
-      el.pause();
-      paused.current = true;
-    } else {
-      // Call play in the click handler for browsers that block autoplay.
-      paused.current = false;
-      void el.play().catch(() => setRunning(false));
-    }
-  };
 
   return (
     <section ref={section} className={`tana-hero beach-hero ${reduced ? 'is-still' : 'is-arriving'} ${introOn ? 'has-intro' : ''} ${entering ? 'is-entering' : ''}`} aria-labelledby="meeting-title">
@@ -160,13 +145,13 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
           loop
           playsInline
           preload="auto"
-          onPlaying={() => { setRunning(true); setWarm(true); }}
-          onPause={() => setRunning(false)}
+          onPlaying={() => setWarm(true)}
         />}
       </div>
       <div className="tana-shell">
         <p className="welcome">Welcome to Keralam</p>
-        <h1 id="meeting-title">10th ISPAE <span>Biennial Meeting 2027</span></h1>
+        <p className="hero-edition">10th edition · 2027</p>
+        <h1 id="meeting-title">ISPAE <span>Biennial Meeting</span></h1>
         <p className="society">{EVENT_2027.societyFull}</p>
         {/* Plain text for screen readers; only the decorative dot is hidden from them. */}
         <p className="hero-tagline">
@@ -190,16 +175,6 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
         </div>
         <p className="hosts">{EVENT_2027.hosts}</p>
       </div>
-      {!introOn && !reduced && !failed && (
-        <button
-          type="button"
-          className="video-control"
-          aria-label={running ? 'Pause background video' : 'Play background video'}
-          onClick={toggle}
-        >
-          {running ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-        </button>
-      )}
     </section>
   );
 }

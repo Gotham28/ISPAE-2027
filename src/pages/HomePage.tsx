@@ -30,7 +30,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
           <p className="eyebrow">{EVENT_2027.petDates}</p>
           <h2>PET programme</h2>
           <p>Pediatric Endocrinology Training at {EVENT_2027.petVenue}</p>
-          <button onClick={() => onNavigate('workshops')}>Explore training <ArrowRight size={16} /></button>
+          <button onClick={() => onNavigate('pet')}>Explore training <ArrowRight size={16} /></button>
         </div>
         <div>
           <p className="eyebrow">{EVENT_2027.mainDates}</p>

@@ -7,6 +7,7 @@ import { AbstractsPage } from './pages/AbstractsPage';
 import { HomePage } from './pages/HomePage';
 import { ProgrammePage } from './pages/ProgrammePage';
 import { WorkshopsPage } from './pages/WorkshopsPage';
+import { PetPage } from './pages/PetPage';
 import { FacultyPage } from './pages/FacultyPage';
 import { VenuePage } from './pages/VenuePage';
 import { AboutPage } from './pages/AboutPage';
@@ -23,6 +24,7 @@ const PATH_TO_VIEW: Record<string, PageView> = {
   '/': 'home',
   '/programme': 'programme',
   '/workshops': 'workshops',
+  '/pet': 'pet',
   '/faculty': 'faculty',
   '/venue': 'venue',
   '/abstracts': 'abstracts',
@@ -35,6 +37,7 @@ const VIEW_TO_PATH: Record<PageView, string> = {
   home: '/',
   programme: '/programme',
   workshops: '/workshops',
+  pet: '/pet',
   faculty: '/faculty',
   venue: '/venue',
   abstracts: '/abstracts',
@@ -123,6 +126,7 @@ export function App() {
           <ProgrammePage onNavigate={navigate} initialQuery={routeFilter} />
         )}
         {view === 'workshops' && <WorkshopsPage initialTrackId={routeFilter} />}
+        {view === 'pet' && <PetPage />}
         {view === 'faculty' && <FacultyPage initialQuery={routeFilter} />}
         {view === 'abstracts' && <AbstractsPage onNavigate={navigate} />}
         {view === 'venue' && <VenuePage section={routeFilter} />}

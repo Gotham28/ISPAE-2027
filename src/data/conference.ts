@@ -52,6 +52,15 @@ export const EVENT_2027 = {
     'Registration for the 10th ISPAE Biennial Meeting 2027 will open soon. Details will be published here.',
 } as const;
 
+export const UDS_LANDMARK_DISTANCES = {
+  poovar: 'Approx. 18 km by road',
+  vizhinjam: 'Approx. 2 km straight-line',
+  temple: 'Approx. 14 km by road',
+  napier: 'Approx. 16 km by road',
+  kanakakunnu: 'Approx. 15 km',
+  uds: '0 km · meeting venue',
+} as const;
+
 export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'dates-venues',

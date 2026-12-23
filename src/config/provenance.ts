@@ -31,6 +31,7 @@ export const CONTENT_COLLECTIONS = [
   'EVENT_MESSAGING',
   'COMMITTEE_ROLES',
   'BOAT_STOPS',
+  'UDS_LANDMARK_DISTANCES',
   'REGISTER_CTA_LABEL',
 ] as const;
 
@@ -54,7 +55,8 @@ export const CONTENT_REGISTRY = {
   TARIFFS: { edition: '2027', approval: 'unconfirmed', source: 'src/data/landing.ts; collaborator-supplied fees from the 2027 poster, unpublished until confirmed' },
   TERMS: { edition: '2027', approval: 'draft', source: 'src/data/landing.ts; awaiting the Organising Committee' },
   EVENT_MESSAGING: { edition: '2027', approval: 'unconfirmed', source: 'Developer wording, 2026-12-23' },
-  COMMITTEE_ROLES: { edition: '2027', approval: 'placeholder', source: 'src/data/landing.ts; names to be announced' },
-  BOAT_STOPS: { edition: '2027', approval: 'unconfirmed', source: 'Developer instruction 2026-12-15; ISPAE Brochure 2.png sights' },
+  COMMITTEE_ROLES: { edition: '2027', approval: 'approved', source: 'Names supplied by developer in chat' },
+  BOAT_STOPS: { edition: '2027', approval: 'unconfirmed', source: 'Coordinator supplied approximate distances; Poovar road estimate in project travel data; Kerala Tourism resort boat crossing information' },
+  UDS_LANDMARK_DISTANCES: { edition: '2027', approval: 'unconfirmed', source: 'Project travel estimates, Mapcarta UDS N304832055 and India Travel Directory Uday Samudra listing' },
   REGISTER_CTA_LABEL: { edition: '2027', approval: 'approved', source: 'src/data/landing.ts; public label derived from the approved registration gate' },
 } satisfies Record<ContentCollection, ContentMeta>;

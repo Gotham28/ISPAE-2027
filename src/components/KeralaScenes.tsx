@@ -226,7 +226,7 @@ export function VenuesRoute() {
     const path = route.current;
     const surface = water.current;
     if (!path || !surface) return;
-    section.current?.classList.toggle('is-sailing', p > 0 && p < 1);
+
     const t = sailTo((p - DOCK_HOLD) / VOYAGE);
     row.current(t);
     const { x, y } = path.getPointAtLength(length.current * t);
@@ -241,6 +241,17 @@ export function VenuesRoute() {
     setDocked(Math.abs(t - BOAT_STOPS[nearest].at) < 0.06);
   };
   usePin(section, paintRoute);
+
+  // Keep the floating guide clear of the final stop even at either end of the scroll.
+  useEffect(() => {
+    const scene = section.current;
+    if (!scene || !('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      scene.classList.toggle('is-sailing', entry.isIntersecting);
+    });
+    observer.observe(scene);
+    return () => observer.disconnect();
+  }, []);
 
   // Invert the pinned timeline so a subsequent wheel or touch gesture continues from this stop.
   const visitStop = (index: number) => {
@@ -264,6 +275,7 @@ export function VenuesRoute() {
             <p><span>{EVENT_2027.petTitle} <time>{EVENT_2027.petDates}</time></span><button type="button" onClick={() => visitStop(0)}>{EVENT_2027.petVenue}</button></p>
             <p><span>Biennial meeting <time>{EVENT_2027.mainDates}</time></span><button type="button" onClick={() => visitStop(BOAT_STOPS.length - 1)}>{EVENT_2027.mainVenue}</button></p>
           </div>
+          <p className="ks-transfer"><strong>Poovar to UDS · about 18 km by road</strong><br />Allow about 10 minutes for the resort boat crossing.</p>
         </div>
 
         <div className="ks-water" ref={water}>
@@ -286,7 +298,7 @@ export function VenuesRoute() {
             <div key={stop.id} className={`ks-card ${docked && i === current ? 'is-open' : ''} ${stop.at > 0.5 ? 'is-left' : ''}`}
               style={{ '--stop-x': `${points[i]?.x ?? 50}%`, '--stop-y': points[i]?.y ?? 50 } as CSSProperties}>
               {stop.image && <img src={stop.image} alt="" loading="lazy" style={{ objectPosition: stop.focus }} />}
-              <p><strong>{stop.name}</strong><span>{stop.note}</span>{stop.about}</p>
+              <p><strong>{stop.name}</strong><span>{stop.distance}</span>{stop.about}</p>
             </div>
           ))}
         </div>
@@ -296,8 +308,12 @@ export function VenuesRoute() {
               <button type="button" onClick={() => visitStop(i)} aria-current={i === current ? 'step' : undefined}
                 aria-describedby={`ks-about-${stop.id}`}>
                 <span>{stopNumber(i)}</span>{stop.name}
+                <small aria-hidden="true" className="ks-distance">{stop.distance}</small>
+                <small aria-hidden="true" className="ks-distance-short">
+                  {stop.distance.replace('Approx. ', '~').split(' km')[0]} km
+                </small>
               </button>
-              <small id={`ks-about-${stop.id}`} className="ks-stop-about">{stop.note}. {stop.about}</small>
+              <small id={`ks-about-${stop.id}`} className="ks-stop-about">{stop.distance}. {stop.about}</small>
             </li>
           ))}
         </ol>
