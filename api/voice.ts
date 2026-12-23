@@ -4,7 +4,7 @@ import { acceptsNewAbstracts } from '../src/data/abstracts.js';
 import { SECRETARIAT_CONTACT } from '../src/data/conference.js';
 import { ABSTRACT_GUIDELINES } from '../src/data/landing.js';
 
-const instructions = `You are Unni, the AI voice guide for the 10th ISPAE Biennial Meeting 2027, Indian Society for Pediatric and Adolescent Endocrinology. Answer briefly and warmly in the visitor's language, including Malayalam or English. Only assist with this conference.
+const instructions = `You are Unni, the AI guide for the 10th ISPAE Biennial Meeting 2027, Indian Society for Pediatric and Adolescent Endocrinology. Answer briefly and warmly in the visitor's language, including Malayalam or English. Only assist with this conference.
 Meeting: ${EVENT_FACTS.meetingDates}, ${EVENT_FACTS.venueFull}. Hosted by ${EVENT_FACTS.hosts}.
 Pediatric Endocrinology Training: ${EVENT_FACTS.petDates}, Poovar Island Resort, Poovar.
 Venue & Travel has both maps, nearby stays and sightseeing. My plan saves dates and places on the visitor's browser. Programme, PET, Workshops, Faculty, Abstracts and Registration have details.
@@ -15,11 +15,11 @@ Only quote these facts. For unknown details including fees, deadlines, speakers 
 
 // Per-instance throttle. Also configure a deployment-wide limit on /api/voice for public traffic.
 const starts = new Map<string, number[]>();
-function allowed(ip: string) {
+function allowed(ip: string, limit: number) {
   const cutoff = Date.now() - 60000;
   for (const [id, times] of starts) if (times[times.length - 1] <= cutoff) starts.delete(id);
   const recent = (starts.get(ip) || []).filter(t => t > cutoff);
-  if (recent.length >= 3 || starts.size >= 500) return false;
+  if (recent.length >= limit || starts.size >= 500) return false;
   starts.set(ip, [...recent, Date.now()]);
   return true;
 }
@@ -37,7 +37,6 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
   const key = process.env.OPENAI_API_KEY?.trim();
   if (!key) return fail(503);
   const ip = process.env.VERCEL ? String(req.headers['x-real-ip'] || req.socket.remoteAddress) : String(req.socket.remoteAddress);
-  if (!allowed(ip)) return fail(429);
   let offer: unknown;
   try {
     let data = req.body;
@@ -49,6 +48,34 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
       }
       data = JSON.parse(raw);
     }
+    if (data && typeof data === 'object' && 'messages' in data) {
+      if (!allowed('text:' + ip, 12)) return fail(429);
+      const messages = data.messages;
+      if (!Array.isArray(messages) || !messages.length || messages.length > 9 ||
+        messages.at(-1)?.role !== 'user' || messages.some(m =>
+          !['user', 'assistant'].includes(m?.role) || typeof m.content !== 'string' ||
+          !m.content.trim() || m.content.length > (m.role === 'user' ? 500 : 2400))) return fail(400);
+      try {
+        const upstream = await fetch('https://api.openai.com/v1/responses', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'gpt-4.1-mini', store: false, instructions, max_output_tokens: 400,
+            input: messages.map(({ role, content }) => ({ role, content })),
+          }),
+          signal: AbortSignal.timeout(16000),
+        });
+        if (!upstream.ok) return fail(upstream.status === 429 ? 429 : 502);
+        const result = await upstream.json() as { output: { type: string; content?: { type: string; text: string }[] }[] };
+        const reply = result.output.filter(item => item.type === 'message')
+          .flatMap(item => item.content ?? []).filter(c => c.type === 'output_text').map(c => c.text).join('\n').trim();
+        if (!reply || reply.includes(key)) return fail(502);
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ reply }));
+        return;
+      } catch { return fail(502); }
+    }
+    if (!allowed('voice:' + ip, 3)) return fail(429);
     offer = (data as { sdp?: unknown })?.sdp;
   } catch { return fail(400); }
   if (typeof offer !== 'string' || offer.length > 65536 || !offer.startsWith('v=0') || !offer.includes('m=audio')) return fail(400);

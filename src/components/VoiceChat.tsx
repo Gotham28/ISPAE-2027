@@ -21,7 +21,48 @@ export function VoiceChat() {
   const [lines, setLines] = useState<Line[]>([]);
   const [text, setText] = useState('');
 
+  const pending = useRef<AbortController | null>(null);
+  const [waiting, setWaiting] = useState(false);
+
+  async function sendText(question: string) {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const id = String(Date.now());
+    const messages = lines.slice(-8).map(line => ({
+      role: line.speaker === 'You' ? 'user' : 'assistant',
+      content: line.text.slice(0, line.speaker === 'You' ? 500 : 2400),
+    }));
+    messages.push({ role: 'user', content: question });
+    addLine({ id, speaker: 'You', text: question });
+    setWaiting(true);
+    setMessage('Unni is typing…');
+    setText('');
+    try {
+      const response = await fetch('/api/voice', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages }), signal: controller.signal,
+      });
+      if (!response.ok) {
+        setMessage(response.status === 429 ? 'Please wait a minute before trying again.' :
+          response.status === 503 ? 'Chat is not configured yet. You can still use Guide.' :
+            'Unable to get a reply. Please try again.');
+        return;
+      }
+      const { reply } = await response.json();
+      if (typeof reply !== 'string' || !reply.trim()) throw new Error();
+      addLine({ id: id + '-reply', speaker: 'Unni', text: reply });
+      setMessage('Ask a follow-up or start a voice chat.');
+    } catch {
+      if (!controller.signal.aborted) setMessage('Could not connect. Please try again.');
+    } finally {
+      pending.current = null;
+      setWaiting(false);
+    }
+  }
+
   function disconnect() {
+    pending.current?.abort();
     const current = call.current;
     if (!current) return;
     call.current = null;
@@ -61,8 +102,7 @@ export function VoiceChat() {
     const active = () => call.current === session;
     setPhase('connecting');
     setMessage('Allow microphone access to talk to Unni.');
-    setLines([]);
-    setText('');
+
     session.timer = window.setTimeout(() => stop('Connection timed out. Please try again.'), 35000);
     peer.ontrack = e => {
       const audio = output.current;
@@ -126,16 +166,16 @@ export function VoiceChat() {
     }
   }
 
-  return <section className="unni-voice" aria-label="Voice chat">
+  return <section className="unni-voice" aria-label="Chat with Unni">
     <audio ref={output} autoPlay />
-    <p>Talk to Unni, an AI conference guide. Audio and messages go to OpenAI during the call. Keep patient information and private codes out of the conversation.</p>
+    <p>Type a question or start a voice chat with Unni. OpenAI processes your messages and call audio. Please leave out patient details and private codes.</p>
     <div className="voice-log" role="log" ref={log}>
       {lines.map(line => <p key={line.id}><strong>{line.speaker}</strong> {line.text}</p>)}
     </div>
     <p role="status">{message || 'Ask about the meeting, travel or abstracts.'}</p>
     {blocked && <button onClick={() => void output.current?.play().then(() => setBlocked(false)).catch(() => setBlocked(true))}>Enable sound</button>}
     <div className="voice-buttons">
-      {phase === 'idle' ? <button type="button" className="gold-button" onClick={start}><Mic size={18} /> Start voice chat</button> :
+      {phase === 'idle' ? <button type="button" disabled={waiting} className="gold-button" onClick={start}><Mic size={18} /> Start voice chat</button> :
         <>
           {phase === 'live' && <button type="button" aria-pressed={muted} onClick={() => {
             call.current?.mic?.getAudioTracks().forEach(track => { track.enabled = muted; });
@@ -144,8 +184,13 @@ export function VoiceChat() {
           <button type="button" className="voice-end" onClick={() => stop('Call ended.')}><PhoneOff />{phase === 'connecting' ? 'Cancel' : 'End call'}</button>
         </>}
     </div>
-    {phase === 'live' && <form onSubmit={e => {
+    {phase !== 'connecting' && <form onSubmit={e => {
       e.preventDefault();
+      if (!text.trim() || waiting) return;
+      if (phase === 'idle') {
+        void sendText(text.trim());
+        return;
+      }
       const channel = call.current?.events;
       if (!text.trim() || channel?.readyState !== 'open') return;
       channel.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: text.trim() }] } }));
@@ -153,8 +198,8 @@ export function VoiceChat() {
       addLine({ id: String(Date.now()), speaker: 'You', text });
       setText('');
     }}>
-      <input aria-label="Message Unni" placeholder="Or type a question" value={text} maxLength={500} onChange={e => setText(e.target.value)} />
-      <button type="submit" aria-label="Send message" disabled={!text.trim()}><Send size={18} /></button>
+      <input aria-label="Message Unni" placeholder={phase === 'live' ? 'Or type a question' : 'Type your question…'} value={text} maxLength={500} onChange={e => setText(e.target.value)} />
+      <button type="submit" aria-label="Send message" disabled={waiting || !text.trim()}><Send size={18} /></button>
     </form>}
   </section>;
 }
