@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Pool } from 'pg';
-import { EVENT_GATES } from '../src/config/event';
-import { categories, meals, type RegistrationSummary } from '../src/config/registration';
+import { EVENT_GATES } from '../src/config/event.js';
+import { categories, meals, type RegistrationSummary } from '../src/config/registration.js';
 
 let pool: Pool | undefined;
 
@@ -117,17 +117,20 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
+/** Tells whether the registration database can be reached, also while registration is closed. */
+export async function health(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== 'GET') return sendJson(res, 405, { ok: false });
+  try {
+    await database().query('SELECT reference_code FROM registrations LIMIT 0');
+    sendJson(res, 200, { ok: true });
+  } catch {
+    sendJson(res, 503, { ok: false });
+  }
+}
+
 export async function handleRegistrationRequest(req: IncomingMessage, res: ServerResponse, next: () => void) {
   const path = req.url?.split('?')[0];
   if (path === '/api/register') return register(req, res);
-  if (path === '/api/health/db' && req.method === 'GET') {
-    try {
-      if (EVENT_GATES.registrationOpen) await database().query('SELECT reference_code FROM registrations LIMIT 0');
-      sendJson(res, 200, { ok: true });
-    } catch {
-      sendJson(res, 503, { ok: false });
-    }
-    return;
-  }
+  if (path === '/api/health/db') return health(req, res);
   next();
 }

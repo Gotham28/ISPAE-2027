@@ -1,1 +1,1 @@
-export { register as default } from '../server/registerHandler';
+export { register as default } from '../server/registerHandler.js';

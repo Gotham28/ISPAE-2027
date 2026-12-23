@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { RequestError, reviewerAccess } from '../database/reviewerAuth';
+import { RequestError, reviewerAccess } from '../database/reviewerAuth.js';
 import { Pool } from 'pg';
-import { abstractsOpen, decisions, maxDocumentBytes, type Submission } from '../src/data/abstracts';
+import { abstractsOpen, decisions, maxDocumentBytes, type Submission } from '../src/data/abstracts.js';
 
 const columns = 'id, title, authors, institution, email, body, status, feedback, format, version, updated_at';
 let db: Pool | undefined;

@@ -1,4 +1,4 @@
-import { EVENT_GATES } from '../config/event';
+import { EVENT_GATES } from '../config/event.js';
 
 export const decisions = ['Accepted', 'Revision requested', 'Rejected'] as const;
 export type Decision = typeof decisions[number];

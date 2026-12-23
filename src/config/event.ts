@@ -22,7 +22,7 @@ export interface EventGates {
 }
 
 export const EVENT_GATES: EventGates = {
-  registrationOpen: true,
+  registrationOpen: false,
   abstractsOpen: false,
   tariffsPublished: false,
   termsPublished: false,
