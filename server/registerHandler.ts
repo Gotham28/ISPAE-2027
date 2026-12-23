@@ -91,12 +91,14 @@ class TooMany extends Error {}
 
 /** Registrations allowed for one mailbox, counting 'name+1@' and 'na.me@' as 'name@': many providers deliver them together. */
 const MAILBOX_LIMIT = 5;
-const mailbox = (email: string) => `
+export const mailbox = (email: string) => `
   replace(regexp_replace(split_part(lower(${email}), '@', 1), '(.)[+].*$', '\\1'), '.', '') || '@' || split_part(lower(${email}), '@', 2)`;
 
+/** Plain addresses only, in lower case: 'x<someone@example.org>' would reach someone@example.org each time x changes. */
+export const PLAIN_EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+
 async function save(req: IncomingMessage, body: Record<string, unknown>, email: string) {
-  // Plain addresses only: 'x<someone@example.org>' would reach someone@example.org each time x changes.
-  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email)) throw new InvalidRequest('Please enter a valid email.');
+  if (!PLAIN_EMAIL.test(email)) throw new InvalidRequest('Please enter a valid email.');
   const category = field(body.category);
   const dietary = field(body.dietary);
   const contact = field(body.contactNo, 32);

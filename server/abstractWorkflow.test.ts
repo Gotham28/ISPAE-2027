@@ -5,27 +5,29 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { Client, Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { abstractCategories, acceptsRevisions, daysToNotify, declarations, submissionWindow } from '../src/data/abstracts';
+import { abstractCategories, acceptsRevisions, daysToNotify, declarations, extendedDate, extensionDays, submissionWindow } from '../src/data/abstracts';
 import { draftsOf } from '../src/abstractClient';
 import type { EmailOverview, FacultyOverview } from '../src/data/abstracts';
-import { ABSTRACT_DAILY_LIMIT, deliver, SHARED_DAILY_LIMIT, type EmailSettings } from './email';
+import {
+  ABSTRACT_DAILY_LIMIT, deliver, queueReminders, requeueDecision, RESERVED_FOR_DECISIONS, SHARED_DAILY_LIMIT, transaction, type EmailSettings,
+} from './email';
 
 /** Work that the server does after it has answered. */
 const background = vi.hoisted(() => [] as Promise<unknown>[]);
 vi.mock('@vercel/functions', () => ({ waitUntil: (work: Promise<unknown>) => { background.push(work); } }));
 
 const gates = vi.hoisted(() => ({ abstractPortalOpen: true, abstractSubmissionsOpen: true }));
-/** Most tests need more abstracts than one registration may send. */
+/** Most tests need more abstracts than one author may send. */
 const limit = vi.hoisted(() => ({ real: 0, now: 1000, rejectedCount: true }));
 /** The real dates, and the ones in use. Most tests run without dates. */
 const dates = vi.hoisted(() => ({ real: { opens: '', deadline: '' }, opens: '', deadline: '', revisions: '' }));
 vi.mock('../src/config/event.js', async original => {
   const event = await original<typeof import('../src/config/event')>();
-  limit.real = event.ABSTRACTS_PER_REGISTRATION;
+  limit.real = event.ABSTRACTS_PER_AUTHOR;
   dates.real = { opens: event.ABSTRACT_OPENS_ISO, deadline: event.ABSTRACT_DEADLINE_ISO };
   expect(event.ABSTRACT_REVISIONS_UNTIL_ISO).toBe('');
   expect(event.REJECTED_ABSTRACTS_COUNT).toBe(true);
-  return { ...event, get ABSTRACTS_PER_REGISTRATION() { return limit.now; }, get REJECTED_ABSTRACTS_COUNT() { return limit.rejectedCount; },
+  return { ...event, get ABSTRACTS_PER_AUTHOR() { return limit.now; }, get REJECTED_ABSTRACTS_COUNT() { return limit.rejectedCount; },
     get ABSTRACT_OPENS_ISO() { return dates.opens; }, get ABSTRACT_DEADLINE_ISO() { return dates.deadline; },
     get ABSTRACT_REVISIONS_UNTIL_ISO() { return dates.revisions; }, EVENT_GATES: Object.assign(gates, { ...event.EVENT_GATES, ...gates }) };
 });
@@ -93,6 +95,22 @@ describe('abstract dates', () => {
     expect(daysToNotify(Date.parse('2027-09-01T00:00:00+05:30'))).toBe(-1);
     expect(daysToNotify(0, '')).toBeNull();
   });
+
+  it('take a later day for a presenter only after 15 September, from today on and before the meeting', () => {
+    const now = Date.parse('2027-09-20T10:00:00+05:30');
+    expect(extendedDate('2027-09-20', now)).toBe('2027-09-20T18:29:59.999Z');
+    expect(extendedDate('2027-10-14', now)).toBe('2027-10-14T18:29:59.999Z');
+    for (const day of ['2027-09-19', '2027-10-15', '2028-01-01', '2027-09-31', '', 'soon', '2027-9-25', '20 Sep']) {
+      expect([day, extendedDate(day, now)]).toEqual([day, null]);
+    }
+    expect(extendedDate('2027-09-15', Date.parse('2027-09-01T00:00:00Z'))).toBeNull();
+    expect(extendedDate('2027-09-16', Date.parse('2027-09-01T00:00:00Z'))).not.toBeNull();
+    // The date field of the coordinators offers exactly these days.
+    for (const [time, min] of [[Date.parse('2027-09-01T00:00:00Z'), '2027-09-16'], [now, '2027-09-20']] as const) {
+      expect(extensionDays(time)).toEqual({ min, max: '2027-10-14' });
+      expect([extendedDate(min, time), extendedDate('2027-10-14', time)]).not.toContain(null);
+    }
+  });
 });
 
 // Needs a server on this computer, never the real one. The tests make and remove a database of their own.
@@ -156,7 +174,14 @@ describe.skipIf(!url)('abstract workflow', () => {
     title: 'Growth hormone outcomes', authors: 'Asha Nair, Ravi Menon', institution: 'Secret Hospital',
     category: abstractCategories[1], preferred_format: 'Oral', body: 'Background Methods Results Conclusion', declarations,
   };
-  const entry = { ...content, reference: 'ispae27-aaaaaaaaaaaaaaaaaaaaaaaa', email: 'ASHA@example.org' };
+  const entry = { ...content, email: 'ASHA@example.org' };
+  /** Two registrations: a reference with its own email. */
+  const asha = { reference: 'ispae27-aaaaaaaaaaaaaaaaaaaaaaaa', email: 'ASHA@example.org' };
+  const binu = { reference: 'ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', email: 'binu@example.org' };
+  const wrongPairs = [{ ...asha, reference: 'ISPAE27-000000000000000000000000' }, { ...asha, email: binu.email }, { ...asha, email: 'new@example.org' }];
+  const unpay = () => pool.query('DELETE FROM ispae_2027.paid_registrations');
+  const pay = (person: { email: string }) => pool.query(`INSERT INTO ispae_2027.paid_registrations (registration_id, source)
+    SELECT id, 'test' FROM registrations WHERE lower(email)=lower($1)`, [person.email]);
   async function submit(extra: object = {}) {
     const code = randomUUID();
     const reply = await call('submit', { ...entry, code, ...extra });
@@ -165,6 +190,13 @@ describe.skipIf(!url)('abstract workflow', () => {
   }
   async function people() {
     return { c: await person('coordinator', 'Cora'), a: await person('faculty', 'Alex'), b: await person('faculty', 'Bala') };
+  }
+  /** An accepted abstract, at version 3. */
+  async function acceptedAbstract(c: { token: string }, a: { id: number; token: string }, extra: object = {}) {
+    const { code, id, version } = await submit(extra);
+    await call('assign', { id, version, faculty: a.id }, c.token);
+    expect((await call('decide', { id, version: 2, decision: 'Accepted (oral)' }, a.token)).status).toBe(200);
+    return { code, id, version: 3 };
   }
   /** The two steps of a passkey sign-in, or of an enrolment with an invitation. Gives the session token. */
   async function signIn(id: string, invite?: string) {
@@ -188,18 +220,40 @@ describe.skipIf(!url)('abstract workflow', () => {
   const state = async (id: number) => (await rows('SELECT status, version, assignee_id, feedback FROM ispae_2027.abstracts WHERE id=$1', [id]))[0];
 
   describe('submission', () => {
-    it('needs a registration reference together with its own email', async () => {
-      for (const wrong of [{ reference: 'ISPAE27-000000000000000000000000' }, { email: 'binu@example.org' }, { email: 'new@example.org' }]) {
-        expect((await call('submit', { ...entry, code: randomUUID(), ...wrong })).status).toBe(403);
+    it('needs no registration, and links one only when its reference and email match', async () => {
+      await unpay();
+      const { code } = await submit({ email: 'Nobody.Registered@example.org' });
+      expect((await call('status', { code })).body).toMatchObject({ email: 'nobody.registered@example.org', presenter_status: 'Not registered' });
+      const linked = await submit(asha);
+      expect((await call('status', { code: linked.code })).body).toMatchObject({ email: 'asha@example.org', presenter_status: 'Registered, unpaid' });
+      expect((await rows('SELECT registration_id FROM ispae_2027.abstract_history ORDER BY id')).map(row => Boolean(row.registration_id))).toEqual([false, true]);
+      const errors = new Set<unknown>();
+      for (const wrong of wrongPairs) {
+        const reply = await call('submit', { ...entry, code: randomUUID(), ...wrong });
+        expect(reply.status).toBe(403);
+        errors.add(reply.body.error);
+      }
+      expect([...errors]).toEqual([expect.stringMatching(/^No registration matches this reference and email\./)]);
+      expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(2);
+      expect(await rows('SELECT 1 FROM ispae_2027.abstract_history')).toHaveLength(2);
+    });
+
+    it('takes only one plain email address', async () => {
+      for (const email of ['', 'asha', 'asha@example', 'a@b.test,c@d.test', 'a@b.test c@d.test', 'a@b.test;c@d.test', 'Asha <asha@example.org>', 'x<asha@example.org>',
+        '"a b"@example.org', 'a@b@example.org', 'asha@example.org\nBcc: x@y.test', ['asha@example.org'], undefined]) {
+        expect([email, (await call('submit', { ...entry, code: randomUUID(), email })).status]).toEqual([email, 400]);
       }
       expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(0);
-      expect(await rows('SELECT 1 FROM ispae_2027.abstract_history')).toHaveLength(0);
     });
 
     it('refuses the numbered references of imported registrations, which anyone could guess', async () => {
       await pool.query("UPDATE registrations SET reference_code='ISPAE27-0001' WHERE email='asha@example.org'");
-      const reply = await call('submit', { ...entry, code: randomUUID(), reference: 'ISPAE27-0001' });
-      expect([reply.status, reply.body.error]).toEqual([403, expect.stringMatching(/^No registration matches/)]);
+      const { c, a } = await people();
+      const { code, version } = await acceptedAbstract(c, a);
+      for (const reply of [await call('submit', { ...entry, code: randomUUID(), reference: 'ISPAE27-0001' }),
+        await call('presenter', { code, version, ...asha, reference: 'ISPAE27-0001' })]) {
+        expect([reply.status, reply.body.error]).toEqual([403, expect.stringMatching(/^No registration matches/)]);
+      }
     });
 
     it('names the unused invitations that a removed coordinator still knows', async () => {
@@ -223,7 +277,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(0);
     });
 
-    it('works while registration is closed and stores the registered email', async () => {
+    it('works while registration is closed', async () => {
       const { EVENT_GATES } = await import('../src/config/event.js');
       expect(EVENT_GATES.registrationOpen).toBe(false);
       const { code } = await submit();
@@ -247,19 +301,33 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(await rows('SELECT 1 FROM ispae_2027.abstract_history')).toHaveLength(1);
     });
 
-    it('accepts two abstracts for one registration, also when more arrive together', async () => {
+    it('accepts two abstracts from one mailbox, also when more arrive together under versions of its address', async () => {
       expect(limit.real).toBe(2);
       limit.now = limit.real;
-      const codes = Array.from({ length: 8 }, () => randomUUID());
-      const replies = await Promise.all(codes.map(code => call('submit', { ...entry, code })));
+      const versions = ['asha.nair@example.org', 'ashanair@example.org', 'Asha.Nair+1@example.org', 'a.s.h.a.nair+two@EXAMPLE.org'];
+      const tries = Array.from({ length: 8 }, (_, i) => ({ ...entry, code: randomUUID(), email: versions[i % 4] }));
+      const replies = await Promise.all(tries.map(data => call('submit', data)));
       expect(replies.map(reply => reply.status).sort()).toEqual([200, 200, 403, 403, 403, 403, 403, 403]);
-      expect(replies.find(reply => reply.status === 403)!.body.error).toMatch(/already has 2 abstracts/);
+      const refused = replies.find(reply => reply.status === 403)!;
+      expect(refused.body).toEqual({ error: 'No more abstracts can be sent with this email address. The limit is 2 for each author. If you did not send any, write to the secretariat.' });
       const first = replies.findIndex(reply => reply.status === 200);
-      const again = await call('submit', { ...entry, code: codes[first] });
+      const again = await call('submit', tries[first]);
       expect([again.status, again.body.id]).toEqual([200, replies[first].body.id]);
-      expect((await call('submit', { ...entry, code: codes[first], title: 'Other' })).status).toBe(409);
-      await submit({ reference: 'ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', email: 'binu@example.org' });
+      expect((await call('submit', { ...tries[first], title: 'Other' })).status).toBe(409);
+      // Someone else, also with a similar address elsewhere, has their own two.
+      await submit({ email: 'ashanair@example.com' });
       expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(3);
+    });
+
+    it('frees a place when an abstract is withdrawn', async () => {
+      const { c } = await people();
+      limit.now = limit.real;
+      const { id, version } = await submit();
+      await submit();
+      expect((await call('submit', { ...entry, code: randomUUID() })).status).toBe(403);
+      expect((await call('withdraw', { id, version, reason: 'Not sent by this person' }, c.token)).status).toBe(200);
+      await submit();
+      expect((await call('submit', { ...entry, code: randomUUID() })).status).toBe(403);
     });
 
     it('counts a rejected abstract, until that setting is changed', async () => {
@@ -275,27 +343,6 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect((await call('submit', { ...entry, code: randomUUID() })).status).toBe(403);
     });
 
-    it('needs a confirmed payment, and tells only the holder of the reference and email', async () => {
-      const { c, a } = await people();
-      const { code, id, version } = await submit();
-      await pool.query('DELETE FROM ispae_2027.paid_registrations');
-      const refused = await call('submit', { ...entry, code: randomUUID() });
-      expect([refused.status, refused.body.error]).toEqual(
-        [403, 'Your registration was found, but its payment is not confirmed yet. You can submit once it is.']);
-      for (const wrong of [{ email: 'binu@example.org' }, { reference: 'ISPAE27-000000000000000000000000' }]) {
-        const reply = await call('submit', { ...entry, code: randomUUID(), ...wrong });
-        expect([reply.status, reply.body.error]).toEqual([403, expect.stringMatching(/^No registration matches/)]);
-      }
-      expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(1);
-      // Status and revisions go on.
-      await call('assign', { id, version, faculty: a.id }, c.token);
-      await call('decide', { id, version: 2, decision: 'Returned', feedback: 'Fix' }, a.token);
-      expect((await call('status', { code })).status).toBe(200);
-      expect((await call('revise', { ...content, code, version: 3 })).status).toBe(200);
-      await pool.query("INSERT INTO ispae_2027.paid_registrations (registration_id, source) SELECT id, 'test' FROM registrations WHERE reference_code='ISPAE27-AAAAAAAAAAAAAAAAAAAAAAAA'");
-      await submit();
-      expect((await call('submit', { ...entry, code: randomUUID(), reference: 'ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', email: 'binu@example.org' })).status).toBe(403);
-    });
 
     describe('dates in India', () => {
       beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
@@ -368,13 +415,196 @@ describe.skipIf(!url)('abstract workflow', () => {
     });
   });
 
+  describe('presenter', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
+    afterEach(() => { vi.useRealTimers(); });
+    const at = (time: string) => vi.setSystemTime(Date.parse(time));
+    const status = async (code: string) => (await call('status', { code })).body as Record<string, unknown>;
+
+    it('can be a co-author, only once the abstract is accepted, and leaves the author’s email alone', async () => {
+      const { c, a } = await people();
+      const { code, id, version } = await submit();
+      const early = async (current: number) => {
+        const reply = await call('presenter', { code, version: current, ...binu });
+        expect([reply.status, reply.body.error]).toEqual([409, 'A presenter can be confirmed once the abstract is accepted. Check the latest status.']);
+      };
+      await early(1);
+      await call('assign', { id, version, faculty: a.id }, c.token);
+      await early(2);
+      await call('decide', { id, version: 2, decision: 'Returned', feedback: 'Fix' }, a.token);
+      await early(3);
+      await call('revise', { ...content, code, version: 3 });
+      await call('decide', { id, version: 4, decision: 'Accepted (e-poster)' }, a.token);
+      expect((await call('presenter', { code: randomUUID(), version: 5, ...binu })).status).toBe(404);
+      expect((await call('presenter', { code, version: 4, ...binu })).status).toBe(409);
+      const reply = await call('presenter', { code, version: 5, ...binu });
+      expect(reply.body).toMatchObject({ status: 'Accepted (e-poster)', version: 6, email: 'asha@example.org', presenter_status: 'Paid' });
+      expect(reply.text).not.toMatch(/binu/i);
+      // The same again, as after a lost answer, changes nothing. Another person replaces the first.
+      expect((await call('presenter', { code, version: 5, ...binu })).body.version).toBe(6);
+      expect((await call('presenter', { code, version: 6, ...asha })).body.version).toBe(7);
+      const { history, presenter_name, presenter_category } = (await call('open', { id }, c.token)).body as unknown as
+        { history: Record<string, unknown>[]; presenter_name: string; presenter_category: string };
+      expect([presenter_name, presenter_category]).toEqual(['Asha Nair', 'ISPAE Member']);
+      expect(history.slice(0, 3).map(h => [h.event, h.actor, h.presenter])).toEqual([
+        ['presenter', null, 'Asha Nair'], ['presenter', null, 'Binu Das'], ['accepted', 'Dr Alex', null]]);
+
+      const other = await submit();
+      await call('assign', { ...other, faculty: a.id }, c.token);
+      await call('decide', { id: other.id, version: 2, decision: 'Rejected', feedback: 'No' }, a.token);
+      expect((await call('presenter', { code: other.code, version: 3, ...binu })).status).toBe(409);
+    });
+
+    it('gives one answer for every wrong pair, and stops guessing after twenty attempts an hour', async () => {
+      const { c, a } = await people();
+      const { code, id, version } = await acceptedAbstract(c, a);
+      const replies = [];
+      for (const pair of wrongPairs) replies.push((await call('presenter', { code, version, ...pair })).text);
+      expect(new Set(replies).size).toBe(1);
+      expect(replies[0]).toContain('No registration matches');
+      expect((await call('presenter', { code, version, reference: '', email: '' })).status).toBe(400);
+      expect(await state(id)).toMatchObject({ version });
+      for (let i = 0; i < 17; i++) expect((await call('presenter', { code, version, ...wrongPairs[0] })).status).toBe(403);
+      expect((await call('presenter', { code, version, ...binu })).status).toBe(429);
+      expect((await status(code)).presenter_status).toBe('Not registered');
+      await pool.query('ALTER TABLE ispae_2027.form_use RENAME TO form_use_away');
+      const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect((await call('presenter', { code, version, ...binu })).status).toBe(503);
+      quiet.mockRestore();
+      await pool.query('ALTER TABLE ispae_2027.form_use_away RENAME TO form_use');
+    });
+
+    it('can be confirmed until 15 September 2027, 23:59:59 in India, or the later date of the abstract', async () => {
+      const { c, a } = await people();
+      const { code, id } = await acceptedAbstract(c, a);
+      const attempt = async (version: number, pair: object) => {
+        const reply = await call('presenter', { code, version, ...pair });
+        return [reply.status, reply.body.error];
+      };
+      at('2027-09-15T18:29:59.999Z');
+      expect(await attempt(3, asha)).toEqual([200, undefined]);
+      at('2027-09-16T00:00:00+05:30');
+      expect(await attempt(4, binu)).toEqual([403, 'The last day to confirm a presenter was 15 September 2027. Write to the secretariat.']);
+      expect(await state(id)).toMatchObject({ status: 'Accepted (oral)', version: 4 }); // Late, but nothing happens by itself.
+      expect((await call('extend', { id, version: 4, until: '2027-09-20' }, c.token)).status).toBe(200);
+      at('2027-09-20T23:59:59+05:30');
+      expect(await attempt(5, binu)).toEqual([200, undefined]);
+      at('2027-09-21T00:00:00+05:30');
+      expect(await attempt(6, asha)).toEqual([403, 'The last day to confirm a presenter was 20 September 2027. Write to the secretariat.']);
+      expect((await status(code)).present_by).toBe('2027-09-20T18:29:59.999Z');
+    });
+
+    it('is paid or not as the payment list says at that moment, for the author and the coordinators', async () => {
+      const { c, a } = await people();
+      const { code, id, version } = await acceptedAbstract(c, a);
+      const seen = async () => {
+        const list = (await call('list', {}, c.token)).body;
+        const values = [(await status(code)).presenter_status, list[0].presenter_status, (await call('open', { id }, c.token)).body.presenter_status];
+        expect(new Set(values).size).toBe(1);
+        return values[0];
+      };
+      expect(await seen()).toBe('Not registered');
+      await unpay();
+      await call('presenter', { code, version, ...binu });
+      expect(await seen()).toBe('Registered, unpaid');
+      await pay(asha);
+      expect(await seen()).toBe('Registered, unpaid');
+      await pay(binu);
+      expect(await seen()).toBe('Paid');
+      await unpay(); // A returned payment.
+      expect(await seen()).toBe('Registered, unpaid');
+      expect(await state(id)).toMatchObject({ status: 'Accepted (oral)', version: 4 });
+    });
+
+    it('may present both abstracts with one registration', async () => {
+      const { c, a } = await people();
+      for (let i = 0; i < 2; i++) {
+        const { code, version } = await acceptedAbstract(c, a);
+        expect((await call('presenter', { code, version, ...asha })).body.presenter_status).toBe('Paid');
+      }
+    });
+
+    it('gets a later date only from a coordinator, for an accepted abstract and a sensible day', async () => {
+      const { c, a } = await people();
+      const { id, version } = await acceptedAbstract(c, a);
+      const extend = async (until: unknown, token: string = c.token, target = { id, version }) => (await call('extend', { ...target, until }, token)).status;
+      for (const until of ['2027-09-15', '2027-10-15', '2027-09-31', 'soon', '', undefined, 20270920]) expect([until, await extend(until)]).toEqual([until, 400]);
+      expect(await extend('2027-09-20', a.token)).toBe(403);
+      expect(await extend('2027-09-20', '')).toBe(401);
+      expect(await extend('2027-09-20', c.token, { id, version: version - 1 })).toBe(409);
+      const other = await submit();
+      expect(await extend('2027-09-20', c.token, other)).toBe(409);
+      expect(await extend('2027-09-20')).toBe(200);
+      const { history } = (await call('open', { id }, c.token)).body as unknown as { history: Record<string, unknown>[] };
+      expect(history[0]).toMatchObject({ event: 'extended', actor: 'Dr Cora', note: 'Until 20 September 2027', status: 'Accepted (oral)' });
+      await pool.query('UPDATE ispae_2027.reviewers SET active=false, credential_id=NULL, public_key=NULL WHERE id=$1', [c.id]);
+      const { extendPresenterDate } = await import('./abstractWorkflow');
+      await expect(extendPresenterDate(pool, { id: c.id, name: '', role: 'coordinator', origin }, id, version + 1, '2027-09-25T18:29:59.999Z'))
+        .rejects.toMatchObject({ status: 409 });
+    });
+  });
+
+  describe('withdraw and restore', () => {
+    const outcomes = ['Accepted (oral)', 'Accepted (e-poster)', 'Returned', 'Rejected'];
+    it.each(['Submitted', 'With faculty', ...outcomes])('from %s, and back to the same status and person', async from => {
+      const { c, a } = await people();
+      const { code, id, version } = await submit();
+      if (from !== 'Submitted') await call('assign', { id, version, faculty: a.id }, c.token);
+      if (outcomes.includes(from)) await call('decide', { id, version: 2, decision: from, feedback: 'Because' }, a.token);
+      const before = await state(id);
+      const at = 'SELECT assigned_at FROM ispae_2027.abstracts';
+      const assigned = await rows(at);
+      expect(before.status).toBe(from);
+      const target = { id, version: before.version };
+      for (const reason of [undefined, '', ' \n']) expect((await call('withdraw', { ...target, reason }, c.token)).status).toBe(400);
+      expect((await call('withdraw', { ...target, reason: 'x' }, a.token)).status).toBe(403);
+      expect((await call('restore', target, c.token)).status).toBe(409);
+      expect((await call('withdraw', { ...target, reason: 'PRIVATEREASON' }, c.token)).status).toBe(200);
+      expect(await state(id)).toEqual({ ...before, status: 'Withdrawn', version: before.version + 1 });
+
+      // Gone for faculty, and nothing but a restore is possible.
+      expect((await call('list', {}, a.token)).body).toEqual([]);
+      expect((await call('open', { id }, a.token)).status).toBe(404);
+      const now = { id, version: before.version + 1 };
+      for (const [action, data, token] of [
+        ['decide', { decision: 'Accepted (oral)' }, a.token], ['hand-back', {}, a.token], ['assign', { faculty: a.id }, c.token],
+        ['reassign', { faculty: a.id }, c.token], ['reopen', { reason: 'x' }, c.token], ['extend', { until: '2027-09-20' }, c.token],
+        ['withdraw', { reason: 'x' }, c.token], ['revise', { ...content, code }, ''], ['presenter', { code, ...asha }, ''],
+      ] as const) expect([action, (await call(action, { ...now, ...data }, token)).status]).toEqual([action, 409]);
+      const author = await call('status', { code });
+      expect(author.body.status).toBe('Withdrawn');
+      expect(author.text).not.toContain('PRIVATEREASON');
+
+      expect((await call('restore', now, a.token)).status).toBe(403);
+      expect((await call('restore', now, c.token)).status).toBe(200);
+      expect(await state(id)).toEqual({ ...before, version: before.version + 2 });
+      expect(await rows(at)).toEqual(assigned);
+      const { history } = (await call('open', { id }, c.token)).body as unknown as { history: Record<string, unknown>[] };
+      expect(history.slice(0, 2).map(h => [h.event, h.actor, h.note])).toEqual([['restored', 'Dr Cora', ''], ['withdrawn', 'Dr Cora', 'PRIVATEREASON']]);
+    });
+
+    it('keeps the presenter and the later date, also after a second time', async () => {
+      const { c, a } = await people();
+      const { code, id } = await acceptedAbstract(c, a);
+      await call('presenter', { code, version: 3, ...binu });
+      await call('extend', { id, version: 4, until: '2027-09-20' }, c.token);
+      for (const version of [5, 7]) {
+        await call('withdraw', { id, version, reason: 'x' }, c.token);
+        expect((await call('restore', { id, version: version + 1 }, c.token)).status).toBe(200);
+      }
+      expect((await call('status', { code })).body).toMatchObject({
+        status: 'Accepted (oral)', version: 9, presenter_status: 'Paid', present_by: '2027-09-20T18:29:59.999Z' });
+    });
+  });
+
   describe('permissions', () => {
-    const staffActions = ['list', 'open', 'decide', 'hand-back', 'assign', 'reassign', 'reopen', 'download', 'faculty', 'invite', 'deactivate', 'emails', 'resend'];
+    const staffActions = ['list', 'open', 'decide', 'hand-back', 'assign', 'reassign', 'reopen', 'download', 'faculty', 'invite', 'deactivate', 'emails', 'resend',
+      'withdraw', 'restore', 'extend'];
 
     it('gives signed-out users nothing', async () => {
       const { a } = await people();
       const { id, version } = await submit();
-      const data = { id, version, faculty: a.id, decision: 'Returned', feedback: 'x', reason: 'x', name: 'X', email: 'x@y.test' };
+      const data = { id, version, faculty: a.id, decision: 'Returned', feedback: 'x', reason: 'x', name: 'X', email: 'x@y.test', until: '2027-09-20' };
       for (const token of ['', 'wrong']) {
         for (const action of staffActions) {
           const reply = await call(action, data, token);
@@ -405,8 +635,8 @@ describe.skipIf(!url)('abstract workflow', () => {
     it('refuses coordinator actions to faculty, and decisions to coordinators', async () => {
       const { c, a, b } = await people();
       const { id, version } = await submit();
-      for (const action of ['assign', 'reassign', 'reopen', 'download', 'faculty', 'invite', 'deactivate', 'emails', 'resend']) {
-        const reply = await call(action, { id, version, faculty: a.id, reason: 'x', name: 'X', email: 'x@y.test' }, a.token);
+      for (const action of ['assign', 'reassign', 'reopen', 'withdraw', 'restore', 'extend', 'download', 'faculty', 'invite', 'deactivate', 'emails', 'resend']) {
+        const reply = await call(action, { id, version, faculty: a.id, reason: 'x', name: 'X', email: 'x@y.test', until: '2027-09-20' }, a.token);
         expect([action, reply.status]).toEqual([action, 403]);
       }
       await call('assign', { id, version, faculty: b.id }, c.token);
@@ -423,9 +653,9 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect((await call('assign', { id, version }, c.token)).status).toBe(400);
     });
 
-    it('never sends faculty the author, institution, email or attachment', async () => {
+    it('never sends faculty the author, institution, email, attachment, registration, payment or presenter', async () => {
       const { c, a } = await people();
-      const { code, id, version } = await submit({ format: 'pdf', document: pdf('Asha') });
+      const { code, id, version } = await submit({ ...asha, format: 'pdf', document: pdf('Asha') });
       const replies = [await call('session', {}, a.token)];
       const step = async (action: string, data: object) => {
         const reply = await call(action, { id, ...data }, a.token);
@@ -443,9 +673,34 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(replies.at(-1)!.body.feedback).toBe('Add numbers');
       await step('hand-back', { version: 4, reason: 'Same unit' });
       replies.push(await call('download', { id, version: 5 }, a.token), await call('open', { id }, a.token));
+      // Accepted, with a paid presenter and a later date.
+      await call('assign', { id, version: 5, faculty: a.id }, c.token);
+      await step('decide', { version: 6, decision: 'Accepted (oral)' });
+      const seen = async () => (await call('list', {}, a.token)).text + (await call('open', { id }, a.token)).text;
+      const before = await seen();
+      expect((await call('presenter', { code, version: 7, ...binu })).body.presenter_status).toBe('Paid');
+      expect((await call('extend', { id, version: 8, until: '2027-09-20' }, c.token)).status).toBe(200);
+      expect(await seen()).toBe(before); // Not even that something changed.
+      await step('list', {});
+      await step('open', {});
+      // Reopened, now at version 10. Faculty count it as 8, and only that number works.
+      expect((await call('reopen', { id, version: 9, reason: 'x' }, c.token)).status).toBe(200);
+      await step('open', {});
+      expect(replies.at(-1)!.body.version).toBe(8);
+      for (const version of [7, 9, 10]) {
+        for (const action of ['decide', 'hand-back']) {
+          expect((await call(action, { id, version, decision: 'Accepted (oral)' }, a.token)).status).toBe(409);
+        }
+      }
+      await step('decide', { version: 8, decision: 'Accepted (oral)' });
+      expect(replies.at(-1)!.body.version).toBe(9);
+      expect(await state(id)).toMatchObject({ status: 'Accepted (oral)', version: 11 });
+      await call('reopen', { id, version: 11, reason: 'x' }, c.token);
+      await step('hand-back', { version: 10 });
       for (const reply of replies) {
-        expect(reply.text).not.toMatch(/asha|ravi|nair|menon|secret|hospital|example\.org|pdf|JVBER/i);
+        expect(reply.text).not.toMatch(/asha|ravi|nair|menon|binu|secret|hospital|example\.org|pdf|JVBER/i);
         expect(reply.text).not.toMatch(/"(authors|institution|email|format|document|registration_id|code_hash|history)"/);
+        expect(reply.text).not.toMatch(/registr|paid|payment|presenter|present_by|2027-09-20|updated_at/i);
       }
     });
 
@@ -524,6 +779,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       assign: { by: 'c', from: ['Submitted'], to: 'With faculty' },
       reassign: { by: 'c', from: ['With faculty'], to: 'With faculty' },
       reopen: { by: 'c', data: { reason: 'New facts' }, from: ['Accepted (oral)', 'Accepted (e-poster)', 'Rejected'], to: 'With faculty' },
+      extend: { by: 'c', data: { until: '2027-09-20' }, from: ['Accepted (oral)', 'Accepted (e-poster)'], to: 'same' },
       'hand-back': { by: 'a', data: { reason: 'Colleague' }, from: ['With faculty'], to: 'Submitted' },
     };
     const outcomes = ['Accepted (oral)', 'Accepted (e-poster)', 'Returned', 'Rejected'];
@@ -545,7 +801,7 @@ describe.skipIf(!url)('abstract workflow', () => {
         const reply = await call(action, { id: made.id, version: made.version, faculty: b.id, ...data }, who[by].token);
         expect([action, reply.status]).toEqual([action, allowed ? 200 : 409]);
         expect(await state(made.id)).toMatchObject(allowed
-          ? { status: to, version: made.version + 1 } : { status: from, version: made.version });
+          ? { status: to === 'same' ? from : to, version: made.version + 1 } : { status: from, version: made.version });
       };
       for (const [action, move] of Object.entries(moves)) {
         await attempt(action, move.by, move.data ?? {}, move.from.includes(from), move.to);
@@ -574,6 +830,10 @@ describe.skipIf(!url)('abstract workflow', () => {
       await old('decide', { decision: 'Returned', feedback: 'x' }, a.token);
       await old('revise', { ...content, code });
       await old('decide', { decision: 'Accepted (oral)' }, a.token);
+      await old('presenter', { ...asha, code });
+      await old('extend', { until: '2027-09-20' }, c.token);
+      await old('withdraw', { reason: 'x' }, c.token);
+      await old('restore', {}, c.token);
       await old('reopen', { reason: 'x' }, c.token);
     });
 
@@ -933,6 +1193,55 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(await rows('SELECT email FROM ispae_2027.reviewers ORDER BY id')).toEqual([{ email: 'one@kape.test' }, { email: 'two@kape.test' }]);
     });
 
+    it('upgrades the first version of both files with its rows, and rolls back from either', async () => {
+      const { c, a } = await people();
+      await acceptedAbstract(c, a, asha);
+      await submit();
+      // The structure of the first version, from before open submission.
+      const earlier = () => pool.query(`
+        ALTER TABLE ispae_2027.email_outbox DROP CONSTRAINT email_outbox_kind_check, DROP CONSTRAINT email_outbox_subject_check,
+          DROP COLUMN abstract_id, DROP COLUMN remind_on,
+          ADD CONSTRAINT email_outbox_kind_check CHECK (kind IN ('registration_received', 'abstract_author', 'abstract_faculty',
+            'abstract_coordinator', 'account_invited', 'account_enrolled')),
+          ADD CONSTRAINT email_outbox_subject_check CHECK (CASE WHEN kind='registration_received' THEN registration_id IS NOT NULL ELSE history_id IS NOT NULL OR account_event_id IS NOT NULL END);
+        ALTER TABLE ispae_2027.abstract_history DROP COLUMN registration_id, DROP CONSTRAINT abstract_history_event_check,
+          ADD CONSTRAINT abstract_history_event_check CHECK (event IN ('imported', 'submitted', 'resubmitted', 'assigned', 'reassigned',
+            'returned', 'accepted', 'rejected', 'handed back', 'reopened'));
+        ALTER TABLE ispae_2027.abstracts DROP COLUMN present_by, DROP CONSTRAINT abstracts_status_check, ADD CONSTRAINT abstracts_status_check
+          CHECK (status IN ('Submitted', 'With faculty', 'Returned', 'Accepted (oral)', 'Accepted (e-poster)', 'Rejected'))`);
+      await earlier();
+      const tables = ['abstracts', 'abstract_history', 'reviewers', 'email_outbox', 'paid_registrations'];
+      const everything = () => Promise.all(tables.map(table => rows(`
+        SELECT to_jsonb(t) - '{present_by,abstract_id,remind_on}'::text[] - CASE WHEN '${table}'='abstract_history' THEN 'registration_id' ELSE '' END AS row
+        FROM ispae_2027.${table} t ORDER BY 1`)));
+      const before = await everything();
+      for (let i = 0; i < 2; i++) {
+        await sql('database/abstract-workflow.sql');
+        await sql('database/abstract-emails.sql');
+        expect(await everything()).toEqual(before);
+      }
+      expect((await call('withdraw', { id: 1, version: 3, reason: 'x' }, c.token)).status).toBe(200);
+      expect((await call('restore', { id: 1, version: 4 }, c.token)).status).toBe(200);
+      expect((await call('extend', { id: 1, version: 5, until: '2027-09-20' }, c.token)).status).toBe(200);
+      // Without the upgrade, the same rollback files work too.
+      await pool.query("DELETE FROM ispae_2027.abstract_history WHERE event IN ('withdrawn', 'restored', 'extended')");
+      await earlier();
+      await sql('database/abstract-emails-rollback.sql');
+      await sql('database/abstract-workflow-rollback.sql');
+      expect(await rows('SELECT status FROM ispae_2027.abstracts ORDER BY id')).toEqual([{ status: 'Accepted' }, { status: 'Submitted' }]);
+    });
+
+    it('rolls a withdrawn abstract back to "Rejected"', async () => {
+      const { c } = await people();
+      const { id, version } = await submit();
+      await call('withdraw', { id, version, reason: 'x' }, c.token);
+      await sql('database/abstract-emails-rollback.sql');
+      await sql('database/abstract-workflow-rollback.sql');
+      expect(await rows('SELECT id, status FROM ispae_2027.abstracts')).toEqual([{ id, status: 'Rejected' }]);
+      await sql('database/abstract-workflow.sql');
+      expect(await state(id)).toMatchObject({ status: 'Rejected', assignee_id: null });
+    });
+
     it('changes nothing when both files run again over live work', async () => {
       const { c, a, b } = await people();
       const { code, id } = await submit({ format: 'pdf', document: pdf('x') });
@@ -944,7 +1253,10 @@ describe.skipIf(!url)('abstract workflow', () => {
         await call('assign', { ...next, faculty: b.id }, c.token);
         await call('decide', { id: next.id, version: 2, decision, feedback: 'Because' }, b.token);
       }
-      await submit();
+      const gone = await submit(asha);
+      await call('withdraw', { ...gone, reason: 'x' }, c.token);
+      await call('extend', { id: 2, version: 3, until: '2027-09-20' }, c.token);
+      await pool.query("INSERT INTO ispae_2027.email_outbox (kind, abstract_id, remind_on) VALUES ('abstract_reminder', 2, '2027-09-07')");
       await call('invite', { name: 'Dr New', email: 'new@kape.test' }, c.token);
       await call('deactivate', { id: b.id }, c.token);
       const tables = ['abstracts', 'abstract_history', 'reviewers', 'account_events', 'review_sessions', 'email_outbox', 'paid_registrations'];
@@ -1050,11 +1362,11 @@ describe.skipIf(!url)('abstract workflow', () => {
       sendingOn();
       const ok = (reply: Promise<Reply>) => async () => expect((await reply).status).toBe(200);
       const step = (action: string, data: object, who = '') => mails(async () => ok(call(action, data, who))());
-      const [cora, deepa, alex, bala, asha] = ['cora@kape.test', 'deepa@kape.test', 'alex@kape.test', 'bala@kape.test', 'asha@example.org'];
+      const [cora, deepa, alex, bala, author] = ['cora@kape.test', 'deepa@kape.test', 'alex@kape.test', 'bala@kape.test', 'asha@example.org'];
 
       const code = randomUUID();
       expect(await step('submit', { ...entry, code })).toEqual([
-        [asha, 'We have received your abstract'],
+        [author, 'We have received your abstract'],
         [cora, 'Abstract #1 is waiting for a reviewer'], [deepa, 'Abstract #1 is waiting for a reviewer']]);
       expect(await step('submit', { ...entry, code })).toEqual([]); // The same request again.
       const id = 1;
@@ -1063,23 +1375,31 @@ describe.skipIf(!url)('abstract workflow', () => {
         [cora, 'Abstract #1 needs a new reviewer'], [deepa, 'Abstract #1 needs a new reviewer']]);
       expect(await step('assign', { id, version: 3, faculty: b.id }, c.token)).toEqual([[bala, 'Abstract #1 is waiting for your review']]);
       expect(await step('reassign', { id, version: 4, faculty: a.id }, c.token)).toEqual([[alex, 'Abstract #1 is waiting for your review']]);
-      expect(await step('decide', { id, version: 5, decision: 'Returned', feedback: 'Fix' }, a.token)).toEqual([[asha, 'Abstract #1 needs changes']]);
+      expect(await step('decide', { id, version: 5, decision: 'Returned', feedback: 'Fix' }, a.token)).toEqual([[author, 'Abstract #1 needs changes']]);
       expect(await step('revise', { ...content, code, version: 6 })).toEqual([
-        [alex, 'Abstract #1 has been revised'], [asha, 'We have received your revision']]);
-      expect(await step('decide', { id, version: 7, decision: 'Accepted (oral)' }, a.token)).toEqual([[asha, 'Abstract #1 has been accepted']]);
+        [alex, 'Abstract #1 has been revised'], [author, 'We have received your revision']]);
+      expect(await step('decide', { id, version: 7, decision: 'Accepted (oral)' }, a.token)).toEqual([[author, 'Abstract #1 has been accepted']]);
       expect(sent[0].text).toContain('oral presentation');
+      expect(sent[0].text).toContain('registered and paid by 15 September 2027');
+      expect(await step('presenter', { ...binu, code, version: 8 })).toEqual([]);
+      expect(await step('extend', { id, version: 9, until: '2027-09-20' }, c.token)).toEqual([]);
+      expect(await step('withdraw', { id, version: 10, reason: 'Private reason' }, c.token)).toEqual([[author, 'Abstract #1 has been withdrawn']]);
+      expect(sent[0].text + sent[0].html).not.toContain('Private reason');
+      expect(await step('restore', { id, version: 11 }, c.token)).toEqual([]);
+      expect((await emailList(c.token)).problems).toEqual([]); // These steps email nobody, so nothing is missing.
+      await pool.query('UPDATE ispae_2027.abstracts SET version=8; DELETE FROM ispae_2027.abstract_history WHERE version>8');
       expect(await step('reopen', { id, version: 8, reason: 'New facts' }, c.token)).toEqual([[alex, 'Abstract #1 has been reopened']]);
-      expect(await step('decide', { id, version: 9, decision: 'Accepted (e-poster)' }, a.token)).toEqual([[asha, 'Abstract #1 has been accepted']]);
+      expect(await step('decide', { id, version: 9, decision: 'Accepted (e-poster)' }, a.token)).toEqual([[author, 'Abstract #1 has been accepted']]);
       expect(sent[0].text).toContain('e-poster presentation');
       await step('reopen', { id, version: 10, reason: 'Again' }, c.token);
-      expect(await step('decide', { id, version: 11, decision: 'Rejected', feedback: 'Private reason' }, a.token)).toEqual([[asha, 'Decision on abstract #1']]);
+      expect(await step('decide', { id, version: 11, decision: 'Rejected', feedback: 'Private reason' }, a.token)).toEqual([[author, 'Decision on abstract #1']]);
       expect(sent[0].text).toContain('remarks are on the conference website');
       expect(sent[0].text + sent[0].html).not.toMatch(/Private reason|reject/i);
       await step('reopen', { id, version: 12, reason: 'Again' }, c.token);
       await step('decide', { id, version: 13, decision: 'Returned', feedback: 'Fix' }, a.token);
       await step('deactivate', { id: a.id }, c.token);
       expect(await step('revise', { ...content, code, version: 14 })).toEqual([
-        [asha, 'We have received your revision'], [cora, 'Abstract #1 needs a new reviewer'], [deepa, 'Abstract #1 needs a new reviewer']]);
+        [author, 'We have received your revision'], [cora, 'Abstract #1 needs a new reviewer'], [deepa, 'Abstract #1 needs a new reviewer']]);
       expect((await outbox()).every(row => row.status === 'sent')).toBe(true);
     }, 20000);
 
@@ -1190,9 +1510,10 @@ describe.skipIf(!url)('abstract workflow', () => {
       await call('decide', { id: first.id, version: 2, decision: 'Accepted (oral)' }, a.token);
       sent = [];
       sendingOn();
-      // One place left today. This step writes to a coordinator, but the oldest author email goes.
+      // One place left today, not a reserved one. This step writes to a coordinator, but the oldest author email goes.
       await pool.query(`INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status)
-        SELECT $1, n, 'submitted', 'Submitted' FROM generate_series(101, 99 + $2::int) n`, [first.id, ABSTRACT_DAILY_LIMIT]);
+        SELECT $1, n, CASE WHEN n > 100 + $3::int THEN 'submitted' ELSE 'accepted' END, 'Submitted' FROM generate_series(101, 99 + $2::int) n`,
+        [first.id, ABSTRACT_DAILY_LIMIT, RESERVED_FOR_DECISIONS]);
       await pool.query(`INSERT INTO ispae_2027.email_outbox (kind, history_id, status, first_attempt_at, sent_at, next_attempt_at)
         SELECT 'abstract_author', id, 'sent', now() - interval '2 hours', now() - interval '2 hours', now() - interval '2 hours'
         FROM ispae_2027.abstract_history WHERE version > 100`);
@@ -1242,13 +1563,165 @@ describe.skipIf(!url)('abstract workflow', () => {
           sent_at=sent_at - $1::interval`, [i % 2 ? '12 hours 20 minutes' : '11 hours 35 minutes']);
       }
       const days = [0, 2, 4, 6, 8].map(i => runs[i] + runs[i + 1]);
-      expect(days[0]).toBe(ABSTRACT_DAILY_LIMIT);
-      days.forEach(day => {
-        expect(day).toBeGreaterThanOrEqual(SHARED_DAILY_LIMIT / 2);
-        expect(day).toBeLessThanOrEqual(ABSTRACT_DAILY_LIMIT);
-      });
+      // Receipts only, so the reserved places stay free.
+      days.forEach(day => expect(day).toBe(ABSTRACT_DAILY_LIMIT - RESERVED_FOR_DECISIONS));
       // Every email of a day and a night together, so that the provider still takes registrations.
       runs.slice(2).forEach((_, i) => expect(runs[i] + runs[i + 1] + (i % 2 ? 0 : runs[i + 2])).toBeLessThanOrEqual(SHARED_DAILY_LIMIT));
+    }, 20000);
+
+    describe('places kept for decisions', () => {
+      /** Waiting receipts, as after a flood of submissions. */
+      const flood = async (count: number) => {
+        const { id } = await submit();
+        await pool.query(`INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status)
+          SELECT $1, n, 'submitted', 'Submitted' FROM generate_series(101, 99 + $2::int) n`, [id, count]);
+        await pool.query(`INSERT INTO ispae_2027.email_outbox (kind, history_id)
+          SELECT 'abstract_author', id FROM ispae_2027.abstract_history WHERE version > 100`);
+      };
+      /** Waiting decision emails, each about an abstract of its own. */
+      const decisions = (count: number, event: string, status: string) => pool.query(`
+        WITH made AS (INSERT INTO ispae_2027.abstracts (code_hash, title, authors, institution, email, body, status, assignee_id)
+          SELECT $2 || n, 'T', 'A', 'I', $2 || n || '@decided.test', 'B', $3, (SELECT min(id) FROM ispae_2027.reviewers WHERE role='faculty')
+          FROM generate_series(1, $1::int) n RETURNING id),
+        steps AS (INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status) SELECT id, 1, $2, $3 FROM made RETURNING id)
+        INSERT INTO ispae_2027.email_outbox (kind, history_id) SELECT 'abstract_author', id FROM steps`, [count, event, status]);
+      const decided = () => sent.filter(mail => mail.to.endsWith('@decided.test')).length;
+
+      it('let decisions, withdrawals and reminders out on the day of a flood of receipts, and a warning about a new passkey', async () => {
+        const { a } = await people();
+        await flood(150);
+        expect(await deliver(pool, settings, fast)).toBe(40);
+        expect(await deliver(pool, settings, fast)).toBe(0);
+        for (const [event, status] of [['accepted', 'Accepted (oral)'], ['returned', 'Returned'], ['rejected', 'Rejected'], ['withdrawn', 'Withdrawn']]) {
+          await decisions(4, event, status);
+        }
+        await pool.query(`INSERT INTO ispae_2027.email_outbox (kind, abstract_id, remind_on)
+          SELECT 'abstract_reminder', id, '2027-09-07' FROM ispae_2027.abstracts WHERE status='Accepted (oral)'`);
+        await pool.query(`WITH e AS (INSERT INTO ispae_2027.account_events (reviewer_id, event) VALUES ($1, 'enrolled') RETURNING id)
+          INSERT INTO ispae_2027.email_outbox (kind, account_event_id, reviewer_id) SELECT 'account_enrolled', id, $1 FROM e`, [a.id]);
+        vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-09-07T09:00:00+05:30') });
+        sent = [];
+        const count = await deliver(pool, settings, fast);
+        vi.useRealTimers();
+        // The passkey first, then 16 decisions and withdrawals, then the reminders, of which one waits.
+        expect([count, sent[0].to, decided()]).toEqual([20, 'alex@kape.test', 19]);
+        expect(sent.slice(-3).every(mail => mail.subject.includes('still needs a registered presenter'))).toBe(true);
+        await later('24 hours');
+        sent = [];
+        await deliver(pool, settings, fast);
+        expect(sent.filter(mail => mail.to === 'asha@example.org')).toHaveLength(40);
+      }, 20000);
+
+      it('stay free when many registrations come in on the same day', async () => {
+        await people();
+        await flood(100);
+        for (let i = 0; i < 30; i++) await addRegistration('ISPAE27-N' + i);
+        expect(await deliver(pool, settings, fast)).toBe(60); // 30 registrations and 30 receipts.
+        await decisions(25, 'accepted', 'Accepted (oral)');
+        expect(await deliver(pool, settings, fast)).toBe(20);
+        expect(decided()).toBe(20);
+      }, 20000);
+
+      it('do not hold up receipts once they are used, and decisions go first', async () => {
+        await people();
+        await flood(50);
+        await decisions(25, 'rejected', 'Rejected');
+        expect(await deliver(pool, settings, fast)).toBe(60);
+        expect(sent.slice(0, 25).every(mail => mail.to.endsWith('@decided.test'))).toBe(true);
+        expect(decided()).toBe(25);
+      }, 20000);
+    });
+
+    describe('after a withdrawal is taken back', () => {
+      const withdraw = (id: number, version: number, token: string) => call('withdraw', { id, version, reason: 'Wrong one' }, token);
+      const outcomeMails = { 'Accepted (oral)': 'Abstract #1 has been accepted', Returned: 'Abstract #1 needs changes', Rejected: 'Decision on abstract #1' };
+
+      it.each(Object.entries(outcomeMails))('the waiting email about "%s" still goes out, once', async (decision, subject) => {
+        const { c, a } = await people();
+        const { id } = await submit();
+        await call('assign', { id, version: 1, faculty: a.id }, c.token);
+        await deliver(pool, settings, fast);
+        await call('decide', { id, version: 2, decision, feedback: 'x' }, a.token); // Email is not set up, so it waits.
+        sendingOn();
+        const author = 'asha@example.org';
+        expect(await mails(() => withdraw(id, 3, c.token))).toEqual([[author, 'Abstract #1 has been withdrawn']]);
+        expect((await outbox()).find(row => row.version === 3)?.status).toBe('dropped');
+        expect(await mails(() => call('restore', { id, version: 4 }, c.token))).toEqual([[author, subject]]);
+        expect((await emailList(c.token)).problems).toEqual([]);
+        // It has gone out now, so a second time repeats nothing.
+        await mails(() => withdraw(id, 5, c.token));
+        expect(await mails(() => call('restore', { id, version: 6 }, c.token))).toEqual([]);
+      });
+
+      it('goes out instead of the withdrawal when both steps come before the next run', async () => {
+        const { c, a } = await people();
+        const { id } = await acceptedAbstract(c, a);
+        await withdraw(id, 3, c.token);
+        await call('restore', { id, version: 4 }, c.token);
+        await deliver(pool, settings, fast);
+        expect(sent.map(mail => mail.subject.replace('ISPAE 2027: ', ''))).toEqual(['Abstract #1 has been accepted', 'We have received your abstract']);
+      });
+
+      it('repeats an email that may have arrived with its old key, or leaves it to a person after a day', async () => {
+        const { c, a } = await people();
+        const { id } = await acceptedAbstract(c, a);
+        reply = mail => mail.subject.includes('accepted') ? 'hang up' : [200, { id: 'x' }];
+        await deliver(pool, settings, fast);
+        const { key } = sent.find(mail => mail.subject.includes('accepted'))!;
+        reply = () => [200, { id: 'x' }];
+        await withdraw(id, 3, c.token);
+        await pool.query("UPDATE ispae_2027.email_outbox SET next_attempt_at=now() WHERE status='sending'");
+        await deliver(pool, settings, fast);
+        sent = [];
+        await transaction(pool, async client => { // Try it and take it back.
+          await requeueDecision(client, id);
+          expect((await client.query("SELECT 1 FROM ispae_2027.email_outbox WHERE status='sending'")).rowCount).toBe(0); // Still withdrawn.
+        });
+        await call('restore', { id, version: 4 }, c.token);
+        await deliver(pool, settings, fast);
+        expect(sent.map(mail => mail.key)).toEqual([key]);
+
+        await pool.query("UPDATE ispae_2027.email_outbox SET status='dropped', first_attempt_at=now() - interval '30 hours' WHERE provider_id IS NOT NULL AND history_id=(SELECT id FROM ispae_2027.abstract_history WHERE event='accepted')");
+        await withdraw(id, 5, c.token);
+        await deliver(pool, settings, fast);
+        sent = [];
+        await call('restore', { id, version: 6 }, c.token);
+        await deliver(pool, settings, fast);
+        expect(sent).toEqual([]);
+        expect((await emailList(c.token)).problems).toMatchObject([{ number: id, event: 'accepted', state: 'check' }]);
+      });
+
+      it('is not lost when the server takes it at the moment of restoring', async () => {
+        const { c, a } = await people();
+        const { id } = await acceptedAbstract(c, a);
+        await withdraw(id, 3, c.token);
+        // The restore has begun but is not saved. The run must wait for it, or it would set the email aside for good.
+        let run: Promise<number> | undefined;
+        await transaction(pool, async client => {
+          await client.query("UPDATE ispae_2027.abstracts SET status='Accepted (oral)', version=5 WHERE id=$1", [id]);
+          run = deliver(pool, settings, fast);
+          await waiting(1);
+          await client.query("INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status) VALUES ($1, 5, 'restored', 'Accepted (oral)')", [id]);
+          await requeueDecision(client, id);
+        });
+        await run;
+        expect(sent.some(mail => mail.subject.includes('has been accepted'))).toBe(true);
+        expect(sent.some(mail => mail.subject.includes('withdrawn'))).toBe(false);
+      });
+
+      it('whoever has to act on the abstract is told', async () => {
+        const { c, a } = await people();
+        const { id } = await submit();
+        sendingOn();
+        await mails(async () => {});
+        await deliver(pool, settings, fast);
+        await mails(() => withdraw(id, 1, c.token));
+        expect(await mails(() => call('restore', { id, version: 2 }, c.token))).toEqual([['cora@kape.test', 'Abstract #1 is waiting for a reviewer']]);
+        expect(sent[0].text).toContain('A withdrawn abstract has been restored.');
+        await mails(() => call('assign', { id, version: 3, faculty: a.id }, c.token));
+        await mails(() => withdraw(id, 4, c.token));
+        expect(await mails(() => call('restore', { id, version: 5 }, c.token))).toEqual([['alex@kape.test', 'Abstract #1 is waiting for your review']]);
+      });
     });
 
     it('leaves room for registration emails, waiting or sent', async () => {
@@ -1347,6 +1820,251 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(sent.map(mail => mail.to)).toEqual(['asha@example.org', 'new@kape.test', 'alex@kape.test']);
     });
 
+    describe('presenter reminders', () => {
+      beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
+      afterEach(() => { vi.useRealTimers(); });
+      const at = (time: string) => vi.setSystemTime(Date.parse(time));
+      const first = '2027-09-07T09:00:00+05:30', second = '2027-09-13T09:00:00+05:30';
+      const emptyQueue = () => pool.query('DELETE FROM ispae_2027.email_outbox');
+      const reminders = () => rows("SELECT abstract_id AS id, remind_on::text AS day, status FROM ispae_2027.email_outbox WHERE kind='abstract_reminder' ORDER BY 1, 2");
+      /** The daily run itself, as Vercel calls it. */
+      async function dailyRun() {
+        const { default: cron } = await import('../api/cron/emails');
+        vi.stubEnv('CRON_SECRET', 'right');
+        sendingOn();
+        const res = { statusCode: 0, setHeader() {}, end() {} };
+        sent = [];
+        await cron({ headers: { authorization: 'Bearer right' } } as unknown as IncomingMessage, res as unknown as ServerResponse);
+        expect(res.statusCode).toBe(200);
+        return sent.map(mail => [mail.to, mail.subject.replace('ISPAE 2027: ', '')]).sort();
+      }
+
+      it('go once on each date to every accepted abstract without a paid presenter, and to no other', async () => {
+        const { c, a } = await people();
+        at('2027-09-01T00:00:00Z');
+        await unpay();
+        await pay(asha);
+        const from = (name: string) => ({ email: name + '@example.org' });
+        const nobody = await acceptedAbstract(c, a, from('nobody'));
+        const unpaid = await acceptedAbstract(c, a, from('unpaid'));
+        expect((await call('presenter', { ...unpaid, ...binu })).body.presenter_status).toBe('Registered, unpaid');
+        const paid = await acceptedAbstract(c, a, from('paid'));
+        expect((await call('presenter', { ...paid, ...asha })).body.presenter_status).toBe('Paid');
+        const gone = await acceptedAbstract(c, a, from('gone'));
+        await call('withdraw', { ...gone, reason: 'x' }, c.token);
+        const open = await acceptedAbstract(c, a, from('open'));
+        await call('reopen', { ...open, reason: 'x' }, c.token);
+        for (const decision of ['Rejected', 'Returned']) {
+          const { id, version } = await submit(from('other'));
+          await call('assign', { id, version, faculty: a.id }, c.token);
+          await call('decide', { id, version: 2, decision, feedback: 'x' }, a.token);
+        }
+        await submit(from('new'));
+        await emptyQueue();
+
+        for (const time of ['2027-09-06T23:59:59+05:30', '2027-09-16T00:00:00+05:30']) {
+          at(time);
+          expect([time, await queueReminders(pool)]).toEqual([time, 0]);
+        }
+        at('2027-09-07T00:00:00+05:30');
+        gates.abstractPortalOpen = false;
+        expect(await queueReminders(pool)).toBe(0);
+        expect(await reminders()).toEqual([]);
+        gates.abstractPortalOpen = true;
+        const together = await Promise.all([1, 2, 3].map(() => queueReminders(pool)));
+        expect(together.reduce((x, y) => x + y)).toBe(2);
+        sent = [];
+        await deliver(pool, settings, fast);
+        expect(sent.map(mail => [mail.to, mail.subject]).sort()).toEqual([
+          ['nobody@example.org', `ISPAE 2027: Abstract #${nobody.id} still needs a registered presenter`],
+          ['unpaid@example.org', `ISPAE 2027: Abstract #${unpaid.id}: the presenter’s payment is not confirmed`]]);
+        expect(sent.find(mail => mail.to === 'unpaid@example.org')!.text).not.toMatch(/confirm the presenter|must be registered/);
+        expect(JSON.stringify(sent)).not.toMatch(/Growth|Binu|Asha|ISPAE27-|Nair/);
+        expect(sent.some(mail => mail.html.includes(nobody.code) || mail.html.includes(unpaid.code))).toBe(false);
+
+        at('2027-09-07T21:00:00+05:30'); // The second run of the day.
+        expect(await queueReminders(pool)).toBe(0);
+        expect(await deliver(pool, settings, fast)).toBe(0);
+        at(second);
+        const keys = sent.map(mail => mail.key);
+        sent = [];
+        expect(await queueReminders(pool)).toBe(2);
+        await deliver(pool, settings, fast);
+        expect(sent).toHaveLength(2);
+        expect(sent.some(mail => keys.includes(mail.key))).toBe(false); // Or the provider would answer without sending.
+        expect((await reminders()).map(row => [row.id, row.day, row.status])).toEqual([nobody.id, unpaid.id].flatMap(id =>
+          [[id, '2027-09-07', 'sent'], [id, '2027-09-13', 'sent']]));
+      });
+
+      it('are dropped if the abstract no longer needs one when their turn comes', async () => {
+        const { c, a } = await people();
+        at('2027-09-01T00:00:00Z');
+        await unpay();
+        const made = [];
+        for (let i = 0; i < 5; i++) made.push(await acceptedAbstract(c, a, { email: `author${i}@example.org` }));
+        const [paying, leaving, rejected, still] = made;
+        await call('presenter', { ...paying, ...binu });
+        await emptyQueue();
+        at(first);
+        expect(await queueReminders(pool)).toBe(5);
+        await pay(binu);
+        await call('withdraw', { ...leaving, reason: 'x' }, c.token);
+        await call('reopen', { ...rejected, reason: 'x' }, c.token);
+        await call('decide', { id: rejected.id, version: 4, decision: 'Rejected', feedback: 'x' }, a.token);
+        await call('extend', { id: still.id, version: 3, until: '2027-09-20' }, c.token);
+        gates.abstractPortalOpen = false;
+        sent = [];
+        expect(await deliver(pool, settings, fast)).toBe(0);
+        gates.abstractPortalOpen = true;
+        // Still on the same day, so nothing but the payment, withdrawal or rejection can stop one.
+        await deliver(pool, settings, fast);
+        const reminded = sent.filter(mail => /still needs|payment is not confirmed/.test(mail.subject));
+        expect(reminded.map(mail => mail.to)).toEqual(['author3@example.org', 'author4@example.org']);
+        expect(reminded[0].text).toContain('registered and paid by 20 September 2027');
+        expect((await reminders()).map(row => row.status)).toEqual(['dropped', 'dropped', 'dropped', 'sent', 'sent']);
+        expect((await emailList(c.token)).problems.filter(item => item.state !== 'missing')).toEqual([]);
+      });
+
+      it('do not go out after the date of the abstract', async () => {
+        const { c, a } = await people();
+        at('2027-09-01T00:00:00Z');
+        await acceptedAbstract(c, a, { email: 'late@example.org' });
+        const { id } = await acceptedAbstract(c, a, { email: 'longer@example.org' });
+        await emptyQueue();
+        at(first);
+        await queueReminders(pool);
+        await call('extend', { id, version: 3, until: '2027-09-20' }, c.token);
+        at('2027-09-16T00:00:00+05:30');
+        sent = [];
+        await deliver(pool, settings, fast);
+        expect(sent.map(mail => mail.to)).toEqual(['longer@example.org']);
+        expect((await reminders()).map(row => row.status)).toEqual(['dropped', 'sent']);
+      });
+
+      it('are made up for after a day on which no run worked, once, but not for an abstract accepted later', async () => {
+        const { c, a } = await people();
+        at('2027-09-01T00:00:00Z');
+        const missed = await acceptedAbstract(c, a, { email: 'missed@example.org' });
+        const fresh = await acceptedAbstract(c, a, { email: 'fresh@example.org' });
+        await emptyQueue();
+        const acceptedAt = (time: string) => pool.query("UPDATE ispae_2027.abstract_history SET created_at=$2 WHERE abstract_id=$1 AND event='accepted'", [fresh.id, time]);
+        const missedMail = ['missed@example.org', `Abstract #${missed.id} still needs a registered presenter`];
+        const freshMail = ['fresh@example.org', `Abstract #${fresh.id} still needs a registered presenter`];
+        await acceptedAt('2027-09-08T00:00:00+05:30');
+        at('2027-09-09T21:00:00+05:30'); // Nothing ran on the 7th or 8th.
+        expect(await dailyRun()).toEqual([missedMail]);
+        at('2027-09-10T09:00:00+05:30');
+        expect(await dailyRun()).toEqual([]);
+        await acceptedAt('2027-09-07T23:59:59+05:30');
+        expect(await dailyRun()).toEqual([freshMail]);
+        at('2027-09-14T09:00:00+05:30'); // Nor on the 13th.
+        expect(await dailyRun()).toEqual([freshMail, missedMail]);
+        at('2027-09-15T21:00:00+05:30');
+        expect(await dailyRun()).toEqual([]);
+        expect((await reminders()).map(row => row.day)).toEqual(['2027-09-07', '2027-09-13', '2027-09-07', '2027-09-13']);
+      });
+
+      it('wait again if they were set aside while the abstract was withdrawn', async () => {
+        const { c, a } = await people();
+        at('2027-09-01T00:00:00Z');
+        const { id } = await acceptedAbstract(c, a);
+        await emptyQueue();
+        at(second);
+        await queueReminders(pool);
+        await call('withdraw', { id, version: 3, reason: 'x' }, c.token);
+        await deliver(pool, settings, fast);
+        expect((await reminders()).map(row => row.status)).toEqual(['dropped']);
+        expect(await dailyRun()).toEqual([]);
+        await call('restore', { id, version: 4 }, c.token);
+        at('2027-09-13T21:00:00+05:30');
+        expect(await dailyRun()).toEqual([['asha@example.org', `Abstract #${id} still needs a registered presenter`]]);
+        expect(await dailyRun()).toEqual([]);
+      });
+
+      it('give way to the next one if they are still waiting on its date', async () => {
+        const { c, a } = await people();
+        at('2027-09-01T00:00:00Z');
+        await acceptedAbstract(c, a);
+        await emptyQueue();
+        at(first);
+        await queueReminders(pool);
+        at(second);
+        await queueReminders(pool);
+        sent = [];
+        expect(await deliver(pool, settings, fast)).toBe(1);
+        expect((await reminders()).map(row => [row.day, row.status])).toEqual([['2027-09-07', 'dropped'], ['2027-09-13', 'sent']]);
+      });
+
+      it('wait behind registrations and decisions, but go before receipts and staff emails', async () => {
+        const { c, a } = await people();
+        at('2027-09-01T00:00:00Z');
+        const early = await acceptedAbstract(c, a, { email: 'early@example.org' });
+        await emptyQueue();
+        at(first);
+        await queueReminders(pool);
+        const next = await submit({ email: 'next@example.org' });
+        await call('assign', { ...next, faculty: a.id }, c.token);
+        const returned = await submit({ email: 'returned@example.org' });
+        await call('assign', { ...returned, faculty: a.id }, c.token);
+        await call('decide', { id: returned.id, version: 2, decision: 'Returned', feedback: 'x' }, a.token);
+        await addRegistration('ISPAE27-NEW');
+        sent = [];
+        await deliver(pool, settings, fast);
+        expect(sent.map(mail => mail.to)).toEqual(['ispae27-new@example.org', 'returned@example.org', 'early@example.org',
+          'next@example.org', 'returned@example.org', 'alex@kape.test']);
+        expect(sent[1].subject).toContain('needs changes');
+        expect(sent[2].subject).toContain(`#${early.id} still needs`);
+      });
+
+      it('are added and sent by the daily run, which goes on when they cannot be added', async () => {
+        const { c, a } = await people();
+        at('2027-09-01T00:00:00Z');
+        const { id } = await acceptedAbstract(c, a);
+        await emptyQueue();
+        at('2027-09-06T09:00:00+05:30');
+        expect(await dailyRun()).toEqual([]);
+        at(first);
+        expect(await dailyRun()).toEqual([['asha@example.org', `Abstract #${id} still needs a registered presenter`]]);
+        expect(await dailyRun()).toEqual([]);
+        // A database without the new columns.
+        await sql('database/abstract-emails-rollback.sql');
+        await addRegistration('ISPAE27-NEW');
+        at(second);
+        const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect((await dailyRun()).map(([to]) => to)).toEqual(['ispae27-new@example.org']);
+        expect(quiet.mock.calls).toEqual([['Presenter reminders could not be queued.']]);
+        quiet.mockRestore();
+      });
+
+      it('show coordinators when one was refused, who can send it again', async () => {
+        const { c, a } = await people();
+        at('2027-09-01T00:00:00Z');
+        const { id } = await acceptedAbstract(c, a);
+        await emptyQueue();
+        at(first);
+        await queueReminders(pool);
+        await pool.query("UPDATE ispae_2027.email_outbox SET status='failed', last_error='422 validation_error'");
+        const [problem, ...others] = (await emailList(c.token)).problems.filter(item => item.state !== 'missing');
+        expect(others).toEqual([]);
+        expect(problem).toMatchObject({ number: id, event: 'reminder', state: 'failed', to_author: true, recipient: 'asha@example.org' });
+        sendingOn();
+        const mailed = await mails(() => call('resend', { id: Number(problem.id) }, c.token));
+        expect(mailed).toEqual([['asha@example.org', `Abstract #${id} still needs a registered presenter`]]);
+      });
+
+      it('tell an author with a paid presenter that nothing more is needed', async () => {
+        const { c, a } = await people();
+        at('2027-08-20T00:00:00Z');
+        await acceptedAbstract(c, a, asha);
+        await emptyQueue();
+        await pool.query("INSERT INTO ispae_2027.email_outbox (kind, history_id) SELECT 'abstract_author', id FROM ispae_2027.abstract_history WHERE event='accepted'");
+        sent = [];
+        await deliver(pool, settings, fast);
+        expect(sent[0].text).toContain('Nothing more is needed.');
+        expect(sent[0].text).not.toContain('15 September');
+      });
+    });
+
     it('gives an abstract email a new key when it is retried by command line', async () => {
       await submit();
       await addRegistration('ISPAE27-NEW');
@@ -1374,13 +2092,13 @@ describe.skipIf(!url)('abstract workflow', () => {
       await pool.query(`INSERT INTO ispae_2027.email_outbox (kind, history_id, next_attempt_at)
         SELECT 'abstract_author', id, now() - interval '1 day' FROM ispae_2027.abstract_history WHERE version > 100`);
       await addRegistration('ISPAE27-NEW');
-      expect(await deliver(pool, settings, fast)).toBe(ABSTRACT_DAILY_LIMIT + 1);
+      expect(await deliver(pool, settings, fast)).toBe(ABSTRACT_DAILY_LIMIT - RESERVED_FOR_DECISIONS + 1);
       expect(sent[0].to).toBe('ispae27-new@example.org');
       await addRegistration('ISPAE27-NEXT');
       expect(await deliver(pool, settings, fast)).toBe(1);
       expect(sent.at(-1)!.to).toBe('ispae27-next@example.org');
       await later('25 hours');
-      expect(await deliver(pool, settings, fast)).toBe(6);
+      expect(await deliver(pool, settings, fast)).toBe(6 + RESERVED_FOR_DECISIONS);
     });
 
     it('shows a refused email to coordinators, who can send it again once', async () => {

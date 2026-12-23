@@ -9,8 +9,10 @@ Apply in this order, once per database, with the same database role as `DATABASE
 1. `db/schema.sql`: registrations
 2. `abstracts.sql`, then `reviewers.sql`: the first abstract tables
 3. `emails.sql`: the email queue
-4. `abstract-workflow.sql`: coordinators, faculty, assignment, history, account log. Also the list of paid registrations. Stops without changes if it finds an old “Accepted” abstract, which does not say oral or e-poster. An old “Rejected” stays rejected.
-5. `abstract-emails.sql`: abstract emails in the same queue
+4. `abstract-workflow.sql`: coordinators, faculty, assignment, history, account log. Also the presenter’s registration of each abstract and the list of paid registrations. Stops without changes if it finds an old “Accepted” abstract, which does not say oral or e-poster. An old “Rejected” stays rejected.
+5. `abstract-emails.sql`: abstract emails and presenter reminders in the same queue
+
+Files 4 and 5 have a first version from before open submission. On a database that has it, apply both again: they add what is new and keep every row.
 
 The files give up after five seconds if a table is in use. Nothing has changed then, so run the file again.
 
@@ -24,7 +26,7 @@ Keep both abstract switches closed. Apply 4 and 5 first, then deploy the new ser
 2. Export `ispae_2027.abstracts`, `abstract_history`, `reviewers`, `account_events`, `paid_registrations` and `email_outbox`.
 3. Deploy the earlier server version.
 4. Apply `abstract-emails-rollback.sql`. It removes the abstract emails and keeps every registration email.
-5. Only if the workflow itself must go: `abstract-workflow-rollback.sql`. It removes assignments, history, the account log, the list of paid registrations, and every account that was added, invited, deactivated or given a passkey since, or was ever given an abstract or changed one. Accepted abstracts must be decided again before a second migration; the file says how. The earlier version shows author names to every account, so these must not remain. It refuses to run before step 4.
+5. Only if the workflow itself must go: `abstract-workflow-rollback.sql`. It removes assignments, history, the account log, presenter links, later presenter dates, the list of paid registrations, and every account that was added, invited, deactivated or given a passkey since, or was ever given an abstract or changed one. Withdrawn abstracts become “Rejected”. Accepted abstracts must be decided again before a second migration; the file says how. The earlier version shows author names to every account, so these must not remain. It refuses to run before step 4.
 
 Never use `emails-rollback.sql` for this. It deletes the registration emails too.
 
@@ -48,7 +50,7 @@ The command needs `abstract-workflow.sql`. Before that it changes nothing and sa
 
 Coordinators invite and deactivate faculty on the Abstracts page, under **Faculty**. The code is shown once and is never emailed. The faculty member gets one email when a coordinator invites them and another when a passkey is set up, so they notice if someone else used the code. **Account log** shows every invitation, new passkey and deactivation with time and person, including those from the command line. An invitation from the command line sends no email; its passkey does.
 
-Nobody can be given an abstract that was sent from their own email address. An author who registered with a different address is not recognised.
+Nobody can be given an abstract that was sent from their own email address. An author who used a different address is not recognised.
 
 To enrol, open the Abstracts page, choose **Reviewer sign-in**, then **Use invitation**, and create a passkey. Later choose **Sign in with passkey**. Sessions last 30 minutes. A notice five minutes before the end offers to sign in again. Unsent remarks stay in the page's memory for that person, abstract and version until the page is closed or reloaded. Sign out before leaving a shared device.
 
@@ -60,7 +62,7 @@ Serve the Node handler at `/api/abstracts` on the same HTTPS origin as the websi
 
 ## Who may submit, and when
 
-Only a registration listed in `ispae_2027.paid_registrations` (registration, time, source) may send a new abstract. **Nothing fills this table yet.** The payment work must add a row when a payment is confirmed and remove it if the payment is returned. Until then every new abstract is refused, even with the switches open. Status checks and revisions do not need it.
+Anyone may submit, without registering or paying. The author types their email twice. A registration reference is optional; if one is entered, it must belong to a registration with that email. The address is not verified, so someone can submit under another person's address. The receipt email reveals it, and a coordinator can withdraw the false abstract, which frees the place.
 
 | Date, in India | Value | Setting in `src/config/event.ts` |
 |---|---|---|
@@ -68,17 +70,34 @@ Only a registration listed in `ispae_2027.paid_registrations` (registration, tim
 | Closes | 15 August 2027, 23:59:59 | `ABSTRACT_DEADLINE_ISO` |
 | Authors told by | 31 August 2027 | `ABSTRACT_NOTIFY_BY_ISO`: a reminder for coordinators, blocks nothing |
 | Last revisions | Not decided | `ABSTRACT_REVISIONS_UNTIL_ISO`: empty, no limit |
+| Presenter registered and paid by | 15 September 2027, 23:59:59 | `PRESENTER_DEADLINE_ISO`: last moment to confirm a presenter |
+| Presenter reminders | 7 and 13 September 2027, suggested | `PRESENTER_REMINDER_DATES` |
 
 The server checks the dates. A closed switch wins over them.
 
 A rejection needs remarks and is final for the author. A coordinator can reopen it with a reason, like an acceptance. One from before the migration has no faculty member, so reopening puts it under To assign.
 
+## Presenters
+
+The presenter of an accepted abstract must be registered and paid. The author confirms them under **Check status**, with the reference and email of the presenter's registration, which may be a co-author's. This can be changed until the deadline. One registration may present more than one abstract. The author's contact email never changes because of it.
+
+| Presenter status | Meaning |
+|---|---|
+| Not registered | No registration linked |
+| Registered, unpaid | Linked, but not listed in `ispae_2027.paid_registrations` |
+| Paid | Linked and listed |
+
+The status is worked out each time it is read, never stored. **Nothing fills `paid_registrations` yet** (registration, time, source). The payment work must add a row when a payment is confirmed and remove it if the payment is returned. Until then no presenter can be “Paid”, and every accepted abstract gets reminders.
+
+After the deadline nothing happens by itself. Under **Presenter not paid**, coordinators can give one abstract a later date, before the meeting, or withdraw it with a reason. Withdrawing works from any status and takes the abstract off the faculty list; the author is emailed without the reason. **Restore** gives back the earlier status and faculty member, and does not email the author about it. A decision email that had not gone out before the withdrawal still goes. Restoring ignores the limit of two abstracts. Faculty never see registration, payment or presenter status. The version number they get leaves out steps about the presenter, so it can be lower than the one in the history.
+
 ## Limits
 
 | Limit | Value | Setting |
 |---|---|---|
-| Abstracts for one registration | 2 | `ABSTRACTS_PER_REGISTRATION` in `src/config/event.ts`. Rejected ones count; `REJECTED_ABSTRACTS_COUNT` changes that |
+| Abstracts for one email address | 2 | `ABSTRACTS_PER_AUTHOR` in `src/config/event.ts`. `name+1@` and `na.me@` count as `name@`. Rejected ones count; `REJECTED_ABSTRACTS_COUNT` changes that. Withdrawn ones do not |
 | Attempts to submit in an hour from one connection | 20 | `HOURLY_ABSTRACTS` in `api/abstracts.ts` |
+| Attempts to confirm a presenter in an hour from one connection | 20 | `HOURLY_PRESENTERS` in `api/abstracts.ts` |
 | Sign-in attempts in an hour from one connection | 60 | `HOURLY_SIGN_INS` in `reviewerAuth.ts` |
 
 A hospital or conference network can count as one connection. The connection address itself is not stored.
@@ -89,7 +108,7 @@ Keep request bodies, cookies and invitation command output out of logs. Invitati
 
 Emails go out through Resend. A registration adds its "registration received" email to a queue in the same transaction, then the server tries to send it. Two daily runs (`vercel.json`, `/api/cron/emails`) send whatever is still waiting.
 
-One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times: `name+1@` and `na.me@` count as `name@`. Change both limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration: 20 lookups per connection and 10 per email address in a clock hour. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to submitting an abstract. Lookup, new abstracts and reviewer sign-in need the `form_use` table.
+One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times: `name+1@` and `na.me@` count as `name@`. Change both limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration: 20 lookups per connection and 10 per email address in a clock hour. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to a reference entered for an abstract or its presenter. Lookup, new abstracts, confirming a presenter and reviewer sign-in need the `form_use` table.
 
 ## Set up
 
@@ -97,7 +116,7 @@ One connection can register 20 people in a clock hour, so up to 40 around the tu
 2. Set these on the server: `RESEND_API_KEY`, `EMAIL_FROM` (such as `ISPAE 2027 <noreply@mail.ispae2027.com>`), `EMAIL_REPLY_TO` (the secretariat inbox), `CRON_SECRET` (a long random value) and, once the site has its own address, `SITE_URL`.
 3. Until `RESEND_API_KEY` and `EMAIL_FROM` are set, nothing is sent and emails wait in the queue.
 
-To undo the database change, apply `emails-rollback.sql`. Registrations are not affected. Lookup, new abstracts and reviewer sign-in stop working until `emails.sql` is applied again. The sending history is lost, and so is every email still waiting: applying `emails.sql` again does not bring them back or email older registrations. Run `npm run email -- status` first and send what is waiting.
+To undo the database change, apply `emails-rollback.sql`. Registrations are not affected. Lookup, new abstracts, confirming a presenter and reviewer sign-in stop working until `emails.sql` is applied again. The sending history is lost, and so is every email still waiting: applying `emails.sql` again does not bring them back or email older registrations. Run `npm run email -- status` first and send what is waiting.
 
 ## Abstract emails
 
@@ -107,7 +126,11 @@ The same queue holds them. Each step of an abstract adds its emails in the trans
 |---|---|
 | Submission | Author, every active coordinator |
 | Assignment, reassignment, reopening | The faculty member who now has it |
-| Decision | Author |
+| Decision | Author. An acceptance says by when the presenter must be registered and paid, or that nothing more is needed |
+| Presenter reminder dates | Author of each accepted abstract whose presenter is not paid |
+| Withdrawal | Author, without the reason |
+| Restoring | Whoever has to act on it: the faculty member who has it, or every active coordinator if nobody has. The author only if their decision email had not gone out yet |
+| Presenter confirmed, later date | Nobody |
 | “Cannot review” | Every active coordinator |
 | Revision | Author, and the same faculty member, or every coordinator if that person can no longer sign in |
 | Faculty invited by a coordinator | That faculty member |
@@ -115,9 +138,13 @@ The same queue holds them. Each step of an abstract adds its emails in the trans
 
 They contain the abstract number, but no title, text, names, remarks or codes. An email that is out of date when its turn comes, such as an assignment that has moved on, becomes `dropped`.
 
+The daily runs queue the reminders on their dates in India, once for each abstract and date. Later runs, up to the deadline, make up for any that are missing: when no run worked on the date, when the abstract was accepted late that day, or when a payment was taken back since. Abstracts accepted after a date do not get the reminder for it. The presenter's status is checked again just before sending. A reminder still waiting when the next one is queued is dropped, and none goes out after the abstract's date. One that was dropped while the abstract was withdrawn is queued again after restoring.
+
 The present Resend plan allows 100 emails a day. Registrations always go first. At most 60 abstract emails go out in 23 hours (`ABSTRACT_DAILY_LIMIT` in `server/email.ts`; 23, because the daily runs do not start at the same minute), and none once 80 emails of any kind have gone out or registrations are waiting for those places (`SHARED_DAILY_LIMIT`). One submission needs about five emails. **Get a larger plan and raise both limits before the submission deadline.**
 
-Every run, daily or straight after a step, takes the most important waiting email first: new passkeys, authors, invitations, assigned faculty, coordinators, and the oldest first within each. One abstract email goes out per second at most.
+Anyone can submit, so receipts alone could fill a day. Twenty of the places in both limits are therefore kept for decisions, withdrawals and presenter reminders (`RESERVED_FOR_DECISIONS`). All other emails stop at 40 a day, or earlier when many registrations come in. The notice of a new passkey may use the kept places too, because it is a warning. Submissions themselves are not limited by day.
+
+Every run, daily or straight after a step, takes the most important waiting email first: new passkeys, decisions and withdrawals, presenter reminders, receipts, invitations, assigned faculty, coordinators, and the oldest first within each. One abstract email goes out per second at most.
 
 Under **Emails** on the Abstracts page, coordinators see how many emails are waiting and since when, whether email is set up at all, and which emails were refused, are unclear or could not be put in the queue. They can send those again. They never see registration emails.
 

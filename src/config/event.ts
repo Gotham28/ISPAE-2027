@@ -45,8 +45,16 @@ export const ABSTRACT_REVISIONS_UNTIL_ISO: string = '';
 /** Authors should have their decision by then. A reminder for coordinators; it blocks nothing. */
 export const ABSTRACT_NOTIFY_BY_ISO: string = '2027-08-31T23:59:59.999+05:30';
 
-/** Abstracts allowed for one registration. */
-export const ABSTRACTS_PER_REGISTRATION: number = 2;
+/**
+ * Last moment for the presenter of an accepted abstract to be registered and paid, checked on the server when a
+ * presenter is confirmed. Coordinators can set a later date for one abstract. Nothing is withdrawn by itself.
+ */
+export const PRESENTER_DEADLINE_ISO: string = '2027-09-15T23:59:59.999+05:30';
+/** Days in India on which authors without a paid presenter are reminded. OPEN QUESTION: suggested dates, not confirmed. */
+export const PRESENTER_REMINDER_DATES: readonly string[] = ['2027-09-07', '2027-09-13'];
+
+/** Abstracts allowed for one author, counted by email address. Withdrawn ones do not count. */
+export const ABSTRACTS_PER_AUTHOR: number = 2;
 /** Whether a rejected abstract still counts towards that number. OPEN QUESTION for the organisers. */
 export const REJECTED_ABSTRACTS_COUNT: boolean = true;
 

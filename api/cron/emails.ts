@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { deliver, emailSettings } from '../../server/email.js';
+import { deliver, emailSettings, queueReminders } from '../../server/email.js';
 import { database } from '../../server/registerHandler.js';
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
@@ -14,7 +14,16 @@ async function clearCounts() {
   }
 }
 
-/** Run twice a day by Vercel (see vercel.json): sends every email that is still waiting. */
+/** Add the presenter reminders that are due, if there are any. Never stops the emails that are waiting. */
+async function addReminders() {
+  try {
+    await queueReminders(database());
+  } catch {
+    console.error('Presenter reminders could not be queued.');
+  }
+}
+
+/** Run twice a day by Vercel (see vercel.json): sends every email that is still waiting, and the reminders of the day. */
 export default async function emails(req: IncomingMessage, res: ServerResponse) {
   const answer = (status: number, payload: unknown) => {
     res.statusCode = status;
@@ -28,6 +37,7 @@ export default async function emails(req: IncomingMessage, res: ServerResponse) 
   }
   const settings = emailSettings();
   if (!settings) return answer(503, { ok: false, error: 'Email is not set up.' });
+  await addReminders();
   try {
     const sent = await deliver(database(), settings);
     const waiting = await database().query<{ status: string; count: number }>(`

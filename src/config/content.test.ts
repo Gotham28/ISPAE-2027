@@ -2,10 +2,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Tba } from '../components/Tba';
-import { abstractCategories, abstractPortalOpen, submissionSwitchOpen } from '../data/abstracts';
+import { abstractCategories, abstractPortalOpen, indianDate, indianDay, presentBy, presenterDateOver, submissionSwitchOpen } from '../data/abstracts';
 import * as conference from '../data/conference';
 import * as landing from '../data/landing';
-import { EVENT_GATES } from './event';
+import { ABSTRACT_NOTIFY_BY_ISO, ABSTRACTS_PER_AUTHOR, EVENT_GATES, PRESENTER_DEADLINE_ISO, PRESENTER_REMINDER_DATES } from './event';
 import { CONTENT_COLLECTIONS, CONTENT_REGISTRY } from './provenance';
 
 describe('gate driven public content', () => {
@@ -35,6 +35,31 @@ describe('gate driven public content', () => {
 
   it('offers the same abstract categories as the guidelines', () => {
     expect(abstractCategories).toEqual(landing.ABSTRACT_GUIDELINES.categories.map(c => `${c.code}. ${c.title}`));
+  });
+
+  it('gives presenters the date that the server uses, wherever it is published', () => {
+    const date = landing.ABSTRACT_GUIDELINES.presenterRegistration;
+    expect(date).toBe('15 September 2027');
+    expect(date).toBe(indianDate(presentBy(null)));
+    const end = Date.parse(PRESENTER_DEADLINE_ISO);
+    expect([presenterDateOver(null, end), presenterDateOver(null, end + 1)]).toEqual([false, true]);
+    const published = JSON.stringify([landing.ABSTRACT_GUIDELINES, landing.TERMS]);
+    expect(new Set(published.match(/\d+ September 2027/g))).toEqual(new Set([date]));
+    // Reminders go out after the decisions and while there is still time.
+    for (const day of PRESENTER_REMINDER_DATES) {
+      expect(day > indianDay(Date.parse(ABSTRACT_NOTIFY_BY_ISO)) && day < indianDay(end)).toBe(true);
+    }
+  });
+
+  it('says everywhere that anyone may submit, and that the presenter must be paid', () => {
+    expect(ABSTRACTS_PER_AUTHOR).toBe(2); // Written as "two" below.
+    const faq = conference.FAQ_ITEMS.find(item => item.id === 'registration-abstracts')!.answer;
+    for (const text of [landing.ABSTRACT_GUIDELINES.deadlineAndRegistration.join(' '), faq]) {
+      expect(text).toMatch(/do not need to register/);
+      expect(text).toMatch(/up to two abstracts/);
+      expect(text).toMatch(/presenter must be registered and paid/);
+    }
+    expect(JSON.stringify([landing.ABSTRACT_GUIDELINES, landing.TERMS, faq])).not.toMatch(/only (registered|paid)/i);
   });
 });
 

@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Pool, PoolClient } from 'pg';
 import { waitUntil } from '@vercel/functions';
+import { PRESENTER_REMINDER_DATES } from '../src/config/event.js';
 import type { RegistrationSummary } from '../src/config/registration.js';
-import { abstractPortalOpen, type EmailOverview, type EmailProblem } from '../src/data/abstracts.js';
+import { abstractPortalOpen, indianDay, presentBy, type EmailOverview, type EmailProblem } from '../src/data/abstracts.js';
 import { abstractEmail, registrationReceived, type AbstractNews, type EmailMessage } from './emailTemplates.js';
 
 /** Saves everything or nothing. */
@@ -99,10 +100,10 @@ export async function queueRegistrationEmail(client: PoolClient, registrationId:
 }
 
 /** Losing an email is better than losing a submission or a decision. Coordinators see that it is missing. */
-async function queueSafely(client: PoolClient, insert: string, values: unknown[]) {
+async function queueSafely(client: PoolClient, statement: string, values: unknown[]) {
   await client.query('SAVEPOINT email');
   try {
-    const result = await client.query(insert + ' ON CONFLICT DO NOTHING', values);
+    const result = await client.query(statement, values);
     await client.query('RELEASE SAVEPOINT email');
     return Boolean(result.rowCount);
   } catch {
@@ -114,7 +115,7 @@ async function queueSafely(client: PoolClient, insert: string, values: unknown[]
 
 /**
  * Add the emails for one step of an abstract to the transaction that saves the step. The history row says
- * who needs to know: the author of a receipt or decision, the faculty member who has it, or every
+ * who needs to know: the author of a receipt, decision or withdrawal, the faculty member who has it, or every
  * coordinator of this site when nobody has it. Without a site address no coordinator can sign in, so none
  * is emailed. True: call sendAbstractEmails() after the commit.
  */
@@ -122,17 +123,48 @@ export const queueAbstractEmails = (client: PoolClient, historyId: string) => qu
   INSERT INTO ispae_2027.email_outbox (kind, history_id, reviewer_id)
   SELECT who.kind, h.id, who.reviewer_id FROM ispae_2027.abstract_history h CROSS JOIN LATERAL (
     SELECT 'abstract_author' AS kind, NULL::integer AS reviewer_id
-      WHERE h.event IN ('submitted', 'resubmitted', 'accepted', 'returned', 'rejected')
+      WHERE h.event IN (${authorEvents})
     UNION ALL SELECT 'abstract_faculty', h.assignee_id WHERE h.status='With faculty'
     UNION ALL SELECT 'abstract_coordinator', r.id FROM ispae_2027.reviewers r
       WHERE h.status='Submitted' AND r.role='coordinator' AND r.active AND r.origin=$2
-  ) who WHERE h.id=$1`, [historyId, process.env.ISPAE_ORIGIN || null]);
+  ) who WHERE h.id=$1 ON CONFLICT DO NOTHING`, [historyId, process.env.ISPAE_ORIGIN || null]);
+
+/**
+ * Restoring an abstract brings its last decision back, so a decision email that was set aside while the abstract was
+ * withdrawn waits again. One that may have gone out already is repeated with its old key, or shown to the coordinators.
+ */
+export const requeueDecision = (client: PoolClient, abstractId: number) => queueSafely(client, `
+  UPDATE ispae_2027.email_outbox o
+  SET status=CASE WHEN o.first_attempt_at IS NULL THEN 'queued' ELSE 'sending' END, attempts=0, next_attempt_at=now()
+  FROM ispae_2027.abstract_history h
+  WHERE h.id=o.history_id AND h.abstract_id=$1 AND o.kind='abstract_author' AND o.status='dropped'
+    AND h.event IN ('accepted', 'returned', 'rejected') AND ${stillHolds}`, [abstractId]);
+
+/**
+ * From a reminder date in India on, queue one email for every accepted abstract whose presenter is not paid. Run by
+ * every daily run, so a date on which none could run is made up for, unless the abstract was accepted after it. One set
+ * aside since, for example while the abstract was withdrawn, waits again. Nothing is queued while the portal is closed.
+ */
+export async function queueReminders(pool: Pool) {
+  const today = indianDay(Date.now());
+  const date = PRESENTER_REMINDER_DATES.filter(day => day <= today).sort().at(-1);
+  if (!abstractPortalOpen() || !date) return 0;
+  const result = await pool.query(`
+    INSERT INTO ispae_2027.email_outbox AS o (kind, abstract_id, remind_on)
+    SELECT 'abstract_reminder', a.id, $1::date FROM ispae_2027.abstracts a
+    WHERE ${needsReminder()} AND ($1::date=$2::date OR ($1::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata' >
+      (SELECT max(h.created_at) FROM ispae_2027.abstract_history h WHERE h.abstract_id=a.id AND h.event='accepted'))
+    ON CONFLICT (abstract_id, remind_on) WHERE abstract_id IS NOT NULL
+      DO UPDATE SET status='queued', attempts=0, next_attempt_at=now() WHERE o.status='dropped' AND o.first_attempt_at IS NULL`,
+    [date, today]);
+  return result.rowCount ?? 0;
+}
 
 /** Tell a faculty member that they were invited, or that a passkey was set up in their name. Never the code. */
 export const queueAccountEmail = (client: PoolClient, eventId: string) => queueSafely(client, `
   INSERT INTO ispae_2027.email_outbox (kind, account_event_id, reviewer_id)
   SELECT 'account_' || e.event, e.id, r.id FROM ispae_2027.account_events e JOIN ispae_2027.reviewers r ON r.id=e.reviewer_id
-  WHERE e.id=$1 AND r.role='faculty' AND e.event IN ('invited', 'enrolled')`, [eventId]);
+  WHERE e.id=$1 AND r.role='faculty' AND e.event IN ('invited', 'enrolled') ON CONFLICT DO NOTHING`, [eventId]);
 
 /**
  * Call after the commit: works through the waiting abstract emails once the answer has gone out, the most
@@ -180,19 +212,52 @@ async function claim(pool: Pool, only: string | null): Promise<Due | undefined> 
 export const ABSTRACT_DAILY_LIMIT = 60;
 /** Abstract emails also stop here, counting every email of 24 hours and the registrations still waiting. */
 export const SHARED_DAILY_LIMIT = 80;
+/**
+ * Places of both limits that only decisions, withdrawals and presenter reminders may use. Anyone can submit, so
+ * receipts alone could fill a day. The notice of a new passkey may use them too: it is a warning.
+ */
+export const RESERVED_FOR_DECISIONS = 20;
+
+/** An email with a step `h` that the reserved places are for. For queries on `email_outbox o`. */
+const isDecision = `(o.kind='abstract_reminder' OR o.kind='abstract_author' AND h.event IN ('accepted', 'returned', 'rejected', 'withdrawn'))`;
+
+/** Steps that the author hears of. */
+const authorEvents = "'submitted', 'resubmitted', 'accepted', 'returned', 'rejected', 'withdrawn'";
+
+/** The presenter of abstract `a` has a confirmed payment. */
+const paid = 'EXISTS (SELECT 1 FROM ispae_2027.paid_registrations p WHERE p.registration_id=a.registration_id)';
+/** Abstract `a` is accepted, its presenter is not paid, and there is still time. Uses the server's clock, like the dates of the portal. */
+const needsReminder = () => `(a.status LIKE 'Accepted%' AND NOT ${paid}
+  AND to_timestamp(${Date.now() / 1000}) <= coalesce(a.present_by, ${presenterDeadline()}))`;
+/** The date for everyone, from our own configuration. One that cannot be read is over. */
+const presenterDeadline = () => {
+  const time = Date.parse(presentBy(null));
+  return Number.isNaN(time) ? "'-infinity'::timestamptz" : `to_timestamp(${time / 1000})`;
+};
 
 /** What an abstract or account email is about. For queries on `email_outbox o`. */
 const subject = `LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id
-  LEFT JOIN ispae_2027.abstracts a ON a.id=h.abstract_id
+  LEFT JOIN ispae_2027.abstracts a ON a.id=coalesce(h.abstract_id, o.abstract_id)
   LEFT JOIN ispae_2027.account_events e ON e.id=o.account_event_id
   LEFT JOIN ispae_2027.reviewers r ON r.id=o.reviewer_id`;
 
 /**
- * Whether an email still says something true. Every change raises the version, so for staff, and for a
- * decision, only the present version counts. The receipt of a submission and the notice of a new passkey stay true.
+ * The step `h` still holds: nothing came after it but a presenter or a later date for one, which change no decision, or a
+ * withdrawal that was taken back. The withdrawal itself no longer holds once the abstract is restored.
  */
-const upToDate = `CASE o.kind
-  WHEN 'abstract_author' THEN h.event IN ('submitted', 'resubmitted') OR h.version=a.version
+const stillHolds = `NOT EXISTS (SELECT 1 FROM ispae_2027.abstract_history newer
+  WHERE newer.abstract_id=h.abstract_id AND newer.version > h.version AND newer.event NOT IN ('presenter', 'extended')
+    AND (h.event='withdrawn' OR newer.event<>'restored' AND NOT (newer.event='withdrawn' AND EXISTS (
+      SELECT 1 FROM ispae_2027.abstract_history back WHERE back.abstract_id=h.abstract_id AND back.version > newer.version AND back.event='restored'))))`;
+
+/**
+ * Whether an email still says something true. Every change raises the version, so for staff only the present version
+ * counts, and for a decision the last one. The receipt of a submission and the notice of a new passkey stay true.
+ */
+const upToDate = () => `CASE o.kind
+  WHEN 'abstract_author' THEN h.event IN ('submitted', 'resubmitted') OR ${stillHolds}
+  WHEN 'abstract_reminder' THEN ${needsReminder()} AND NOT EXISTS (
+    SELECT 1 FROM ispae_2027.email_outbox newer WHERE newer.abstract_id=o.abstract_id AND newer.remind_on > o.remind_on)
   WHEN 'abstract_faculty' THEN r.active AND r.role='faculty' AND a.assignee_id=r.id AND h.version=a.version
   WHEN 'abstract_coordinator' THEN r.active AND r.role='coordinator' AND h.version=a.version
   WHEN 'account_enrolled' THEN true
@@ -212,10 +277,10 @@ interface DueAbstract extends AbstractNews {
 }
 
 /**
- * As claim(), for abstract emails, in one order for every run: a new passkey (a security notice), authors,
- * faculty, coordinators, and the oldest first. Within the daily limits. 'busy': another email is on its way,
- * or went out less than `pauseMs` ago. Abstract emails go one at a time, whichever run sends them, and leave
- * room in the provider's limit per second for registrations.
+ * As claim(), for abstract emails, in one order for every run: a new passkey (a security notice), decisions,
+ * presenter reminders, receipts, invitations, faculty, coordinators, and the oldest first. Within the daily limits.
+ * 'busy': another email is on its way, or went out less than `pauseMs` ago. Abstract emails go one at a time,
+ * whichever run sends them, and leave room in the provider's limit per second for registrations.
  */
 async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract | 'busy' | undefined> {
   return transaction(pool, async client => {
@@ -231,29 +296,48 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
     const claimed = await client.query<{ id: string; maybeSent: boolean }>(`
       WITH used AS (
         SELECT count(*) FILTER (WHERE kind <> 'registration_received' AND used_at > now() - interval '23 hours') AS abstracts,
+          count(*) FILTER (WHERE kind <> 'registration_received' AND NOT decision AND used_at > now() - interval '23 hours') AS others,
+          count(*) FILTER (WHERE decision AND used_at > now() - interval '24 hours') AS decisions,
           count(*) FILTER (WHERE used_at > now() - interval '24 hours'
             OR kind='registration_received' AND status IN ('queued', 'sending')) AS everything
-        FROM (SELECT kind, status, greatest(first_attempt_at, sent_at) AS used_at FROM ispae_2027.email_outbox) all_emails
+        FROM (SELECT o.kind, o.status, greatest(o.first_attempt_at, o.sent_at) AS used_at, ${isDecision} AS decision
+          FROM ispae_2027.email_outbox o LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id) all_emails
       ), due AS (
-        SELECT id, first_attempt_at IS NOT NULL AS maybe_sent FROM ispae_2027.email_outbox, used
-        WHERE kind <> 'registration_received' AND status IN ('queued', 'sending') AND due_at <= now()
+        SELECT o.id, o.first_attempt_at IS NOT NULL AS maybe_sent
+        FROM used CROSS JOIN ispae_2027.email_outbox o LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id
+        WHERE o.kind <> 'registration_received' AND o.status IN ('queued', 'sending') AND o.due_at <= now()
           -- An email that may have been sent is already counted.
-          AND (first_attempt_at IS NOT NULL OR used.abstracts < $1 AND used.everything < $2)
+          AND (o.first_attempt_at IS NOT NULL OR used.abstracts < $1 AND used.everything < $2
+            -- The others leave the reserved places free, in both limits.
+            AND (${isDecision} OR o.kind='account_enrolled'
+              OR used.others < $1 - $3::int AND used.everything + greatest(0, $3::int - used.decisions) < $2))
         -- Emails tried before come last here too.
-        ORDER BY attempts > 0, array_position(ARRAY['account_enrolled', 'abstract_author', 'account_invited', 'abstract_faculty', 'abstract_coordinator'], kind), id
-        LIMIT 1 FOR UPDATE OF email_outbox SKIP LOCKED
+        ORDER BY o.attempts > 0, CASE WHEN o.kind='account_enrolled' THEN 0 WHEN o.kind='abstract_reminder' THEN 2 WHEN ${isDecision} THEN 1
+          ELSE 2 + array_position(ARRAY['abstract_author', 'account_invited', 'abstract_faculty', 'abstract_coordinator'], o.kind) END, o.id
+        LIMIT 1 FOR UPDATE OF o SKIP LOCKED
       )
       UPDATE ispae_2027.email_outbox o
       SET status='sending', attempts=o.attempts+1, first_attempt_at=coalesce(o.first_attempt_at, now()),
           next_attempt_at=now() + interval '5 minutes'
       FROM due WHERE o.id=due.id RETURNING o.id, due.maybe_sent AS "maybeSent"`,
-      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT]);
+      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT, RESERVED_FOR_DECISIONS]);
     if (!claimed.rowCount) return undefined;
+    const { id, maybeSent } = claimed.rows[0];
+    // A restore waits for this, or this waits for the restore. Otherwise it could miss an email that is set aside below.
+    await client.query(`SELECT 1 FROM ispae_2027.abstracts WHERE id=(SELECT coalesce(o.abstract_id, h.abstract_id)
+      FROM ispae_2027.email_outbox o LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id WHERE o.id=$1) FOR SHARE`, [id]);
     const details = await client.query<Omit<DueAbstract, 'maybeSent'>>(`
       SELECT o.id, o.attempts, o.resends, o.kind, a.id AS number, h.event, h.status, coalesce(r.email, a.email) AS email, r.origin,
-        coalesce(a.code_hash || ' ' || h.version, e.id || ' ' || extract(epoch FROM e.created_at)) AS about, ${upToDate} AS "upToDate"
-      FROM ispae_2027.email_outbox o ${subject} WHERE o.id=$1`, [claimed.rows[0].id]);
-    return { ...details.rows[0], maybeSent: claimed.rows[0].maybeSent };
+        ${paid} AS paid, a.registration_id IS NOT NULL AS linked, a.present_by AS "presentBy",
+        coalesce(a.code_hash || ' ' || h.version, a.code_hash || ' reminder ' || o.remind_on, e.id || ' ' || extract(epoch FROM e.created_at)) AS about,
+        ${upToDate()} AS "upToDate"
+      FROM ispae_2027.email_outbox o ${subject} WHERE o.id=$1`, [id]);
+    if (!details.rows[0].upToDate) {
+      await client.query(`
+        UPDATE ispae_2027.email_outbox SET status='dropped', last_error=NULL,
+          first_attempt_at=CASE WHEN $2 THEN first_attempt_at END WHERE id=$1`, [id, maybeSent]);
+    }
+    return { ...details.rows[0], maybeSent };
   });
 }
 
@@ -307,7 +391,7 @@ async function next(pool: Pool, settings: EmailSettings, { only, abstractsOnly, 
   while (abstracts) {
     const due = await claimAbstract(pool, pauseMs);
     if (!due || due === 'busy') return due;
-    if (due.upToDate) {
+    if (due.upToDate) { // If not, it has been set aside, and the next one is taken.
       return {
         ...due, to: due.email,
         message: abstractEmail(due, settings.site, due.origin ?? settings.site, canReply),
@@ -315,9 +399,6 @@ async function next(pool: Pool, settings: EmailSettings, { only, abstractsOnly, 
         key: 'ispae-2027-abstract-' + digest([due.about, due.kind, due.email, due.resends].join(' ')),
       };
     }
-    await pool.query(`
-      UPDATE ispae_2027.email_outbox SET status='dropped', last_error=NULL,
-        first_attempt_at=CASE WHEN $2 THEN first_attempt_at END WHERE id=$1`, [due.id, due.maybeSent]);
   }
   return undefined;
 }
@@ -397,16 +478,18 @@ export async function abstractEmailOverview(pool: Pool): Promise<EmailOverview> 
   try {
     const problems = await pool.query<EmailProblem>(`
       SELECT * FROM (
-        SELECT o.id, a.id AS number, coalesce(h.event, e.event) AS event, coalesce(nullif(r.name, ''), r.email, a.email) AS recipient,
-          o.kind='abstract_author' AS to_author, o.last_error AS reason, o.created_at,
+        SELECT o.id, a.id AS number, coalesce(h.event, e.event, 'reminder') AS event, coalesce(nullif(r.name, ''), r.email, a.email) AS recipient,
+          o.kind IN ('abstract_author', 'abstract_reminder') AS to_author, o.last_error AS reason, o.created_at,
           CASE WHEN o.status IN ('failed', 'check') THEN o.status ELSE 'retrying' END AS state
         FROM ispae_2027.email_outbox o ${subject}
-        WHERE o.kind <> 'registration_received' AND ${upToDate}
+        WHERE o.kind <> 'registration_received' AND ${upToDate()}
           AND (o.status IN ('failed', 'check') OR o.status IN ('queued', 'sending') AND o.last_error IS NOT NULL)
         UNION ALL
         SELECT h.id, a.id, h.event, NULL, false, NULL, h.created_at, 'missing'
         FROM ispae_2027.abstract_history h JOIN ispae_2027.abstracts a ON a.id=h.abstract_id
-        WHERE h.event <> 'imported' AND (h.version=a.version OR h.event IN ('submitted', 'resubmitted'))
+        -- Some steps email nobody, such as a new presenter.
+        WHERE h.event <> 'imported' AND (h.event IN (${authorEvents}) OR h.status IN ('With faculty', 'Submitted'))
+          AND (${stillHolds} OR h.event IN ('submitted', 'resubmitted'))
           AND NOT EXISTS (SELECT 1 FROM ispae_2027.email_outbox o WHERE o.history_id=h.id)
         UNION ALL
         SELECT e.id, NULL, e.event, coalesce(nullif(r.name, ''), r.email), false, NULL, e.created_at, 'missing'
@@ -417,10 +500,10 @@ export async function abstractEmailOverview(pool: Pool): Promise<EmailOverview> 
       ) problem ORDER BY state='retrying', created_at DESC LIMIT 200`);
     const waiting = await pool.query<{ count: number; since: string | null }>(`
       SELECT count(*)::int AS count, min(o.created_at) AS since FROM ispae_2027.email_outbox o ${subject}
-      WHERE o.kind <> 'registration_received' AND o.status IN ('queued', 'sending') AND o.last_error IS NULL AND ${upToDate}`);
-    return { on, limit: ABSTRACT_DAILY_LIMIT, waiting: waiting.rows[0].count, since: waiting.rows[0].since, problems: problems.rows };
+      WHERE o.kind <> 'registration_received' AND o.status IN ('queued', 'sending') AND o.last_error IS NULL AND ${upToDate()}`);
+    return { on, limit: ABSTRACT_DAILY_LIMIT, reserved: RESERVED_FOR_DECISIONS, waiting: waiting.rows[0].count, since: waiting.rows[0].since, problems: problems.rows };
   } catch (error) {
-    if (notMigrated(error)) return { on: false, limit: ABSTRACT_DAILY_LIMIT, waiting: 0, since: null, problems: [] };
+    if (notMigrated(error)) return { on: false, limit: ABSTRACT_DAILY_LIMIT, reserved: RESERVED_FOR_DECISIONS, waiting: 0, since: null, problems: [] };
     throw error;
   }
 }

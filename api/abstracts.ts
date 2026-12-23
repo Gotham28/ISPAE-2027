@@ -3,15 +3,15 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { RequestError, reviewerAccess, type Staff } from '../database/reviewerAuth.js';
 import { Pool } from 'pg';
 import {
-  abstractByCode, abstractDocument, assignAbstract, coordinatorList, coordinatorOpen, deactivateFaculty, decideAbstract,
-  facultyList, facultyOpen, facultyOverview, handBackAbstract, inviteFaculty, reopenAbstract, reviseAbstract, submitAbstract,
-  type AbstractContent,
+  abstractByCode, abstractDocument, assignAbstract, confirmPresenter, coordinatorList, coordinatorOpen, deactivateFaculty, decideAbstract,
+  extendPresenterDate, facultyList, facultyOpen, facultyOverview, handBackAbstract, inviteFaculty, reopenAbstract, restoreAbstract,
+  reviseAbstract, submitAbstract, withdrawAbstract, type AbstractContent,
 } from '../server/abstractWorkflow.js';
 import { abstractEmailOverview, queueMissingEmails, resendAbstractEmail } from '../server/email.js';
-import { connection, countUse } from '../server/registerHandler.js';
+import { connection, countUse, PLAIN_EMAIL } from '../server/registerHandler.js';
 import {
   abstractCategories, abstractPortalOpen, acceptsNewAbstracts, acceptsRevisions, closedMessage, countWords, decisions, declarations,
-  maxDocumentBytes, needsRemarks, presentationFormats, submissionSwitchOpen, submissionWindow, WORD_LIMIT, type Role,
+  extendedDate, indianDate, maxDocumentBytes, presentBy, needsRemarks, presentationFormats, submissionSwitchOpen, submissionWindow, WORD_LIMIT, type Role,
 } from '../src/data/abstracts.js';
 
 let db: Pool | undefined;
@@ -88,18 +88,32 @@ function content(data: Fields): AbstractContent {
 
 /** Attempts to submit from one connection in an hour. Hospitals and mobile networks share addresses. */
 const HOURLY_ABSTRACTS = 20;
+/** Attempts to confirm a presenter from one connection in an hour. */
+const HOURLY_PRESENTERS = 20;
 
 async function submit(pool: Pool, data: Fields, req: IncomingMessage) {
   if (!acceptsNewAbstracts()) throw new RequestError(closedMessage(submissionSwitchOpen() ? submissionWindow() : 'open'), 403);
   const code = authorCode(data.code);
-  const [reference, email] = [field(data.reference, 64), field(data.email, 254)];
+  const reference = field(data.reference ?? '', 64, false);
+  const email = field(data.email, 254).toLowerCase();
+  if (!PLAIN_EMAIL.test(email)) throw new RequestError('Enter one valid email address.');
   const sent = content(data);
   // Without a count nothing is accepted: references must not be open to guessing.
-  // No count per email address: a stranger could use it up and keep a delegate out on the last day.
   if (await countUse('abstract from', connection(req), pool) > HOURLY_ABSTRACTS) {
     throw new RequestError('Too many attempts from this connection. Please try again in an hour.', 429);
   }
   return submitAbstract(pool, code, reference, email, sent);
+}
+
+async function presenter(pool: Pool, data: Fields, req: IncomingMessage) {
+  const code = authorCode(data.code);
+  const version = whole(data.version, 'Check the latest status.');
+  const [reference, email] = [field(data.reference, 64), field(data.email, 254)];
+  // As for submitting: without a count, references would be open to guessing.
+  if (await countUse('presenter from', connection(req), pool) > HOURLY_PRESENTERS) {
+    throw new RequestError('Too many attempts from this connection. Please try again in an hour.', 429);
+  }
+  return confirmPresenter(pool, code, version, reference, email);
 }
 
 /** Actions for the holder of a private tracking code. Undefined: not an author action. */
@@ -112,6 +126,8 @@ function author(pool: Pool, data: Fields, req: IncomingMessage) {
       return reviseAbstract(pool, authorCode(data.code), whole(data.version, 'Check the latest status.'), content(data));
     case 'status':
       return abstractByCode(pool, authorCode(data.code));
+    case 'presenter':
+      return presenter(pool, data, req);
   }
 }
 
@@ -153,6 +169,21 @@ function staffAction(pool: Pool, staff: Staff, data: Fields): Promise<unknown> {
       const reason = field(data.reason ?? '', 1000, false);
       if (!reason) throw new RequestError('Write a reason for reopening.');
       return reopenAbstract(pool, staff, whole(data.id), whole(data.version), reason);
+    }
+    case 'withdraw': {
+      only('coordinator', staff);
+      const reason = field(data.reason ?? '', 1000, false);
+      if (!reason) throw new RequestError('Write a reason for withdrawing.');
+      return withdrawAbstract(pool, staff, whole(data.id), whole(data.version), reason);
+    }
+    case 'restore':
+      only('coordinator', staff);
+      return restoreAbstract(pool, staff, whole(data.id), whole(data.version));
+    case 'extend': {
+      only('coordinator', staff);
+      const until = extendedDate(field(data.until, 10));
+      if (!until) throw new RequestError(`Choose a day from today on, after ${indianDate(presentBy(null))} and before the meeting.`);
+      return extendPresenterDate(pool, staff, whole(data.id), whole(data.version), until);
     }
     case 'download':
       only('coordinator', staff);
@@ -230,7 +261,7 @@ export default async function abstracts(req: IncomingMessage, res: ServerRespons
   try {
     const pool = database();
     if (req.method === 'GET') {
-      if (pool) await pool.query('SELECT assignee_id FROM ispae_2027.abstracts LIMIT 0');
+      if (pool) await pool.query('SELECT present_by FROM ispae_2027.abstracts LIMIT 0');
       res.end(JSON.stringify({ available: Boolean(pool), submissions: Boolean(pool) && acceptsNewAbstracts(),
         window: submissionSwitchOpen() ? submissionWindow() : undefined, preview: process.env.ISPAE_PREVIEW === 'true' }));
       return;

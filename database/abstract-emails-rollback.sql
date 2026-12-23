@@ -16,6 +16,8 @@ ALTER TABLE ispae_2027.email_outbox
   DROP COLUMN history_id, -- Takes the index email_outbox_abstract_once with it.
   DROP COLUMN account_event_id, -- And this one email_outbox_account_once.
   DROP COLUMN reviewer_id,
+  DROP COLUMN IF EXISTS abstract_id, -- And this one email_outbox_reminder_once.
+  DROP COLUMN IF EXISTS remind_on,
   DROP COLUMN due_at,
   DROP COLUMN resends,
   ALTER COLUMN registration_id SET NOT NULL,

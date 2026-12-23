@@ -220,6 +220,11 @@
 .desk-pair small { display: block; margin-top: 6px; color: var(--muted); }
 .desk-actions { margin-top: 18px; }
 .abs-contact { margin-bottom: 18px; }
+.abs-presenter { display: grid; justify-items: start; gap: 12px; margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); }
+.abs-presenter h3 { font: 600 24px/1.2 var(--font-display); color: var(--foreground); }
+.abs-presenter > :is(form, details) { width: 100%; }
+.abs-presenter summary { min-height: 32px; margin-bottom: 8px; font-weight: 600; cursor: pointer; }
+.abs-presenter summary:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .abstract-declarations { border: 0; padding: 0; min-width: 0; }
 .abstract-declarations legend { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
 .abstract-declarations label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 6px 0; font-size: 15px; font-weight: 400; }
