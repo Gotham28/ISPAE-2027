@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { EVENT_2027 } from '../data/conference';
+import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
 import type { PageView } from './Header';
 import { REGISTER_CTA_LABEL } from '../data/landing';
 import { MotionPreference } from './MotionToggle';
@@ -83,7 +83,11 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
               <span>Kovalam &amp; Poovar, Keralam</span>
             </li>
             <li>
-              <span>Secretariat contacts to be announced</span>
+              <address style={{ fontStyle: 'normal' }}>
+                <strong>Organising Secretary</strong><br />
+                {SECRETARIAT_CONTACT.secretary}<br />
+                {SECRETARIAT_CONTACT.address}
+              </address>
             </li>
           </ul>
         </div>

@@ -239,7 +239,8 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
         WHERE kind <> 'registration_received' AND status IN ('queued', 'sending') AND due_at <= now()
           -- An email that may have been sent is already counted.
           AND (first_attempt_at IS NOT NULL OR used.abstracts < $1 AND used.everything < $2)
-        ORDER BY array_position(ARRAY['account_enrolled', 'abstract_author', 'account_invited', 'abstract_faculty', 'abstract_coordinator'], kind), id
+        -- Emails tried before come last here too.
+        ORDER BY attempts > 0, array_position(ARRAY['account_enrolled', 'abstract_author', 'account_invited', 'abstract_faculty', 'abstract_coordinator'], kind), id
         LIMIT 1 FOR UPDATE OF email_outbox SKIP LOCKED
       )
       UPDATE ispae_2027.email_outbox o

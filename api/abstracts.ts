@@ -86,10 +86,8 @@ function content(data: Fields): AbstractContent {
   };
 }
 
-/** New abstracts from one connection in an hour. Hospitals and mobile networks share addresses. */
+/** Attempts to submit from one connection in an hour. Hospitals and mobile networks share addresses. */
 const HOURLY_ABSTRACTS = 20;
-/** Attempts for one registered email address in an hour. */
-const HOURLY_PER_EMAIL = 10;
 
 async function submit(pool: Pool, data: Fields, req: IncomingMessage) {
   if (!acceptsNewAbstracts()) throw new RequestError(closedMessage(submissionSwitchOpen() ? submissionWindow() : 'open'), 403);
@@ -97,9 +95,9 @@ async function submit(pool: Pool, data: Fields, req: IncomingMessage) {
   const [reference, email] = [field(data.reference, 64), field(data.email, 254)];
   const sent = content(data);
   // Without a count nothing is accepted: references must not be open to guessing.
-  if (await countUse('abstract from', connection(req), pool) > HOURLY_ABSTRACTS
-    || await countUse('abstract of', email.toLowerCase(), pool) > HOURLY_PER_EMAIL) {
-    throw new RequestError('Too many attempts to submit. Please try again in an hour.', 429);
+  // No count per email address: a stranger could use it up and keep a delegate out on the last day.
+  if (await countUse('abstract from', connection(req), pool) > HOURLY_ABSTRACTS) {
+    throw new RequestError('Too many attempts from this connection. Please try again in an hour.', 429);
   }
   return submitAbstract(pool, code, reference, email, sent);
 }

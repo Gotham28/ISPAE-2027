@@ -2,10 +2,12 @@
 -- the previous application first.
 -- LOST: assignments, the whole history, the account log, registration links, oral or e-poster outcomes,
 -- the list of paid registrations (the payments themselves are not here), and
--- every account added, deactivated, given an abstract or used for a change since the migration.
+-- every account added, invited, deactivated, given a passkey, given an abstract or used for a change since the migration.
 -- Export abstracts, abstract_history, account_events, paid_registrations and reviewers first.
 -- Kept: every abstract with its latest text and remarks, and accounts from before the migration that were never used in it.
 -- Apply abstract-emails-rollback.sql first if abstract-emails.sql was applied.
+-- Both kinds of acceptance become "Accepted", and abstract-workflow.sql stops at those. To migrate again, first take
+-- each outcome from the exported history, set those rows to "Submitted" and let faculty record the decision again.
 -- Running it twice fails without changing anything.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -19,7 +21,8 @@ CREATE TEMP TABLE leaving ON COMMIT DROP AS
   UNION SELECT assignee_id FROM ispae_2027.abstracts
   UNION SELECT assignee_id FROM ispae_2027.abstract_history
   UNION SELECT actor_id FROM ispae_2027.abstract_history
-  UNION SELECT actor_id FROM ispae_2027.account_events WHERE event <> 'enrolled';
+  UNION SELECT actor_id FROM ispae_2027.account_events WHERE event <> 'enrolled'
+  UNION SELECT reviewer_id FROM ispae_2027.account_events;
 
 DROP TABLE ispae_2027.abstract_history, ispae_2027.account_events, ispae_2027.paid_registrations;
 

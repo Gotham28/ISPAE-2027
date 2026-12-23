@@ -1,4 +1,4 @@
-import { EVENT_FACTS } from '../config/event';
+import { EVENT_FACTS } from '../config/event.js';
 
 // Date wording derived from EVENT_FACTS, so no date is typed twice in this file.
 /** "12–15 October 2027" → "12–15 October" */
@@ -193,6 +193,8 @@ export const DOWNLOADS_LIST = [
 ];
 
 export const SECRETARIAT_CONTACT = {
+  secretary: 'Dr Veena V Nair',
+  address: 'IRIS Hospital, Malayil Centre, Chenthi, Pongummoodu, Thiruvananthapuram, Kerala 695011',
   host2027: {
     heading: '2027 Host Organizations',
     line1: 'KAPE & IAP TVM (Thiruvananthapuram, Keralam)',

@@ -10,6 +10,7 @@
 }
 
 /* ---------- Fly-in entrances (armed by useFlyIn, so content shows without scripting) ---------- */
+.abs-page { overflow-x: clip; }
 .fly-armed [data-fly] {
   opacity: 0;
   transform: translateY(34px);
@@ -106,7 +107,7 @@
 /* ---------- Cards ---------- */
 .abs-pair, .abs-structure { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .abs-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.abs-categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 18px; }
+.abs-categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 18px; }
 .abs-card {
   padding: 22px 24px;
   border-radius: 16px;

@@ -18,7 +18,12 @@ if (!process.env.DATABASE_URL || new URL(origin).origin !== origin ||
   console.error('Check DATABASE_URL and ISPAE_ORIGIN.');
   process.exit(1);
 }
-const target = new URL(process.env.DATABASE_URL);
+// Never let the error of a mistyped address out: it repeats the whole address, with the password.
+const target = URL.canParse(process.env.DATABASE_URL) ? new URL(process.env.DATABASE_URL) : null;
+if (!target) {
+  console.error('DATABASE_URL is not a valid address. Special characters in the password must be percent-encoded.');
+  process.exit(1);
+}
 console.log('Database:', target.hostname + target.pathname, '· Website:', origin);
 const db = new Client({ connectionString: process.env.DATABASE_URL });
 const log = (id, event) => db.query('INSERT INTO ispae_2027.account_events (reviewer_id, event) VALUES ($1, $2)', [id, event]);
@@ -47,6 +52,7 @@ try {
     }
   } else if (action === 'revoke') {
     // Deactivate, never delete: the history keeps the person's name.
+    let open = [];
     const result = await db.query(`
       UPDATE ispae_2027.reviewers
       SET active=false, credential_id=NULL, public_key=NULL, counter=0, invite_hash=NULL, invite_until=NULL
@@ -55,9 +61,13 @@ try {
       // A statement of its own, so that it also sees a sign-in that the update had to wait for.
       await endSessions(result.rows[0].id);
       await log(result.rows[0].id, 'deactivated');
+      open = (await db.query(`
+        SELECT DISTINCT r.email FROM ispae_2027.account_events e JOIN ispae_2027.reviewers r ON r.id=e.reviewer_id
+        WHERE e.actor_id=$1 AND e.event='invited' AND r.active AND r.invite_until > now() ORDER BY 1`, [result.rows[0].id])).rows;
     }
     await db.query('COMMIT');
     console.log(result.rowCount ? 'Access, passkey, invitation and sessions ended.' : 'No active account with this email.');
+    if (open.length) console.log('Unused invitations this person made. They know the codes, so invite these people again for new ones:', open.map(row => row.email).join(', '));
   } else {
     const people = await db.query(`
       SELECT origin AS website, role, name, email, CASE WHEN NOT active THEN 'deactivated' WHEN credential_id IS NOT NULL THEN 'passkey'
@@ -67,8 +77,9 @@ try {
   }
   const stranded = await db.query('SELECT count(*)::int AS n FROM ispae_2027.reviewers WHERE active AND origin<>$1', [origin]);
   if (stranded.rows[0].n) console.log(`${stranded.rows[0].n} active accounts belong to another web address and cannot sign in at ${origin}. Invite them again there.`);
-} catch {
-  console.error('Unable to manage accounts. Check the database connection and schema.');
+} catch (error) {
+  console.error(['42703', '42P01'].includes(error?.code) ? 'This database does not have abstract-workflow.sql yet. Nothing was changed.'
+    : 'Unable to manage accounts. Check the database connection and schema.');
   process.exitCode = 1;
 } finally {
   await db.end();

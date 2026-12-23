@@ -16,6 +16,19 @@ describe('gate driven public content', () => {
     expect(submissionSwitchOpen()).toBe(EVENT_GATES.abstractPortalOpen && EVENT_GATES.abstractSubmissionsOpen);
   });
 
+  it('takes no abstracts while the portal is closed, whatever the other switch says', () => {
+    const gates = EVENT_GATES as { abstractPortalOpen: boolean; abstractSubmissionsOpen: boolean };
+    const before = { ...gates };
+    try {
+      Object.assign(gates, { abstractPortalOpen: false, abstractSubmissionsOpen: true });
+      expect(submissionSwitchOpen()).toBe(false);
+      gates.abstractPortalOpen = true;
+      expect(submissionSwitchOpen()).toBe(true);
+    } finally {
+      Object.assign(gates, before);
+    }
+  });
+
   it('keeps the abstract portal and new submissions closed until the opening step', () => {
     expect(EVENT_GATES).toMatchObject({ abstractPortalOpen: false, abstractSubmissionsOpen: false });
   });

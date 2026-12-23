@@ -54,10 +54,10 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
           </div>
 
           <div className="portrait-card" style={{ padding: '20px 24px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Secretariat contact</h3>
-            <span className="meta-subline">To be announced</span>
+            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Organising Secretary</h3>
+            <span className="meta-subline">{SECRETARIAT_CONTACT.secretary}</span>
             <p style={{ marginTop: '8px', fontSize: '15px', color: 'var(--muted)' }}>
-              Secretariat contact details will be announced.
+              {SECRETARIAT_CONTACT.address}
             </p>
           </div>
         </div>

@@ -87,7 +87,7 @@ async function eligibleRegistration(client: PoolClient, reference: string, email
     [reference.toUpperCase(), email.toLowerCase()]);
   // Imported registrations have numbered references that anyone could guess, so they need a new one first.
   if (!result.rowCount || !RANDOM_REFERENCE.test(reference.toUpperCase())) {
-    throw new RequestError('No registration matches this reference and email. Use both exactly as in your registration.', 403);
+    throw new RequestError('No registration matches this reference and email. Use both exactly as in your registration. If your reference is not ISPAE27- followed by 24 letters and numbers, ask the secretariat for a new one.', 403);
   }
   if (!result.rows[0].paid) {
     throw new RequestError('Your registration was found, but its payment is not confirmed yet. You can submit once it is.', 403);

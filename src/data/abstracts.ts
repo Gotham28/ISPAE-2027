@@ -17,11 +17,8 @@ export const needsRemarks = (decision: Decision) => decision === 'Returned' || d
 export const presentationFormats = ['Oral or e-poster', 'Oral', 'E-poster'] as const;
 /** Same list as ABSTRACT_GUIDELINES.categories, which the server cannot load. A test compares them. */
 export const abstractCategories = [
-  'A. Diabetes and metabolism',
-  'B. Growth and puberty',
-  'C. Thyroid, bone and calcium',
-  'D. Adrenal, gonads and DSD',
-  'E. Other pediatric endocrinology',
+  'A. Pediatric Endocrinology',
+  'B. Pediatric Diabetes',
 ] as const;
 /** Every one must be ticked. The server checks this too. */
 export const declarations = [

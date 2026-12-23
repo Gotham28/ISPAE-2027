@@ -24,7 +24,7 @@ Keep both abstract switches closed. Apply 4 and 5 first, then deploy the new ser
 2. Export `ispae_2027.abstracts`, `abstract_history`, `reviewers`, `account_events`, `paid_registrations` and `email_outbox`.
 3. Deploy the earlier server version.
 4. Apply `abstract-emails-rollback.sql`. It removes the abstract emails and keeps every registration email.
-5. Only if the workflow itself must go: `abstract-workflow-rollback.sql`. It removes assignments, history, the account log, the list of paid registrations, and every account that was added since, is inactive, or was ever given an abstract or changed one. The earlier version shows author names to every account, so these must not remain. It refuses to run before step 4.
+5. Only if the workflow itself must go: `abstract-workflow-rollback.sql`. It removes assignments, history, the account log, the list of paid registrations, and every account that was added, invited, deactivated or given a passkey since, or was ever given an abstract or changed one. Accepted abstracts must be decided again before a second migration; the file says how. The earlier version shows author names to every account, so these must not remain. It refuses to run before step 4.
 
 Never use `emails-rollback.sql` for this. It deletes the registration emails too.
 
@@ -40,9 +40,9 @@ npm run reviewer -- revoke person@example.org
 npm run reviewer -- list
 ```
 
-Every command first prints the database host and name, and the website address it works for. Check both. `list` shows all accounts and flags active ones of another address.
+The command needs `abstract-workflow.sql`. Before that it changes nothing and says so. Every command first prints the database host and name, and the website address it works for. Check both. `list` shows all accounts and flags active ones of another address.
 
-`invite` prints a single-use code, valid for 7 days. Send it privately and check who receives it: whoever has the code can enrol. Run the command again to replace an unused code. `revoke` ends the passkey, invitation and sessions of any account at once and keeps the name in the history. To replace a lost device, revoke and invite again. One email address has one role.
+`invite` prints a single-use code, valid for 7 days. Send it privately and check who receives it: whoever has the code can enrol. Run the command again to replace an unused code. `revoke` ends the passkey, invitation and sessions of any account at once and keeps the name in the history. It also lists unused invitations that this person made: they know those codes, so invite these people again. To replace a lost device, revoke and invite again. Inviting an old email address under another name also changes the name shown in the history, so use a new address for a new person. One email address has one role.
 
 ## Faculty
 
@@ -78,8 +78,7 @@ A rejection needs remarks and is final for the author. A coordinator can reopen 
 | Limit | Value | Setting |
 |---|---|---|
 | Abstracts for one registration | 2 | `ABSTRACTS_PER_REGISTRATION` in `src/config/event.ts`. Rejected ones count; `REJECTED_ABSTRACTS_COUNT` changes that |
-| Abstracts in an hour from one connection | 20 | `HOURLY_ABSTRACTS` in `api/abstracts.ts` |
-| Attempts to submit in an hour for one email address | 10 | `HOURLY_PER_EMAIL` in `api/abstracts.ts` |
+| Attempts to submit in an hour from one connection | 20 | `HOURLY_ABSTRACTS` in `api/abstracts.ts` |
 | Sign-in attempts in an hour from one connection | 60 | `HOURLY_SIGN_INS` in `reviewerAuth.ts` |
 
 A hospital or conference network can count as one connection. The connection address itself is not stored.
@@ -90,7 +89,7 @@ Keep request bodies, cookies and invitation command output out of logs. Invitati
 
 Emails go out through Resend. A registration adds its "registration received" email to a queue in the same transaction, then the server tries to send it. Two daily runs (`vercel.json`, `/api/cron/emails`) send whatever is still waiting.
 
-One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times: `name+1@` and `na.me@` count as `name@`. Change both limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration: 20 lookups per connection and 10 per email address in a clock hour. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to submitting an abstract. Lookup and new abstracts need the `form_use` table.
+One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times: `name+1@` and `na.me@` count as `name@`. Change both limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration: 20 lookups per connection and 10 per email address in a clock hour. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to submitting an abstract. Lookup, new abstracts and reviewer sign-in need the `form_use` table.
 
 ## Set up
 
@@ -98,7 +97,7 @@ One connection can register 20 people in a clock hour, so up to 40 around the tu
 2. Set these on the server: `RESEND_API_KEY`, `EMAIL_FROM` (such as `ISPAE 2027 <noreply@mail.ispae2027.com>`), `EMAIL_REPLY_TO` (the secretariat inbox), `CRON_SECRET` (a long random value) and, once the site has its own address, `SITE_URL`.
 3. Until `RESEND_API_KEY` and `EMAIL_FROM` are set, nothing is sent and emails wait in the queue.
 
-To undo the database change, apply `emails-rollback.sql`. Registrations are not affected. Lookup and new abstracts stop working until `emails.sql` is applied again. The sending history is lost, and so is every email still waiting: applying `emails.sql` again does not bring them back or email older registrations. Run `npm run email -- status` first and send what is waiting.
+To undo the database change, apply `emails-rollback.sql`. Registrations are not affected. Lookup, new abstracts and reviewer sign-in stop working until `emails.sql` is applied again. The sending history is lost, and so is every email still waiting: applying `emails.sql` again does not bring them back or email older registrations. Run `npm run email -- status` first and send what is waiting.
 
 ## Abstract emails
 
