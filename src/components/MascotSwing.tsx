@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { EVENT_2027 } from '../data/conference';
 import { scrollWindowTo } from '../smoothScroll';
+import { useMotionPaused } from './MotionToggle';
 
 // One fifteen-second film (film_site.py): Unni sails in, jumps ashore, waves and turns to face the countdown
 // way. Its first picture is the hero's own beach. A wave then washes it off the page. Times are seconds into it.
@@ -53,6 +54,15 @@ const place = (f: Frame) => `translate3d(${f.x}px, ${f.y}px, 0) scale(${f.s})`;
 const filmSrc = () => (Math.max(window.innerWidth, window.innerHeight * 0.6) * Math.min(2, window.devicePixelRatio || 1) <= 1500
   ? '/video/unni-film-small.mp4' : '/video/unni-film-large.mp4');
 
+// The big pictures further down wait for the film, so that it is ready sooner.
+let filmSettled = false;
+const waiting = new Set<() => void>();
+function settleFilm() {
+  filmSettled = true;
+  for (const go of waiting) go();
+}
+const subscribeToFilm = (go: () => void) => { waiting.add(go); return () => { waiting.delete(go); }; };
+
 /** The whole film, downloaded before it may start, so that it never runs dry partway. Kept for replays. */
 const films = new Map<string, Promise<string>>();
 function loadFilm(src: string) {
@@ -67,6 +77,7 @@ function loadFilm(src: string) {
       return URL.createObjectURL(await response.blob());
     });
     film.catch(() => films.delete(src)); // try again next time
+    film.then(settleFilm, settleFilm);
     films.set(src, film);
   }
   return film;
@@ -77,7 +88,24 @@ export function unniFilmSeen() {
   try { return window.sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
 }
 function markSeen() {
+  settleFilm();
   try { window.sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* storage blocked: plays again on the next load */ }
+}
+
+/** May this element's big picture load? Once the film is in, over or not wanted, or the visitor gets here first. */
+export function useAfterFilm(target: RefObject<HTMLElement | null>) {
+  const still = useMotionPaused();
+  const free = useSyncExternalStore(subscribeToFilm, () => filmSettled || unniFilmSeen());
+  const [reached, setReached] = useState(false);
+  const ready = still || free || reached;
+  useEffect(() => {
+    const el = target.current;
+    if (!el || ready) return;
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setReached(true); });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [target, ready]);
+  return ready;
 }
 
 /** Bring the countdown into view under the film, as near the middle as its height allows. */

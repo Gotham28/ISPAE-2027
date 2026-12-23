@@ -26,6 +26,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
             </button>
             <img
               src="/images/mascot/mascot-namaste.png"
+              loading="lazy"
               alt=""
               aria-hidden="true"
               className="tana-footer-brand-mascot"

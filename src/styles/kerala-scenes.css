@@ -179,6 +179,7 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   animation: ks-float 4.8s ease-in-out infinite;
   animation-play-state: var(--site-loop-state);
 }
+.ks-boat.is-held { background-image: none; } /* its picture waits for the opening film */
 @keyframes ks-float {
   0%, 100% { transform: translateY(1%) rotate(-1.5deg); }
   50% { transform: translateY(-2%) rotate(1.5deg); }

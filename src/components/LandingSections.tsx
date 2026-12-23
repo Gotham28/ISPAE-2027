@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bus, Plane, TrainFront, Car, Play } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { ABOUT_CITY, MEETING_START_ISO, REGISTER_CTA_LABEL, STATS, WELCOME_2027 } from '../data/landing';
-import { MascotReveal } from './MascotSwing';
+import { MascotReveal, useAfterFilm } from './MascotSwing';
 import { useMotionPaused } from './MotionToggle';
 import type { PageView } from './Header';
 
@@ -24,6 +24,8 @@ export function Countdown({ onNavigate }: { onNavigate: (view: PageView) => void
   const [now, setNow] = useState(() => Date.now());
   const still = useMotionPaused();
   const [film, setFilm] = useState(false);
+  const unni = useRef<HTMLImageElement>(null);
+  const lively = useAfterFilm(unni) && !still; // until then, his small still picture
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -35,7 +37,7 @@ export function Countdown({ onNavigate }: { onNavigate: (view: PageView) => void
   return (
     <section className="countdown tana-shell" aria-labelledby="countdown-title">
       <div className="countdown-mascot">
-        <img className="countdown-unni" src={still ? '/images/mascot/unni-excited-still.webp' : '/images/mascot/unni-excited-loop.webp'} alt="Unni, the official mascot of ISPAE 2027" width="520" height="510" />
+        <img ref={unni} className="countdown-unni" src={lively ? '/images/mascot/unni-excited-loop.webp' : '/images/mascot/unni-excited-still.webp'} alt="Unni, the official mascot of ISPAE 2027" width="520" height="510" />
         {!still && (
           <button type="button" className="countdown-film" onClick={() => setFilm(true)}>
             <Play size={14} aria-hidden="true" /> Meet Unni
