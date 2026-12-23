@@ -1,12 +1,14 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { waitUntil } from '@vercel/functions';
 import { Pool } from 'pg';
 import { EVENT_GATES } from '../src/config/event.js';
+import { deliver, emailSettings, queueRegistrationEmail } from './email.js';
 import { categories, meals, type RegistrationSummary } from '../src/config/registration.js';
 
 let pool: Pool | undefined;
 
-function database() {
+export function database() {
   if (!process.env.DATABASE_URL) throw new Error('Registration database unavailable');
   if (!pool) {
     pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, connectionTimeoutMillis: 10000 });
@@ -52,7 +54,31 @@ function field(value: unknown, max = 160) {
 
 const summary = 'reference_code AS "referenceCode", name, email, category, created_at AS "createdAt"';
 
-async function save(body: Record<string, unknown>, email: string) {
+/** Registrations allowed from one connection in an hour. Hospitals and mobile networks share addresses. */
+const HOURLY_LIMIT = 20;
+
+/** Slows down anyone using the form to send many emails. Stores a keyed hash, never the address itself. */
+async function tooMany(req: IncomingMessage) {
+  const forwarded = req.headers['x-forwarded-for']; // Set by Vercel, which overwrites what a visitor sends.
+  const address = String(forwarded || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const client = createHmac('sha256', String(process.env.DATABASE_URL)).update(address).digest('hex');
+  try {
+    const result = await database().query<{ uses: number }>(`
+      INSERT INTO ispae_2027.form_use (client, hour) VALUES ($1, date_trunc('hour', now()))
+      ON CONFLICT (client, hour) DO UPDATE SET uses=form_use.uses+1 RETURNING uses`, [client]);
+    return result.rows[0].uses > HOURLY_LIMIT;
+  } catch {
+    // The table comes with the email queue: without it, no email is sent either.
+    console.error('Registrations could not be counted.');
+    return false;
+  }
+}
+
+class TooMany extends Error {}
+
+async function save(req: IncomingMessage, body: Record<string, unknown>, email: string) {
+  // Plain addresses only: 'x<someone@example.org>' would reach someone@example.org each time x changes.
+  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email)) throw new InvalidRequest('Please enter a valid email.');
   const category = field(body.category);
   const dietary = field(body.dietary);
   const contact = field(body.contactNo, 32);
@@ -67,25 +93,44 @@ async function save(body: Record<string, unknown>, email: string) {
     field(body.stateCity), category, member, member && body.membershipNo ? field(body.membershipNo, 80) : null, dietary,
   ];
 
+  if (await tooMany(req)) throw new TooMany();
+
   // The existing email index is non-unique. Serialise submissions for the same address
   // without modifying existing registrations or relying on a client-side duplicate check.
   const client = await database().connect();
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [email]);
-    const result = await client.query<RegistrationSummary>(`
+    const result = await client.query<RegistrationSummary & { id: string }>(`
       INSERT INTO registrations (reference_code, name, email, contact_no, designation, institution,
         state_city, category, is_member, membership_no, dietary)
       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11
       WHERE NOT EXISTS (SELECT 1 FROM registrations WHERE LOWER(email)=$3)
-      RETURNING ${summary}`, values);
+      RETURNING id, ${summary}`, values);
+    if (!result.rowCount) {
+      await client.query('COMMIT');
+      return null;
+    }
+    const { id, ...registration } = result.rows[0];
+    const emailId = await queueRegistrationEmail(client, id);
     await client.query('COMMIT');
-    return result.rows[0];
+    return { registration, emailId };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
+  }
+}
+
+/** Try to send straight away. If it does not work, the daily run tries again. */
+async function sendNow(emailId: string) {
+  const settings = emailSettings();
+  if (!settings) return;
+  try {
+    await deliver(database(), settings, { only: emailId });
+  } catch {
+    console.error('Registration saved, but its email is still waiting.');
   }
 }
 
@@ -104,14 +149,19 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
       return sendJson(res, 200, { ok: true, registration: rows.rows[0] });
     }
     if (body.action !== 'register') throw new InvalidRequest('Choose a valid registration action.');
-    const registration = await save(body, email);
-    if (!registration) return sendJson(res, 409, {
+    const saved = await save(req, body, email);
+    if (!saved) return sendJson(res, 409, {
       error: 'This email is already registered. Select Check registration and enter your saved reference.',
     });
-    sendJson(res, 201, { ok: true, registration });
+    // The delegate gets the reference at once; the email goes out after the answer.
+    if (saved.emailId) waitUntil(sendNow(saved.emailId));
+    sendJson(res, 201, { ok: true, registration: { ...saved.registration, emailing: Boolean(saved.emailId && emailSettings()) } });
   } catch (error) {
     if (error instanceof InvalidRequest || error instanceof SyntaxError) {
       return sendJson(res, 400, { error: error instanceof InvalidRequest ? error.message : 'Invalid request.' });
+    }
+    if (error instanceof TooMany) {
+      return sendJson(res, 429, { error: 'Too many registrations from this connection. Please try again in an hour.' });
     }
     sendJson(res, 503, { error: 'Registration is temporarily unavailable. Please try again later.' });
   }

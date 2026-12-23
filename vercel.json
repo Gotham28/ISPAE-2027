@@ -3,5 +3,13 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/register.ts": { "maxDuration": 60 },
+    "api/cron/emails.ts": { "maxDuration": 60 }
+  },
+  "crons": [
+    { "path": "/api/cron/emails", "schedule": "30 3 * * *" },
+    { "path": "/api/cron/emails", "schedule": "30 15 * * *" }
+  ],
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }

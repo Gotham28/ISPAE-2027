@@ -6,12 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b --noEmit && tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --strict --skipLibCheck scripts/validate-content.ts vitest.config.ts",
+    "typecheck": "tsc -b --noEmit && tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --strict --skipLibCheck scripts/validate-content.ts scripts/email.ts api/cron/emails.ts api/health/db.ts api/register.ts server/email.test.ts server/vercelFunctions.test.ts vitest.config.ts",
     "lint": "eslint src scripts server api eslint.config.js vite.config.ts vitest.config.ts",
     "test": "vitest run",
     "validate": "vite-node --config vitest.config.ts scripts/validate-content.ts",
     "check": "npm run typecheck && npm run lint && npm test && npm run validate && npm run build",
     "preview": "vite preview",
+    "email": "vite-node --config vitest.config.ts scripts/email.ts --",
     "reviewer": "node --env-file-if-exists=.env database/reviewer.mjs"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "@neondatabase/serverless": "^1.2.2",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.0",
+    "@vercel/functions": "^4.0.7",
     "lenis": "^1.3.30",
     "lucide-react": "^0.511.0",
     "pg": "^8.23.1",

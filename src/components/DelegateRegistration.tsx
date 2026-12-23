@@ -70,6 +70,7 @@ export function DelegateRegistration() {
             <div><small>Category</small><strong>{receipt.category}</strong></div>
             <div><small>Submitted</small><strong>{new Date(receipt.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long' })}</strong></div>
           </div>
+          {receipt.emailing && <p className="reg-lookup-lead">We are emailing these details to {receipt.email}.</p>}
           <p className="reg-lookup-lead">This acknowledges your submission. Payment and attendance confirmation are separate.</p>
           <div className="reg-success-actions no-print">
             <button className="btn-lime" onClick={() => window.print()}><Printer size={16} />Print or save</button>
