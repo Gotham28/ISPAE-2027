@@ -11,7 +11,7 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
       <div className="tana-shell">
         <section className="subpage-hero">
           <div className="subpage-hero-grid">
-            <PageMascot pose="scroll" />
+            <PageMascot pose="ticket" />
             <div>
               <h1>ISPAE 2027 Registration</h1>
               <div style={{ marginTop: '12px' }}>

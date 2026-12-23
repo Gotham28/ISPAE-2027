@@ -479,7 +479,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
         )}
         {service && <div hidden={tab !== 'Submit abstract'} className="selection-content">
           {receipt ? (
-            <div className="reg-form-card" role="status">
+            <div className="reg-form-card delivered" role="status">
               <span className="pill-badge">#{receipt.entry.id} · {receipt.entry.status}</span>
               <h2 className="section-h2">Abstract received</h2>
               <p>{receipt.entry.title}</p>

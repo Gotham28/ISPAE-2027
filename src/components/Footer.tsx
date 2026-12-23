@@ -25,12 +25,11 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
             >
               <ConferenceLogo />
             </button>
-            <img
-              src="/images/mascot/mascot-namaste.png"
-              alt=""
-              aria-hidden="true"
-              className="tana-footer-brand-mascot"
-            />
+            <button type="button" className="footer-guide" aria-label="Ask Unni in the footer"
+              aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('unni-open'))}>
+              <img src="/images/mascot/mascot-namaste.png" alt="" className="tana-footer-brand-mascot" />
+              <span>Ask Unni</span>
+            </button>
           </div>
           <p className="tana-footer-blurb">
             {EVENT_2027.title} &amp; residential PET programme along Kovalam and Poovar, hosted by
@@ -46,6 +45,16 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
                 Home
               </button>
             </li>
+            <li><button type="button" onClick={() => onNavigate('about')}>About ISPAE</button></li>
+            <li><button type="button" onClick={() => onNavigate('venue')}>Venue &amp; Travel</button></li>
+            <li><button type="button" onClick={onOpenPoster}>2027 Official Poster</button></li>
+            <li><button type="button" onClick={() => onNavigate('terms')}>Terms and conditions</button></li>
+          </ul>
+        </div>
+
+        <div className="tana-footer-col" style={{ '--item-idx': 2 } as CSSProperties}>
+          <h3>Academic</h3>
+          <ul>
             <li>
               <button type="button" onClick={() => onNavigate('programme')}>
                 Scientific Programme
@@ -65,36 +74,14 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
           </ul>
         </div>
 
-        <div className="tana-footer-col" style={{ '--item-idx': 2 } as CSSProperties}>
-          <h3>Congress</h3>
+        <div className="tana-footer-col" style={{ '--item-idx': 3 } as CSSProperties}>
+          <h3>Connect</h3>
           <ul>
-            <li>
-              <button type="button" onClick={() => onNavigate('venue')}>
-                Venues &amp; Travel
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={() => onNavigate('about')}>
-                About ISPAE
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={onOpenPoster}>
-                2027 Official Poster
-              </button>
-            </li>
             <li>
               <button type="button" onClick={() => onNavigate('contact')}>
                 {REGISTER_CTA_LABEL}
               </button>
             </li>
-            <li><button type="button" onClick={() => onNavigate('terms')}>Terms and conditions</button></li>
-          </ul>
-        </div>
-
-        <div className="tana-footer-col" style={{ '--item-idx': 3 } as CSSProperties}>
-          <h3>Connect</h3>
-          <ul>
             <li>
               <span>Kovalam &amp; Poovar, Keralam</span>
             </li>

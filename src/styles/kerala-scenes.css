@@ -137,6 +137,30 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   text-shadow: 0 1px 3px var(--background), 0 0 12px var(--background);
 }
 .ks-route-dates span { display: block; margin-bottom: 4px; font-size: 0.8em; color: var(--coral); }
+.ks-route-dates button, .ks-stops-legend button {
+  cursor: pointer;
+  font: inherit;
+  text-shadow: inherit;
+  color: inherit;
+  background: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  text-wrap: balance;
+  transition: color .3s, background .3s, transform .4s var(--ease-out);
+}
+.ks-stops-legend button { width: 100%; min-height: 44px; padding: 4px 0; }
+.ks-route button:focus-visible { outline: 3px solid var(--foreground); outline-offset: 3px; }
+@media (hover: hover) {
+  .ks-route-dates button:hover, .ks-stops-legend button:hover {
+    color: var(--coral);
+    transform: translateY(-3px);
+    background: #fff9ec85;
+  }
+  .ks-buoy:hover { box-shadow: 0 0 0 7px #ffc85a80; }
+}
+.ks-vessel, .ks-route-art { pointer-events: none; }
+.ks-buoy::after { content: ''; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; width: 44px; height: 44px; }
 .ks-route-dates time { white-space: nowrap; }
 .ks-route-dates time::before { content: '· '; }
 .ks-water {
@@ -152,6 +176,8 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .ks-route-ghost { fill: none; stroke: var(--ks-cream); stroke-width: 2.5; stroke-dasharray: 4 10; stroke-linecap: round; }
 .ks-route-line { fill: none; stroke: #ffc85a; stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--sail, 0)); }
 .ks-buoy {
+  padding: 0;
+  cursor: pointer;
   position: absolute;
   translate: -50% -50%;
   width: clamp(10px, 1vw, 17px);
@@ -234,6 +260,18 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .ks-stops-legend li { text-wrap: balance; padding-inline: 5%; transition: color 0.5s ease, transform 0.5s ease; }
 .ks-stops-legend span { display: block; margin-bottom: 3px; font: 600 1.38em/1 var(--font-display); }
 .ks-stops-legend .is-current { color: var(--coral); transform: translateY(-5px); }
+.ks-route-hint { display: none; }
+@media (min-height: 800px) and (prefers-reduced-motion: no-preference) {
+  .ks-route-hint {
+    display: block;
+    position: absolute;
+    inset: auto 0 1.4% 0;
+    margin: 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+}
 @media (max-width: 840px), (max-aspect-ratio: 23/20) {
   .ks-route-head { top: max(86px, 13svh); }
   .ks-route-head h2 { font-size: clamp(30px, min(10vw, 5.8svh), 62px); }
@@ -254,14 +292,11 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   .ks-card p { font-size: clamp(13px, 1.9vw, 15px); line-height: 1.3; }
   .ks-card strong { font-size: clamp(16px, 2.6vw, 20px); }
   .ks-card span { margin-block: 1px 2px; font-size: 13px; }
-  .ks-stops-legend { grid-template-columns: 1fr; font-size: clamp(17px, 4vw, 22px); }
-  .ks-stops-legend li {
-    grid-area: 1 / 1;
-    opacity: 0;
-    transform: translateY(6px);
-    transition: opacity 0.32s, transform 0.45s var(--ease-out);
-  }
-  .ks-stops-legend .is-current { opacity: 1; transform: none; }
+  .ks-stops-legend { top: 81%; grid-template-columns: repeat(3, 1fr); font-size: clamp(12px, 3vw, 16px); }
+  .ks-stops-legend li { min-width: 0; padding: 0 2px; overflow-wrap: anywhere; }
+  .ks-stops-legend span { display: none; }
+  .ks-stops-legend .is-current { transform: none; }
+  .ks-stops-legend .is-current button { background: #fff9ecde; box-shadow: 0 4px 18px #7747091a; }
 }
 @media (max-height: 600px) and (orientation: landscape) {
   .ks-route-head { top: 94px; }
@@ -282,14 +317,31 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   .ks-stops-legend { top: 86%; font-size: 13px; }
   .ks-stops-legend span { display: inline; margin-right: 6px; }
 }
-@media (max-height: 670px) and (orientation: portrait) {
+@media (max-height: 600px) and (orientation: landscape) and (prefers-reduced-motion: no-preference) {
+  .ks-stops-legend { grid-template-columns: repeat(6, minmax(0, 1fr)); top: auto; bottom: 1%; font-size: 12px; }
+  .ks-stops-legend li { padding: 0 2px; overflow-wrap: anywhere; }
+  .ks-stops-legend span { display: none; }
+  .ks-stops-legend .is-current { transform: none; }
+}
+@media (max-height: 740px) and (orientation: portrait) {
+  .ks-stops-legend { top: auto; bottom: 1%; }
   .ks-route-head { top: 84px; }
   .ks-route-head h2 { margin-block: 4px 8px; }
   .ks-route-dates { font-size: 13px; line-height: 1.25; }
-  .ks-route-head .ks-script { font-size: 24px; }
+  .ks-route-head .ks-script { display: none; }
   .ks-route { --vessel: min(35vw, 20svh); }
 }
+@media (max-height: 660px) and (orientation: portrait) {
+  .ks-route-head h2 { font-size: min(7.4vw, 30px); }
+  .ks-card span { display: none; }
+  .ks-card strong { margin-bottom: 3px; }
+  .ks-stops-legend button { padding-block: 1px; }
+}
+@media (max-width: 355px) {
+  .ks-stops-legend button { letter-spacing: -.035em; }
+}
 @media (max-height: 430px) and (orientation: landscape) {
+  .ks-card, .ks-card.is-left { bottom: 26%; }
   .ks-route-head .provenance-badge { font-size: 11px; margin: 0; }
   .ks-route-head h2 { font-size: 24px; }
   .ks-route { --vessel: 22svh; }

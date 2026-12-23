@@ -58,7 +58,7 @@ export function MotionToggle() {
 
   return (
     <button type="button" className="motion-toggle" aria-pressed={paused} onClick={toggle}>
-      Pause animations
+      {paused ? 'Resume animations' : 'Pause animations'}
     </button>
   );
 }

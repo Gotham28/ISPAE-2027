@@ -226,7 +226,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
           </div>
         </div>
       </section>
-      <ClosingMark />
+      <ClosingMark onNavigate={onNavigate} />
     </>
   );
 }

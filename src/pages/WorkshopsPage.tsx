@@ -12,7 +12,7 @@ export function WorkshopsPage(_props: WorkshopsPageProps) {
     <div className="tana-shell">
       <section className="subpage-hero">
         <div className="subpage-hero-grid">
-          <PageMascot pose="present" />
+          <PageMascot pose="doctor" />
           <div>
             <h1>PET &amp; Clinical Workshops</h1>
             <div style={{ marginTop: '12px' }}>

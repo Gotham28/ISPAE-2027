@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MapPin } from 'lucide-react';
 import { EVENT_2027, KERALA_DESTINATIONS } from '../data/conference';
 import { BOAT_STOPS } from '../data/landing';
+import { scrollWindowTo } from '../smoothScroll';
 import type { PageView } from './Header';
 import { useMotionPaused } from './MotionToggle';
 import { ProvenanceBadge } from './ProvenanceBadge';
@@ -113,6 +114,8 @@ export function Kasavu({ className = '' }: { className?: string }) {
 // The path fills the viewport. Only the waterline stretches: the boat and
 // labels stay in CSS pixels, so both keep their proportions on a phone.
 const ROUTE = 'M100 56 C230 6 340 95 500 55 S740 10 900 48';
+const DOCK_HOLD = 0.055;
+const VOYAGE = 1 - DOCK_HOLD * 2;
 // The boat slows into each stop and out again, so there is time to read its card.
 const sailTo = (p: number) => {
   const leg = clamp(p) * (BOAT_STOPS.length - 1);
@@ -201,7 +204,8 @@ export function VenuesRoute() {
   const water = useRef<HTMLDivElement>(null);
   const route = useRef<SVGPathElement>(null);
   const boat = useRef<HTMLDivElement>(null);
-  const row = useRowing(boat, useMotionPaused());
+  const paused = useMotionPaused();
+  const row = useRowing(boat, paused);
   const [current, setCurrent] = useState(0);
   const [docked, setDocked] = useState(true);
   const [points, setPoints] = useState<{ x: number; y: number }[]>([]);
@@ -217,11 +221,12 @@ export function VenuesRoute() {
     }));
   }, []);
 
-  usePin(section, (p) => {
+  const paintRoute = (p: number) => {
     const path = route.current;
     const surface = water.current;
     if (!path || !surface) return;
-    const t = sailTo((p - 0.055) / 0.89);
+    section.current?.classList.toggle('is-sailing', p > 0 && p < 1);
+    const t = sailTo((p - DOCK_HOLD) / VOYAGE);
     row.current(t);
     const { x, y } = path.getPointAtLength(length.current * t);
     surface.style.setProperty('--boat-x', `${x / 10}%`);
@@ -233,7 +238,19 @@ export function VenuesRoute() {
     });
     setCurrent(nearest);
     setDocked(Math.abs(t - BOAT_STOPS[nearest].at) < 0.06);
-  });
+  };
+  usePin(section, paintRoute);
+
+  // Invert the pinned timeline so a subsequent wheel or touch gesture continues from this stop.
+  const visitStop = (index: number) => {
+    const el = section.current;
+    if (!el) return;
+    const progress = DOCK_HOLD + VOYAGE * index / (BOAT_STOPS.length - 1);
+    if (reducedMotion()) return paintRoute(progress);
+    const bounds = el.getBoundingClientRect();
+    const travel = bounds.height - (el.firstElementChild?.clientHeight ?? window.innerHeight);
+    scrollWindowTo(window.scrollY + bounds.top + progress * travel, !paused);
+  };
 
   return (
     <section ref={section} className="ks-pin ks-route" aria-labelledby="ks-route-title">
@@ -243,8 +260,8 @@ export function VenuesRoute() {
           <p className="ks-script">From Poovar to Kovalam</p>
           <h2 id="ks-route-title">Two venues. One coastline.</h2>
           <div className="ks-route-dates">
-            <p><span>{EVENT_2027.petTitle} <time>{EVENT_2027.petDates}</time></span>{EVENT_2027.petVenue}</p>
-            <p><span>Biennial meeting <time>{EVENT_2027.mainDates}</time></span>{EVENT_2027.mainVenue}</p>
+            <p><span>{EVENT_2027.petTitle} <time>{EVENT_2027.petDates}</time></span><button type="button" onClick={() => visitStop(0)}>{EVENT_2027.petVenue}</button></p>
+            <p><span>Biennial meeting <time>{EVENT_2027.mainDates}</time></span><button type="button" onClick={() => visitStop(BOAT_STOPS.length - 1)}>{EVENT_2027.mainVenue}</button></p>
           </div>
           <ProvenanceBadge collection="BOAT_STOPS" />
         </div>
@@ -255,8 +272,9 @@ export function VenuesRoute() {
             <path d={ROUTE} className="ks-route-line" ref={route} pathLength={1} />
           </svg>
           {points.map(({ x, y }, i) => (
-            <span key={BOAT_STOPS[i].id} className={`ks-buoy ${i <= current ? 'is-reached' : ''}`}
-              aria-hidden="true" style={{ left: `${x}%`, top: `${y}%` }} />
+            <button key={BOAT_STOPS[i].id} type="button" tabIndex={-1} onClick={() => visitStop(i)}
+              className={`ks-buoy ${i <= current ? 'is-reached' : ''}`}
+              aria-label={`Sail to ${BOAT_STOPS[i].name}`} style={{ left: `${x}%`, top: `${y}%` }} />
           ))}
           <div className="ks-vessel" aria-hidden="true">
             <div className="ks-boat" ref={boat} />
@@ -272,14 +290,18 @@ export function VenuesRoute() {
             </div>
           ))}
         </div>
-        <ol className="ks-stops-legend" aria-label="Route, in order">
+        <ol className="ks-stops-legend" aria-label="Choose a stop or scroll to sail">
           {BOAT_STOPS.map((stop, i) => (
-            <li key={stop.id} className={i === current ? 'is-current' : ''} aria-current={i === current ? 'step' : undefined}>
-              <span>{stopNumber(i)}</span>{stop.name}
-              <small className="ks-stop-about">{stop.note}. {stop.about}</small>
+            <li key={stop.id} className={i === current ? 'is-current' : ''}>
+              <button type="button" onClick={() => visitStop(i)} aria-current={i === current ? 'step' : undefined}
+                aria-describedby={`ks-about-${stop.id}`}>
+                <span>{stopNumber(i)}</span>{stop.name}
+              </button>
+              <small id={`ks-about-${stop.id}`} className="ks-stop-about">{stop.note}. {stop.about}</small>
             </li>
           ))}
         </ol>
+        <p className="ks-route-hint" aria-hidden="true">Scroll or select a stop to sail</p>
       </div>
     </section>
   );
@@ -358,9 +380,8 @@ const TERRACE_LIGHTS = [
 
 export function VenueScene({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    section.current?.style.setProperty('--p', '1');
-  }, []);
+  const [info, setInfo] = useState(false);
+  usePin(section);
 
   return (
     <section ref={section} className="ks-pin ks-venue" aria-labelledby="ks-venue-title">
@@ -376,6 +397,13 @@ export function VenueScene({ onNavigate }: { onNavigate: (view: PageView) => voi
               <div className="vs-pool" />
             </div>
           </div>
+        </div>
+        <div className="venue-marker">
+          <button type="button" aria-expanded={info} aria-label="Hotel arrival information" onClick={() => setInfo(!info)}>
+            <MapPin size={21} />
+          </button>
+          {info && <div><strong>Samudra Beach</strong><p>G. V. Raja Road, Kovalam</p>
+            <button type="button" onClick={() => onNavigate('venue')}>View map &amp; nearby stays →</button></div>}
         </div>
         <div className="vs-copy tana-shell">
           <p className="ks-script">The conference venue</p>
@@ -393,16 +421,24 @@ export function VenueScene({ onNavigate }: { onNavigate: (view: PageView) => voi
 /* Sign-off                                                            */
 /* ------------------------------------------------------------------ */
 
-export function ClosingMark() {
+export function ClosingMark({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const section = useRef<HTMLElement>(null);
   useInView(section);
   return (
     <section ref={section} className="ks-closing tana-shell" aria-label="See you in Keralam">
       <Kasavu />
-      <p className="ks-script">Welcome to Keralam</p>
+      <div className="sunset-water" aria-hidden="true" />
+      <svg className="sunset-birds" viewBox="0 0 100 48" aria-hidden="true">
+        <path d="M2 29Q12 26 18 35Q21 25 33 22Q24 27 19 39Q11 31 2 29 M48 13Q56 13 60 19Q64 12 73 11Q64 15 60 22Q55 16 48 13 M75 33Q81 33 84 37Q88 31 96 31Q88 33 84 40Q81 36 75 33" />
+      </svg>
+      <button type="button" aria-label="Open Unni’s guide" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('unni-open'))}>
+        <img className="farewell-unni" src="/images/mascot/mascot-wave.png" loading="lazy" alt="" />
+      </button>
+      <p className="ks-script">See you in Keralam</p>
       <p className="ks-closing-mark"><Letters text={EVENT_2027.shortName} /></p>
       <p className="ks-closing-line">10th Biennial Meeting, {EVENT_2027.mainDates}, Kovalam, Keralam</p>
       <p className="ks-closing-hosts">{EVENT_2027.hosts}</p>
+      <button type="button" className="gold-button" onClick={() => onNavigate('contact')}>Register Now <ArrowRight size={18} /></button>
       <Kasavu />
     </section>
   );
