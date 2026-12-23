@@ -15,4 +15,6 @@ export interface RegistrationSummary {
   email: string;
   category: string;
   createdAt: string;
+  /** A confirmation email is on its way. Absent when looking a registration up. */
+  emailing?: boolean;
 }

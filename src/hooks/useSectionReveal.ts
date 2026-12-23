@@ -1,8 +1,11 @@
 import { useLayoutEffect } from 'react';
+import { useMotionPaused } from '../components/MotionToggle';
 
 export function useSectionReveal(view: string) {
+  const paused = useMotionPaused();
+
   useLayoutEffect(() => {
-    if (!window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (paused || !window.IntersectionObserver || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
 
@@ -26,5 +29,5 @@ export function useSectionReveal(view: string) {
       observer.disconnect();
       for (const section of sections) section.removeAttribute('data-pending-reveal');
     };
-  }, [view]);
+  }, [view, paused]);
 }

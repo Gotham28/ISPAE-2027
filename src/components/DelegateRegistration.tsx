@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
+import { earnStamp } from './UnniGuide';
 import { categories, meals, type RegistrationSummary } from '../config/registration';
 import { EVENT_2027 } from '../data/conference';
 
@@ -12,6 +13,7 @@ const fields = [
 ] as const;
 
 export function DelegateRegistration() {
+  const [completion, setCompletion] = useState(0);
   const [lookup, setLookup] = useState(false);
   const [member, setMember] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -20,6 +22,7 @@ export function DelegateRegistration() {
   const panel = useRef<HTMLElement>(null);
 
   function changeMode(check: boolean) {
+    setCompletion(0);
     setLookup(check);
     setMember(false);
     setReceipt(undefined);
@@ -44,6 +47,7 @@ export function DelegateRegistration() {
         return;
       }
       setReceipt(result.registration);
+      earnStamp('delegate');
       requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
     } catch {
       setError('Could not reach the registration service. Please check your connection and try again.');
@@ -56,6 +60,10 @@ export function DelegateRegistration() {
     <section ref={panel} className="delegate-portal tana-shell" aria-label="Registration portal">
       {receipt ? (
         <div className="reg-success-panel selection-content" role="status">
+          {!lookup && <div className="unni-celebrate" aria-hidden="true">
+            <img className="plan-cheer" src="/images/mascot/mascot-wave.png" alt="" />
+            {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ left: (i + 1) * 7 + '%', animationDelay: (i * 7 % 11) / 10 + 's' }} />)}
+          </div>}
           <div className="reg-success-head">
             <CheckCircle2 aria-hidden="true" />
             <div>
@@ -70,6 +78,7 @@ export function DelegateRegistration() {
             <div><small>Category</small><strong>{receipt.category}</strong></div>
             <div><small>Submitted</small><strong>{new Date(receipt.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long' })}</strong></div>
           </div>
+          {receipt.emailing && <p className="reg-lookup-lead">We are emailing these details to {receipt.email}.</p>}
           <p className="reg-lookup-lead">This acknowledges your submission. Payment and attendance confirmation are separate.</p>
           <div className="reg-success-actions no-print">
             <button className="btn-lime" onClick={() => window.print()}><Printer size={16} />Print or save</button>
@@ -86,7 +95,13 @@ export function DelegateRegistration() {
                 onClick={() => { if (Number(lookup) !== i) changeMode(i === 1); }}>{text}</button>
             ))}
           </div>
-          <form key={String(lookup)} className="reg-form-body selection-content" onSubmit={submit} aria-busy={busy}>
+          <form key={String(lookup)} className="reg-form-body selection-content" onSubmit={submit} aria-busy={busy}
+            onInput={e => {
+              const fields = Array.from(e.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[required]'));
+              setCompletion(fields.filter(field => field.validity.valid).length / fields.length);
+            }}>
+            {!lookup && <div className="form-progress" role="progressbar" aria-label="Registration fields completed"
+              aria-valuenow={Math.round(100 * completion)}><i style={{ transform: 'scaleX(' + completion + ')' }} /></div>}
             <h2>{lookup ? 'Find your registration' : 'Delegate details'}</h2>
             <div className="form-grid-2">
               <div className="form-field">

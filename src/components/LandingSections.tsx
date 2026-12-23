@@ -68,7 +68,7 @@ export function Countdown({ onNavigate }: { onNavigate: (view: PageView) => void
 
 export function WelcomeMessage() {
   return (
-    <section className="welcome-letter tana-section tana-shell" aria-labelledby="welcome-title">
+    <section className="welcome-letter tana-section tana-shell" data-reveal="welcome" aria-labelledby="welcome-title">
       <div className="welcome-letter-head">
         <p className="welcome-letter-kicker">Welcome message</p>
         <h2 id="welcome-title">{WELCOME_2027.heading}</h2>
@@ -96,7 +96,7 @@ export function StatsBand() {
   const shown = STATS.filter((stat) => stat.confirmed && stat.value);
   if (!shown.length) return null;
   return (
-    <section className="stats-band" aria-label="The meeting in numbers">
+    <section className="stats-band" data-reveal="stats" aria-label="The meeting in numbers">
       <ul className="tana-shell">
         {shown.map((stat) => (
           <li key={stat.label}>
@@ -113,7 +113,7 @@ const travelIcons = [Plane, TrainFront, Car, Bus];
 
 export function AboutCity({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   return (
-    <section className="about-city tana-section tana-shell" aria-labelledby="about-city-title">
+    <section className="about-city tana-section tana-shell" data-reveal="city" aria-labelledby="about-city-title">
       <header className="about-city-head">
         <h2 id="about-city-title">About {ABOUT_CITY.name}</h2>
         <p className="about-city-tagline">{ABOUT_CITY.tagline}</p>

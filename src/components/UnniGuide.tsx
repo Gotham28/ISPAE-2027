@@ -1,0 +1,216 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight, BedDouble, BookOpen, Bookmark, CalendarDays, Download, FileText,
+  GraduationCap, MapPin, Microscope, Palmtree, Sailboat, Ticket, Waves, X,
+} from 'lucide-react';
+import type { PageView } from './Header';
+import { Unni } from './Unni';
+import { useMotionPaused } from './MotionToggle';
+import { EVENT_GATES } from '../config/event';
+import '../styles/unni.css';
+
+const shortcuts = [
+  { label: 'Scientific programme', view: 'programme', icon: CalendarDays },
+  { label: 'Venue maps', view: 'venue', icon: MapPin },
+  { label: 'Nearby stays', view: 'venue', filter: 'stays', icon: BedDouble },
+  { label: EVENT_GATES.abstractsOpen ? 'Submit an abstract' : 'Abstract guidelines', view: 'abstracts', icon: FileText },
+  { label: 'Register', view: 'contact', icon: Ticket },
+] as const;
+const hints: Record<PageView, string> = {
+  home: 'Where would you like to go?',
+  venue: 'Tap a postcard to explore a place. Save your favourites to My plan.',
+  faculty: 'Save committee members to find their names again in My plan.',
+  about: 'Find out who is hosting the meeting, or explore the programme.',
+  programme: 'Choose a day to save it or add it to Google Calendar.',
+  abstracts: 'Check the guidelines before preparing your abstract.',
+  contact: 'Keep your registration reference handy for your next visit.',
+  workshops: 'The residential PET programme is at Poovar Island Resort.',
+  terms: 'Find the meeting details and registration information here.',
+};
+
+const stamps = [
+  { id: 'welcome', title: 'Keralam', icon: Palmtree, hint: 'Visit the home page' },
+  { id: 'kovalam', title: 'Kovalam', icon: Waves, hint: 'View the Kovalam map' },
+  { id: 'poovar', title: 'Poovar', icon: Sailboat, hint: 'View the Poovar map' },
+  { id: 'science', title: 'Science', icon: Microscope, hint: 'Explore the scientific programme' },
+  { id: 'learning', title: 'Learning', icon: BookOpen, hint: 'Explore PET & workshops' },
+  { id: 'delegate', title: 'Delegate', icon: GraduationCap, hint: 'Complete or retrieve a registration' },
+] as const;
+type Stamp = typeof stamps[number]['id'];
+const storageKey = 'ispae-keralam-passport';
+function loadStamps(): Stamp[] {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    if (Array.isArray(data)) return stamps.map(s => s.id).filter(id => data.includes(id));
+  } catch { /* Local storage is optional. */ }
+  return [];
+}
+
+export function earnStamp(id: Stamp) {
+  window.dispatchEvent(new CustomEvent('unni-stamp', { detail: id }));
+}
+
+function Passport({ earned, temporary }: { earned: Stamp[]; temporary: boolean }) {
+  const card = useRef<SVGSVGElement>(null);
+  const download = () => {
+    if (!card.current) return;
+    const xml = new XMLSerializer().serializeToString(card.current);
+    const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ISPAE-2027-Keralam-passport.svg';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  };
+  return <div className="unni-passport">
+    <svg ref={card} viewBox="0 0 360 285" width="360" height="285" fontFamily="Georgia, serif" textAnchor="middle"
+      role="img" aria-label={`Keralam passport with ${earned.length} of 6 stamps`}>
+      <rect width="360" height="285" rx="20" fill="#fff4da" />
+      <rect x="7" y="7" width="346" height="271" rx="15" fill="none" stroke="#c39140" />
+      <text x="180" y="40" fontSize="22" fill="#113c2f">My Keralam passport</text>
+      <text x="180" y="60" fontSize="11" letterSpacing="2" fill="#932d22">ISPAE 2027 · KOVALAM</text>
+      {stamps.map(({ id, title, icon: Icon }, i) => {
+        const active = earned.includes(id);
+        const ink = active ? ['#175241', '#962f20', '#98640d'][i % 3] : '#908978';
+        return <g key={id} transform={`translate(${74 + i % 3 * 106} ${114 + Math.floor(i/3) * 98})`}>
+          <g className={active ? 'seal' : ''} stroke={ink} fill="none">
+            <circle r="32" strokeWidth="2" strokeDasharray={active ? undefined : '3 4'} />
+            {active && <><circle r="27" /><Icon x="-16" y="-16" size={32} color={ink} strokeWidth={1.6} /></>}
+          </g>
+          <text y="48" fontSize="14" fill={ink}>{title}</text>
+        </g>;
+      })}
+    </svg>
+    <p>{earned.length} of 6 stamps · {temporary ? 'This tab only' : 'Saved in this browser'}</p>
+    <details><summary>How to collect stamps</summary>
+      <ul>{stamps.map(s => <li key={s.id}>{earned.includes(s.id) ? '✓ ' : ''}{s.hint}</li>)}</ul>
+    </details>
+    <button type="button" className="gold-button" onClick={download}><Download size={17} /> Save souvenir</button>
+    <small>For fun only. This souvenir cannot be used for admission.</small>
+  </div>;
+}
+
+interface GuideProps {
+  view: PageView;
+  navigate: (view: PageView, filter?: string) => void;
+  showPlan: () => void;
+}
+
+export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
+  const panel = useRef<HTMLDialogElement>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const [passport, setPassport] = useState(false);
+  const [earned, setEarned] = useState(loadStamps);
+  const [temporary, setTemporary] = useState(false);
+  const [mood, setMood] = useState<'awake' | 'happy' | 'sleepy' | 'sailing'>('awake');
+  const paused = useMotionPaused();
+
+  useEffect(() => {
+    const collect = (event: Event) => {
+      const id: Stamp = (event as CustomEvent).detail;
+      if (!stamps.some(s => s.id === id)) return;
+      setEarned(prev => prev.includes(id) ? prev : [...prev, id]);
+    };
+    const sync = (event: StorageEvent) => {
+      if (event.key === storageKey && event.newValue) {
+        const incoming = loadStamps();
+        setEarned(prev => incoming.every(id => prev.includes(id)) ? prev : [...new Set([...prev, ...incoming])]);
+      }
+    };
+    window.addEventListener('storage', sync);
+    const open = () => { setPassport(false); panel.current?.showModal(); };
+    window.addEventListener('unni-stamp', collect);
+    window.addEventListener('unni-open', open);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('unni-stamp', collect);
+      window.removeEventListener('unni-open', open);
+    };
+  }, []);
+  useEffect(() => {
+    const footer = document.querySelector('.footer-guide');
+    const button = launcher.current;
+    if (!footer || !button) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      button.classList.toggle('at-footer', entry.isIntersecting);
+    });
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (earned.length) {
+      try { localStorage.setItem(storageKey, JSON.stringify(earned)); }
+      catch { setTemporary(true); }
+    }
+  }, [earned]);
+  useEffect(() => {
+    if (view === 'home') earnStamp('welcome');
+    if (view === 'programme') earnStamp('science');
+    if (view === 'workshops') earnStamp('learning');
+    if (view === 'venue') earnStamp('kovalam');
+  }, [view]);
+  useEffect(() => {
+    if (paused) return;
+    let idle = 0;
+    let reset = 0;
+    let last = scrollY;
+    const wake = () => {
+      clearTimeout(idle);
+      setMood(prev => prev === 'sleepy' ? 'awake' : prev);
+      idle = window.setTimeout(() => setMood('sleepy'), 45000);
+    };
+    const react = (next: 'happy' | 'sailing') => {
+      wake();
+      setMood(next);
+      clearTimeout(reset);
+      reset = window.setTimeout(() => setMood('awake'), next === 'happy' ? 1350 : 550);
+    };
+    const scroll = () => {
+      wake();
+      if (Math.abs(scrollY - last) > 35) react('sailing');
+      last = scrollY;
+    };
+    const happy = () => react('happy');
+    wake();
+    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    window.addEventListener('unni-cheer', happy);
+    return () => {
+      clearTimeout(idle);
+      clearTimeout(reset);
+      window.removeEventListener('scroll', scroll);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+      window.removeEventListener('unni-cheer', happy);
+    };
+  }, [paused]);
+  return <>
+    <button ref={launcher} className="unni-launch" type="button" aria-label="Ask Unni, conference guide" aria-haspopup="dialog"
+      onClick={() => { setPassport(false); panel.current?.showModal(); }}>
+      <Unni mood={mood} />
+      <span>{mood === 'happy' && !paused ? 'Saved!' : 'Ask Unni'}</span>
+    </button>
+    <dialog ref={panel} className="trip-dialog unni-panel" aria-labelledby="unni-title" data-lenis-prevent="">
+      <button className="plan-close" type="button" aria-label="Close guide" onClick={() => panel.current?.close()}><X /></button>
+      <div className="unni-welcome">
+        <Unni mood="happy" />
+        <div><h2 id="unni-title">Namaskaram!</h2><p>{hints[view]}</p></div>
+      </div>
+      <div className="travel-options" role="group" aria-label="Unni’s guide">
+        <button type="button" aria-pressed={!passport} onClick={() => setPassport(false)}>Guide</button>
+        <button type="button" aria-pressed={passport} onClick={() => setPassport(true)}>Passport · {earned.length}/6</button>
+      </div>
+      {passport ? <Passport earned={earned} temporary={temporary} /> :
+        <div className="unni-links">
+          {shortcuts.map(item => <button type="button" key={item.label} onClick={() => {
+            panel.current?.close();
+            navigate(item.view, 'filter' in item ? item.filter : '');
+          }}><item.icon />{item.label}<ArrowRight /></button>)}
+          <button type="button" onClick={() => { panel.current?.close(); showPlan(); }}>
+            <Bookmark /> My plan <ArrowRight />
+          </button>
+        </div>}
+    </dialog>
+  </>;
+}

@@ -15,6 +15,9 @@ import { TermsPage } from './pages/TermsPage';
 import { EVENT_2027 } from './data/conference';
 import { useSectionReveal } from './hooks/useSectionReveal';
 import { transitionView } from './transitionView';
+import { UnniGuide } from './components/UnniGuide';
+import { Planner } from './components/Planner';
+import './styles/experience.css';
 
 const PATH_TO_VIEW: Record<string, PageView> = {
   '/': 'home',
@@ -49,13 +52,29 @@ function getInitialView(): PageView {
 export function App() {
   const [view, setView] = useState<PageView>(getInitialView);
   const [routeFilter, setRouteFilter] = useState<string>('');
+  const plan = useRef<(() => void) | null>(null);
   const poster = useRef<HTMLDialogElement>(null);
   useSectionReveal(view);
 
   useEffect(() => {
+    const fine = matchMedia('(hover: hover) and (pointer: fine)');
+    const targets = '.gold-button, .btn-lime, .travel-gallery article, .portrait-card';
+    const move = (event: PointerEvent) => {
+      if (!fine.matches || !(event.target instanceof Element)) return;
+      const el = event.target.closest<HTMLElement>(targets);
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      el.style.setProperty('--mx', String((event.clientX - rect.left) / rect.width - 0.5));
+      el.style.setProperty('--my', String((event.clientY - rect.top) / rect.height - 0.5));
+    };
+    document.addEventListener('pointermove', move, { passive: true });
+    return () => document.removeEventListener('pointermove', move);
+  }, []);
+
+  useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
       const nextView = getInitialView();
-      poster.current?.close();
+      document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(dialog => dialog.close());
       transitionView(() => {
         setView(nextView);
         setRouteFilter(event.state?.filterQuery ?? '');
@@ -68,6 +87,10 @@ export function App() {
   const navigate = (nextView: PageView, filterQuery = '') => {
     const nextPath = VIEW_TO_PATH[nextView];
     if (nextView === view && filterQuery === routeFilter && window.location.pathname === nextPath) {
+      if (filterQuery === 'stays') {
+        document.getElementById('stay-title')?.scrollIntoView({ block: 'center' });
+        return;
+      }
       scrollWindowTo(0, !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       return;
     }
@@ -87,6 +110,9 @@ export function App() {
 
   return (
     <div>
+      <UnniGuide view={view} navigate={navigate} showPlan={() => plan.current?.()} />
+      <Planner controls={plan} />
+      <div className="reading-line" aria-hidden="true" />
       <Header currentView={view} onNavigate={navigate} />
 
       <main key={view} className={view === 'home' ? undefined : 'view-enter'}>
@@ -99,7 +125,7 @@ export function App() {
         {view === 'workshops' && <WorkshopsPage initialTrackId={routeFilter} />}
         {view === 'faculty' && <FacultyPage initialQuery={routeFilter} />}
         {view === 'abstracts' && <AbstractsPage onNavigate={navigate} />}
-        {view === 'venue' && <VenuePage />}
+        {view === 'venue' && <VenuePage section={routeFilter} />}
         {view === 'about' && <AboutPage onOpenPoster={openPoster} />}
         {view === 'contact' && <ContactPage onNavigate={navigate} />}
         {view === 'terms' && <TermsPage />}
