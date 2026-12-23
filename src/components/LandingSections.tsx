@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bus, Plane, TrainFront, Car } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { ABOUT_CITY, MEETING_START_ISO, REGISTER_CTA_LABEL, STATS, WELCOME_2027 } from '../data/landing';
-import { MascotReveal, useAfterFilm } from './MascotSwing';
+import { useAfterFilm } from './MascotSwing';
 import { useMotionPaused } from './MotionToggle';
 import type { PageView } from './Header';
 
@@ -23,7 +23,6 @@ export function Countdown({ onNavigate }: { onNavigate: (view: PageView) => void
   const target = Date.parse(MEETING_START_ISO);
   const [now, setNow] = useState(() => Date.now());
   const still = useMotionPaused();
-  const [film, setFilm] = useState(false);
   const unni = useRef<HTMLImageElement>(null);
   const lively = useAfterFilm(unni) && !still; // until then, his small still picture
 
@@ -39,7 +38,6 @@ export function Countdown({ onNavigate }: { onNavigate: (view: PageView) => void
       <div className="countdown-mascot">
         <img ref={unni} className="countdown-unni" src={lively ? '/images/mascot/unni-excited-loop.webp' : '/images/mascot/unni-excited-still.webp'} alt="Unni, the official mascot of ISPAE 2027" width="520" height="510" />
       </div>
-      {film && !still && <MascotReveal onDone={() => setFilm(false)} />}
       <div className="countdown-body">
         <h2 id="countdown-title">{done ? 'The meeting is under way' : 'Kovalam opens in'}</h2>
         {!done && (
