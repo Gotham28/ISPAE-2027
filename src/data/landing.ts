@@ -13,10 +13,10 @@ export const MEETING_START_ISO: string = EVENT_FACTS.meetingStartIso;
  */
 export const REGISTER_CTA_LABEL: string = EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates';
 
-/** Tagline: PROJECT_CONTEXT.md (developer's exact wording). Theme: the invitation books line. Provisional until the organisers confirm. */
+/** Tagline and the line under it: developer's wording, 2026-12-23. */
 export const EVENT_MESSAGING = {
-  tagline: 'Sharing Knowledge, caring for young lives',
-  theme: ['Healthy Children', 'Brighter Tomorrows', 'Through Science', 'Together'],
+  tagline: ['Nurturing Growth', 'Transforming Futures'],
+  theme: ['Advancing Paediatric Endocrine Care', 'Growing Stronger, Soaring Higher'],
 };
 
 /** Organising committee members confirmed for ISPAE 2027. */
@@ -25,7 +25,7 @@ export const COMMITTEE_ROLES = [
   { role: 'Organising Secretary', name: 'Dr. Veena', photo: '/images/committee/dr-veena.jpg' },
 ] as { role: string; name: string; photo?: string }[];
 
-/** The sailing route, in order. `at` is the place along the path (0 to 1). Provisional until the organisers confirm. */
+/** The sailing route, in order. `at` is the place along the path (0 to 1). The organisers still have to confirm it. */
 export const BOAT_STOPS = [
   {
     id: 'poovar', name: 'Poovar Island Resort', note: `PET programme, ${EVENT_FACTS.petDates}`, at: 0,

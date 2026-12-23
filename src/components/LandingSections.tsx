@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Bus, Plane, TrainFront, Car, Play } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { ABOUT_CITY, MEETING_START_ISO, REGISTER_CTA_LABEL, STATS, WELCOME_2027 } from '../data/landing';
-import { ProvenanceBadge } from './ProvenanceBadge';
 import { MascotReveal } from './MascotSwing';
 import { useMotionPaused } from './MotionToggle';
 import type { PageView } from './Header';
@@ -96,7 +95,6 @@ export function StatsBand() {
   if (!shown.length) return null;
   return (
     <section className="stats-band" aria-label="The meeting in numbers">
-      <div className="stats-provenance tana-shell"><ProvenanceBadge collection="STATS" /></div>
       <ul className="tana-shell">
         {shown.map((stat) => (
           <li key={stat.label}>
@@ -116,7 +114,6 @@ export function AboutCity({ onNavigate }: { onNavigate: (view: PageView) => void
     <section className="about-city tana-section tana-shell" aria-labelledby="about-city-title">
       <header className="about-city-head">
         <h2 id="about-city-title">About {ABOUT_CITY.name}</h2>
-        <ProvenanceBadge collection="ABOUT_CITY" />
         <p className="about-city-tagline">{ABOUT_CITY.tagline}</p>
         <p>{ABOUT_CITY.intro}</p>
       </header>

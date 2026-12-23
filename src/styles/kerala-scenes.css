@@ -290,7 +290,6 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   .ks-route { --vessel: min(35vw, 20svh); }
 }
 @media (max-height: 430px) and (orientation: landscape) {
-  .ks-route-head .provenance-badge { font-size: 11px; margin: 0; }
   .ks-route-head h2 { font-size: 24px; }
   .ks-route { --vessel: 22svh; }
 }

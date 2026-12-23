@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import { Camera, Mail, MapPin } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import type { PageView } from './Header';
 import { REGISTER_CTA_LABEL } from '../data/landing';
@@ -106,48 +105,25 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
         </div>
       </div>
 
-      <div className="tana-footer-scenic">
-        <img
-          src="/images/ispae-2027-poster.jpg" loading="lazy"
-          alt="Kerala backwaters at sunset"
-          className="tana-footer-scenic-img"
-        />
-
-        <div className="tana-shell tana-footer-pill-wrap">
-          <div className="tana-footer-pill">
-            <span className="tana-footer-copyright">
-              © 2027 10th ISPAE Biennial Meeting · Hotel Udayasamudra, Kovalam &amp; Poovar Island
-              Resort
-            </span>
-            <div className="tana-footer-icon-group">
-              <button
-                type="button"
-                className="tana-footer-icon-btn"
-                aria-label="Open 2027 official conference poster"
-                onClick={onOpenPoster}
-              >
-                <Camera size={16} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="tana-footer-icon-btn"
-                aria-label="Open venues and travel guide"
-                onClick={() => onNavigate('venue')}
-              >
-                <MapPin size={16} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="tana-footer-icon-btn"
-                aria-label={REGISTER_CTA_LABEL}
-                onClick={() => onNavigate('contact')}
-              >
-                <Mail size={16} aria-hidden="true" />
-              </button>
-            </div>
+      <div className="tana-shell tana-footer-base">
+        <p className="tana-footer-copyright">
+          © 2027 10th ISPAE Biennial Meeting · Hotel Udayasamudra, Kovalam &amp; Poovar Island Resort
+        </p>
+        <div className="tana-footer-maker">
+          <img src="/images/logos/gothos-labs-logo.webp" alt="Gothos Labs" width="396" height="372" loading="lazy" />
+          <div>
+            <p>Website designed and built by Gothos Labs</p>
+            <a href="https://www.gothoslabs.com" target="_blank" rel="noreferrer">www.gothoslabs.com</a>
+            <a href="mailto:gothoslabs@gmail.com">gothoslabs@gmail.com</a>
           </div>
         </div>
       </div>
+
+      <img
+        src="/images/ispae-2027-poster.jpg" loading="lazy"
+        alt="Unni on a houseboat in the Kerala backwaters at sunset"
+        className="tana-footer-scenic-img"
+      />
     </footer>
   );
 }

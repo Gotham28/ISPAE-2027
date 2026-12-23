@@ -1,4 +1,4 @@
-import { Download, ExternalLink } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { PageMascot } from '../components/PageMascot';
 import { DOWNLOADS_LIST, EVENT_2027 } from '../data/conference';
 import { COMMITTEE_ROLES } from '../data/landing';
@@ -50,7 +50,6 @@ const cardStyle = {
 };
 
 export function AboutPage({ onOpenPoster }: AboutPageProps) {
-  const downloads = DOWNLOADS_LIST.filter((dl) => dl.id === 'poster-2027');
   return (
     <div className="tana-shell">
       <section className="subpage-hero">
@@ -163,7 +162,7 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
           <div>
             <h2 className="section-h2">Downloads &amp; Official Flyers</h2>
             <div className="session-list">
-              {downloads.map((dl) => (
+              {DOWNLOADS_LIST.map((dl) => (
                 <div key={dl.id} className="session-row" style={{ gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
                   <div>
                     <h3 style={{ fontSize: '18px', fontWeight: 700 }}>{dl.title}</h3>
@@ -179,8 +178,8 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
                     download={dl.downloadName}
                     className="btn-lime"
                   >
-                    {dl.downloadName ? <Download size={16} /> : <ExternalLink size={16} />}
-                    <span>{dl.downloadName ? 'Download' : 'Open PDF'}</span>
+                    <Download size={16} />
+                    <span>Download</span>
                   </a>
                 </div>
               ))}

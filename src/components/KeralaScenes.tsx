@@ -4,7 +4,6 @@ import { EVENT_2027, KERALA_DESTINATIONS } from '../data/conference';
 import { BOAT_STOPS } from '../data/landing';
 import type { PageView } from './Header';
 import { useMotionPaused } from './MotionToggle';
-import { ProvenanceBadge } from './ProvenanceBadge';
 
 /**
  * The scroll story that follows the hero and the mascot film, modelled on the team's motion concept:
@@ -246,7 +245,6 @@ export function VenuesRoute() {
             <p><span>{EVENT_2027.petTitle} <time>{EVENT_2027.petDates}</time></span>{EVENT_2027.petVenue}</p>
             <p><span>Biennial meeting <time>{EVENT_2027.mainDates}</time></span>{EVENT_2027.mainVenue}</p>
           </div>
-          <ProvenanceBadge collection="BOAT_STOPS" />
         </div>
 
         <div className="ks-water" ref={water}>
