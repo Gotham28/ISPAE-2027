@@ -1,3 +1,4 @@
+import { VoiceChat } from './VoiceChat';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight, BedDouble, BookOpen, Bookmark, CalendarDays, Download, FileText,
@@ -14,7 +15,7 @@ const shortcuts = [
   { label: 'Venue maps', view: 'venue', icon: MapPin },
   { label: 'Nearby stays', view: 'venue', filter: 'stays', icon: BedDouble },
   { label: EVENT_GATES.abstractsOpen ? 'Submit an abstract' : 'Abstract guidelines', view: 'abstracts', icon: FileText },
-  { label: 'Register', view: 'contact', icon: Ticket },
+  { label: 'Registration', view: 'contact', icon: Ticket },
 ] as const;
 const hints: Record<PageView, string> = {
   home: 'Where would you like to go?',
@@ -100,7 +101,7 @@ interface GuideProps {
 export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   const panel = useRef<HTMLDialogElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
-  const [passport, setPassport] = useState(false);
+  const [tab, setTab] = useState<'guide' | 'voice' | 'passport'>('guide');
   const [earned, setEarned] = useState(loadStamps);
   const [temporary, setTemporary] = useState(false);
   const [mood, setMood] = useState<'awake' | 'happy' | 'sleepy' | 'sailing'>('awake');
@@ -119,7 +120,7 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
       }
     };
     window.addEventListener('storage', sync);
-    const open = () => { setPassport(false); panel.current?.showModal(); };
+    const open = () => { setTab('guide'); panel.current?.showModal(); };
     window.addEventListener('unni-stamp', collect);
     window.addEventListener('unni-open', open);
     return () => {
@@ -188,21 +189,22 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   }, [paused]);
   return <>
     <button ref={launcher} className="unni-launch" type="button" aria-label="Ask Unni, conference guide" aria-haspopup="dialog"
-      onClick={() => { setPassport(false); panel.current?.showModal(); }}>
+      onClick={() => { setTab('voice'); panel.current?.showModal(); }}>
       <Unni mood={mood} />
       <span>{mood === 'happy' && !paused ? 'Saved!' : 'Ask Unni'}</span>
     </button>
-    <dialog ref={panel} className="trip-dialog unni-panel" aria-labelledby="unni-title" data-lenis-prevent="">
+    <dialog ref={panel} onClose={() => setTab('guide')} className="trip-dialog unni-panel" aria-labelledby="unni-title" data-lenis-prevent="">
       <button className="plan-close" type="button" aria-label="Close guide" onClick={() => panel.current?.close()}><X /></button>
       <div className="unni-welcome">
         <Unni mood="happy" />
         <div><h2 id="unni-title">Namaskaram!</h2><p>{hints[view]}</p></div>
       </div>
       <div className="travel-options" role="group" aria-label="Unni’s guide">
-        <button type="button" aria-pressed={!passport} onClick={() => setPassport(false)}>Guide</button>
-        <button type="button" aria-pressed={passport} onClick={() => setPassport(true)}>Passport · {earned.length}/6</button>
+        <button type="button" aria-pressed={tab === 'voice'} onClick={() => setTab('voice')}>Voice</button>
+        <button type="button" aria-pressed={tab === 'guide'} onClick={() => setTab('guide')}>Guide</button>
+        <button type="button" aria-pressed={tab === 'passport'} onClick={() => setTab('passport')}>Passport · {earned.length}/6</button>
       </div>
-      {passport ? <Passport earned={earned} temporary={temporary} /> :
+      {tab === 'voice' ? <VoiceChat /> : tab === 'passport' ? <Passport earned={earned} temporary={temporary} /> :
         <div className="unni-links">
           {shortcuts.map(item => <button type="button" key={item.label} onClick={() => {
             panel.current?.close();

@@ -139,3 +139,16 @@ dialog.unni-panel[open] { display: block; }
   .unni-celebrate i:nth-of-type(odd) { background: var(--coral); }
 }
 @media print { .unni-launch, .unni-panel { display: none !important; } }
+
+.unni-panel .travel-options button { padding-inline: clamp(7px, 2.6vw, 15px); }
+.unni-voice { color: #113c2f; font-size: .96rem; line-height: 1.5; }
+.unni-voice [role=status] { margin-block: 14px; font-weight: 600; }
+.voice-log:not(:empty) { margin-top: 14px; padding: 12px; background: #fffdf7; border-radius: 14px; max-height: 24dvh; overflow-y: auto; overflow-wrap: anywhere; }
+.voice-log p + p { margin-top: 10px; }
+.voice-log strong { color: #832822; margin-right: 5px; }
+.voice-buttons, .unni-voice form { display: flex; gap: 10px; margin-top: 12px; }
+.unni-voice button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: #113c2f; color: #fffaf0; padding: 10px 14px; border-radius: 12px; min-height: 46px; font-weight: 600; }
+.voice-buttons button { flex: 1; }
+.unni-voice .voice-end { background: #82261e; }
+.unni-voice input { min-width: 0; flex: 1; border-radius: 12px; border: 1px solid #bc9857; padding: 10px; font-size: 16px; }
+.unni-voice button:disabled { opacity: .55; }

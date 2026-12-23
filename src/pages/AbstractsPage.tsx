@@ -77,7 +77,7 @@ function useActiveSection() {
   return active;
 }
 
-function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit: () => void; onNavigate: (view: PageView) => void }) {
+function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; onNavigate: (view: PageView) => void }) {
   const g = ABSTRACT_GUIDELINES;
   const active = useActiveSection();
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: smooth() });
@@ -96,7 +96,7 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit: () => void; on
             </li>
           ))}
         </ol>
-        <button type="button" className="gold-button abs-index-cta" onClick={onSubmit}>Submit abstract <ArrowDown size={16} aria-hidden="true" /></button>
+        {onSubmit && <button type="button" className="gold-button abs-index-cta" onClick={onSubmit}>Submit abstract <ArrowDown size={16} aria-hidden="true" /></button>}
       </nav>
 
       <div className="abs-sections">
@@ -186,7 +186,7 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit: () => void; on
           <Rules items={g.changes} />
         </section>
 
-        <section className="abs-ready" aria-labelledby="ready-title" data-fly="zoom">
+        {onSubmit && <section className="abs-ready" aria-labelledby="ready-title" data-fly="zoom">
           <Kasavu />
           <h2 id="ready-title">Ready to submit?</h2>
           <p>Submission deadline: <strong>{g.deadline || 'to be announced'}</strong>. Read the guidelines above, then submit in English through this page.</p>
@@ -194,7 +194,7 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit: () => void; on
             <button type="button" className="gold-button" onClick={onSubmit}>Submit abstract <ArrowDown size={16} aria-hidden="true" /></button>
             <button type="button" className="abs-ghost" onClick={() => onNavigate('contact')}><Mail size={16} aria-hidden="true" />Need help? Contact the secretariat</button>
           </div>
-        </section>
+        </section>}
       </div>
     </div>
   );
@@ -392,41 +392,27 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
   const root = useRef<HTMLDivElement>(null);
   useFlyIn(root, `${service?.available}-${tab}`);
 
-  // Closed (P0.1b): status only, placed after all hooks. The open-state portal below is kept for P3.
   if (!abstractsOpen) {
     return (
-      <div className="tana-shell">
-        <section className="subpage-hero">
+      <div ref={root} className="abs-page">
+        <section className="subpage-hero tana-shell">
           <div className="subpage-hero-grid">
             <PageMascot pose="laptop" />
-            <h1>Abstracts</h1>
-            <p role="status">Abstract submission will open when the scientific committee publishes the guidelines and dates. Details will be published here.</p>
+            <h1>Abstract Guidelines</h1>
+            <p role="status">Submissions are closed. The Scientific Committee will announce the opening date and deadline here.</p>
+            <button type="button" className="btn-outline" style={{ marginTop: 18 }}
+              onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: smooth() })}>
+              View abstract categories <ArrowDown size={16} />
+            </button>
           </div>
-
           <div className="subpage-banner-media">
-            <img
-              src="/images/generated/spotlight-3.jpg"
-              alt="Pediatric clinicians and researchers reviewing study data and charts in Keralam"
-            />
+            <img src="/images/generated/spotlight-3.jpg" alt="Clinicians reviewing research findings" />
           </div>
         </section>
-
-        <section className="tana-section" style={{ paddingTop: '48px' }}>
-          <div
-            style={{
-              background: 'var(--surface-subtle)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: '32px',
-            }}
-          >
-            <h2 className="section-h2" style={{ marginBottom: '10px' }}>Submission Portal</h2>
-            <p style={{ color: 'var(--muted)', fontSize: '15px', maxWidth: '68ch' }}>
-              Abstract categories, formatting guidelines, and submission deadlines for{' '}
-              {EVENT_2027.title} will be published here once confirmed by the Scientific Committee.
-            </p>
-          </div>
-        </section>
+        {ABSTRACT_GUIDELINES.draft && <p className="abs-draft tana-shell" role="note">
+          Draft guidelines for planning only. The Scientific Committee will confirm the requirements before submissions open.
+        </p>}
+        <AbstractGuidelines onNavigate={onNavigate} />
       </div>
     );
   }

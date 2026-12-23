@@ -2,8 +2,8 @@
 // Anything marked `pending` or `draft` is awaiting the Organising Committee: the page hides it
 // or labels it until a real value is filled in here. Never replace a pending value with a guess.
 
-import { EVENT_FACTS, EVENT_GATES } from '../config/event';
-import { UDS_LANDMARK_DISTANCES } from './conference';
+import { EVENT_FACTS, EVENT_GATES } from '../config/event.js';
+import { UDS_LANDMARK_DISTANCES } from './conference.js';
 
 /** Opening of the main meeting, in IST. */
 export const MEETING_START_ISO: string = EVENT_FACTS.meetingStartIso;
@@ -124,7 +124,6 @@ export const ABOUT_CITY = {
  * Abstract guidelines, adapted for pediatric and adolescent endocrinology from the structure of
  * comparable meetings. Scientific awards and age eligibility are deliberately left out.
  * Draft until the Scientific Committee confirms; `draft` shows a notice on the page.
- * No confirmation email is sent: authors keep a private tracking code instead.
  */
 export const ABSTRACT_GUIDELINES = {
   draft: !EVENT_GATES.abstractGuidelinesPublished,
@@ -138,7 +137,7 @@ export const ABSTRACT_GUIDELINES = {
   deadlineAndRegistration: [
     'Abstracts must be written in English and submitted through this website. Abstracts sent by email or any other channel are not accepted.',
     'You may submit before registering. The presenting author of an accepted abstract must register for the meeting to confirm the presentation.',
-    'After submitting, save your private tracking code. It is the only way to check decisions and reviewer feedback; no confirmation email is sent.',
+    'After submitting, save your private tracking code. Use it to check decisions and reviewer feedback.',
   ],
   eligibility: [
     'Abstracts must report original work in pediatric and adolescent endocrinology or diabetes, with results available at the time of submission.',
@@ -166,11 +165,8 @@ export const ABSTRACT_GUIDELINES = {
     { title: 'Funding and conflicts', text: 'Declare sources of funding and any conflicts of interest, or state that there are none.' },
   ],
   categories: [
-    { code: 'A', title: 'Diabetes and metabolism', detail: 'Type 1 and type 2 diabetes in youth, monogenic diabetes, diabetes technology, obesity, hypoglycaemia' },
-    { code: 'B', title: 'Growth and puberty', detail: 'Short and tall stature, growth hormone, precocious and delayed puberty' },
-    { code: 'C', title: 'Thyroid, bone and calcium', detail: 'Congenital and acquired thyroid disorders, rickets, bone health, calcium and vitamin D' },
-    { code: 'D', title: 'Adrenal, gonads and DSD', detail: 'Congenital adrenal hyperplasia, adrenal insufficiency, differences of sex development' },
-    { code: 'E', title: 'Other pediatric endocrinology', detail: 'Neonatal endocrinology, genetics, pituitary disorders, education and quality improvement' },
+    { code: 'A', title: 'Pediatric Endocrinology', detail: 'Growth, puberty, thyroid, pituitary and adrenal disorders, bone health and other endocrine conditions in children and adolescents.' },
+    { code: 'B', title: 'Pediatric Diabetes', detail: 'Childhood and adolescent diabetes, including type 1, type 2 and monogenic diabetes, glucose monitoring and diabetes technology.' },
   ],
   categoryNote: 'Choose the category that best fits the main focus of the work. The Scientific Committee may reassign it.',
   review: [

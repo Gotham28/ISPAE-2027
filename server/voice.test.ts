@@ -1,0 +1,42 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import voice from '../api/voice.js';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+async function request(origin = 'https://example.org') {
+  const req = {
+    method: 'POST', socket: { remoteAddress: '127.0.0.1' },
+    headers: { host: 'example.org', origin, 'content-type': 'application/json' },
+    body: { sdp: 'v=0\r\nm=audio' },
+  } as unknown as IncomingMessage;
+  const response = { statusCode: 200, setHeader: vi.fn(), end: vi.fn() };
+  await voice(req, response as unknown as ServerResponse);
+  return response;
+}
+
+it('rejects cross-origin and unconfigured calls before contacting OpenAI', async () => {
+  const send = vi.fn();
+  vi.stubGlobal('fetch', send);
+  vi.stubEnv('OPENAI_API_KEY', '');
+  expect((await request('https://other.example')).statusCode).toBe(403);
+  expect((await request()).statusCode).toBe(503);
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('keeps the secret in the upstream header and suppresses provider errors', async () => {
+  vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
+  const send = vi.fn().mockResolvedValueOnce(new Response('v=0 answer'))
+    .mockResolvedValueOnce(new Response('test-only-token', { status: 401 }));
+  vi.stubGlobal('fetch', send);
+  const ok = await request();
+  expect(send.mock.calls[0][1].headers.Authorization).toBe('Bearer test-only-token');
+  expect(send.mock.calls[0][1].body.get('session')).not.toContain('test-only-token');
+  expect(ok.end).toHaveBeenCalledWith('v=0 answer');
+  const failed = await request();
+  expect(failed.statusCode).toBe(502);
+  expect(failed.end).toHaveBeenCalledWith();
+});
