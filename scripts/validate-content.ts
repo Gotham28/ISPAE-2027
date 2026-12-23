@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { EVENT_FACTS } from '../src/config/event';
 import { CONTENT_COLLECTIONS, CONTENT_REGISTRY, type ContentMeta } from '../src/config/provenance';
-import { DAY_1_PROGRAMME, DAY_2_PROGRAMME, WORKSHOPS_2026 } from '../src/data/programme';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const issues: string[] = [];
@@ -12,8 +11,8 @@ const assets = new Map<string, string>();
 const externalLinks = new Set<string>();
 const internalLinks = new Map<string, string>();
 const navigation = new Map<string, string>();
-const validApprovals = new Set(['approved', 'draft', 'placeholder', 'provisional']);
-const contentFiles = ['conference.ts', 'faculty.ts', 'landing.ts', 'programme.ts'];
+const validApprovals = new Set(['approved', 'draft', 'placeholder', 'unconfirmed']);
+const contentFiles = ['conference.ts', 'landing.ts'];
 const deadlineField = /(?:deadline|expir(?:y|ation|es))(?:At|Date|Iso)?$/i;
 const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 const now = new Date();
@@ -55,39 +54,6 @@ function checkDeadline(value: string, location: string) {
     issues.push(`${location}: invalid deadline or expiry "${value}"`);
   } else if (dateOnly.test(value) ? value < todayInKeralam : timestamp < now.getTime()) {
     issues.push(`${location}: past deadline or expiry "${value}"`);
-  }
-}
-
-function checkSessionTime(time: string, location: string) {
-  const clock = /^(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)$/i;
-  const parts = time.trim().replace(/\s+onwards$/i, '').split(/\s*[–—-]\s*/);
-  const minutes = parts.map(part => {
-    const parsed = part.match(clock);
-    if (!parsed) return NaN;
-    return ((Number(parsed[1]) % 12) + (parsed[3].toUpperCase() === 'PM' ? 12 : 0)) * 60 + Number(parsed[2]);
-  });
-  const [start, end] = minutes;
-  // The published reference collections are daytime schedules, with a dinner entry in the evening.
-  if (minutes.length > 2 || minutes.some(value => !Number.isFinite(value) || value < 6 * 60)
-    || (end !== undefined && end <= start)) {
-    issues.push(`${location}: impossible daytime session time "${time}"`);
-  }
-}
-
-function validateSessions() {
-  for (const [day, sessions] of [['DAY_1_PROGRAMME', DAY_1_PROGRAMME], ['DAY_2_PROGRAMME', DAY_2_PROGRAMME]] as const) {
-    for (const session of sessions) {
-      checkSessionTime(session.time, `${day}/${session.id}`);
-      for (const talk of session.talks ?? []) {
-        if (talk.timeOverride) {
-          checkSessionTime(talk.timeOverride, `${day}/${session.id}/${talk.code ?? talk.title}`);
-        }
-      }
-    }
-  }
-  for (const track of WORKSHOPS_2026) {
-    checkSessionTime(track.timeWindow, `WORKSHOPS_2026/${track.id}`);
-    for (const segment of track.segments) checkSessionTime(segment.time, `WORKSHOPS_2026/${track.id}/${segment.title}`);
   }
 }
 
@@ -180,7 +146,7 @@ function validateRegistry() {
     if (!exportedCollections.has(collection)) issues.push(`Registry: ${collection} has no content export`);
     const meta = registry[collection];
     if (!meta?.approval || !validApprovals.has(meta.approval)) issues.push(`Registry: ${collection} has no valid approval state`);
-    if (!meta?.source?.trim() || (meta.edition !== '2027' && meta.edition !== '2026-reference')) {
+    if (!meta?.source?.trim() || meta.edition !== '2027') {
       issues.push(`Registry: ${collection} requires a source and valid edition`);
     }
   }
@@ -234,7 +200,6 @@ for (const file of files) {
   }
 }
 validateRegistry();
-validateSessions();
 validateHtml(readFileSync(join(root, 'index.html'), 'utf8'));
 validateRoutesAndAssets();
 

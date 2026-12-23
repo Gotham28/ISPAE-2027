@@ -4,7 +4,6 @@ import { SaveButton } from '../components/Planner';
 import { useMotionPaused } from '../components/MotionToggle';
 import { ArrowUpRight, BedDouble, MapPin, Navigation, Pause, Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageMascot } from '../components/PageMascot';
-import { ProvenanceBadge } from '../components/ProvenanceBadge';
 import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
 import { excursionGroups, outings, stays, venues } from '../data/travel';
@@ -179,7 +178,6 @@ function Outings() {
     <section className="travel-block" data-reveal="outings" aria-labelledby="outing-title">
       <div className="travel-intro">
         <h2 className="section-h2" id="outing-title">Beyond the meeting</h2>
-        <ProvenanceBadge collection="KERALA_DESTINATIONS" />
         <p>Step out for a beach walk between sessions, explore Thiruvananthapuram or save a day for the hills.</p>
       </div>
       <div className="travel-options" role="group" aria-label="Choose an outing area">
@@ -235,7 +233,6 @@ export function VenuePage({ section }: { section?: string }) {
             <h1>Venues, Stay &amp; Travel</h1>
             <p>Join us for the <strong>PET programme in Poovar</strong> on {EVENT_2027.petDates} and the{' '}
               <strong>10th Biennial Meeting in Kovalam</strong> on {EVENT_2027.mainDates}.</p>
-            <ProvenanceBadge collection="EVENT_2027" />
           </div>
         </div>
       </section>

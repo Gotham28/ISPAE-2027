@@ -4,8 +4,8 @@ import { EVENT_2027, KERALA_DESTINATIONS } from '../data/conference';
 import { BOAT_STOPS } from '../data/landing';
 import { scrollWindowTo } from '../smoothScroll';
 import type { PageView } from './Header';
+import { useAfterFilm } from './MascotSwing';
 import { useMotionPaused } from './MotionToggle';
-import { ProvenanceBadge } from './ProvenanceBadge';
 
 /**
  * The scroll story that follows the hero and the mascot film, modelled on the team's motion concept:
@@ -206,6 +206,7 @@ export function VenuesRoute() {
   const boat = useRef<HTMLDivElement>(null);
   const paused = useMotionPaused();
   const row = useRowing(boat, paused);
+  const drawn = useAfterFilm(boat);
   const [current, setCurrent] = useState(0);
   const [docked, setDocked] = useState(true);
   const [points, setPoints] = useState<{ x: number; y: number }[]>([]);
@@ -263,7 +264,6 @@ export function VenuesRoute() {
             <p><span>{EVENT_2027.petTitle} <time>{EVENT_2027.petDates}</time></span><button type="button" onClick={() => visitStop(0)}>{EVENT_2027.petVenue}</button></p>
             <p><span>Biennial meeting <time>{EVENT_2027.mainDates}</time></span><button type="button" onClick={() => visitStop(BOAT_STOPS.length - 1)}>{EVENT_2027.mainVenue}</button></p>
           </div>
-          <ProvenanceBadge collection="BOAT_STOPS" />
         </div>
 
         <div className="ks-water" ref={water}>
@@ -277,7 +277,7 @@ export function VenuesRoute() {
               aria-label={`Sail to ${BOAT_STOPS[i].name}`} style={{ left: `${x}%`, top: `${y}%` }} />
           ))}
           <div className="ks-vessel" aria-hidden="true">
-            <div className="ks-boat" ref={boat} />
+            <div className={`ks-boat ${drawn ? '' : 'is-held'}`} ref={boat} />
           </div>
         </div>
         {/* The same text is in the list below for screen readers, so the moving cards are decorative. */}

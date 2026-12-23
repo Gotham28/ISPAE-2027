@@ -205,6 +205,7 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   animation: ks-float 4.8s ease-in-out infinite;
   animation-play-state: var(--site-loop-state);
 }
+.ks-boat.is-held { background-image: none; } /* its picture waits for the opening film */
 @keyframes ks-float {
   0%, 100% { transform: translateY(1%) rotate(-1.5deg); }
   50% { transform: translateY(-2%) rotate(1.5deg); }
@@ -342,7 +343,6 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 }
 @media (max-height: 430px) and (orientation: landscape) {
   .ks-card, .ks-card.is-left { bottom: 26%; }
-  .ks-route-head .provenance-badge { font-size: 11px; margin: 0; }
   .ks-route-head h2 { font-size: 24px; }
   .ks-route { --vessel: 22svh; }
 }
