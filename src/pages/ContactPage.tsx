@@ -34,7 +34,7 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
         </section>
       </div>
 
-      {EVENT_GATES.registrationOpen && <DelegateRegistration />}
+      <DelegateRegistration />
       <RegistrationTariffs onOpenTerms={() => onNavigate('terms')} />
 
       <section className="tana-section tana-shell" style={{ paddingTop: 0 }} aria-label="Secretariat details">

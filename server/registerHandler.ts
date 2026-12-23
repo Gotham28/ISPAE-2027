@@ -57,16 +57,29 @@ const summary = 'reference_code AS "referenceCode", name, email, category, creat
 /** Registrations allowed from one connection in an hour. Hospitals and mobile networks share addresses. */
 const HOURLY_LIMIT = 20;
 
-/** Slows down anyone using the form to send many emails. Stores a keyed hash, never the address itself. */
-async function tooMany(req: IncomingMessage) {
+/** Lookups allowed for one email address in an hour. */
+const LOOKUP_LIMIT = 10;
+/** Only references made by save(). Imported records have numbered ones, which anyone could guess. */
+const RANDOM_REFERENCE = /^ISPAE27-[0-9A-F]{24}$/;
+
+function connection(req: IncomingMessage) {
   const forwarded = req.headers['x-forwarded-for']; // Set by Vercel, which overwrites what a visitor sends.
-  const address = String(forwarded || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
-  const client = createHmac('sha256', String(process.env.DATABASE_URL)).update(address).digest('hex');
+  return String(forwarded || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+}
+
+/** Count one more use in this hour. Stores a keyed hash, never the connection or email address itself. */
+async function countUse(kind: string, value: string) {
+  const client = createHmac('sha256', String(process.env.DATABASE_URL)).update(kind + ' ' + value).digest('hex');
+  const result = await database().query<{ uses: number }>(`
+    INSERT INTO ispae_2027.form_use (client, hour) VALUES ($1, date_trunc('hour', now()))
+    ON CONFLICT (client, hour) DO UPDATE SET uses=form_use.uses+1 RETURNING uses`, [client]);
+  return result.rows[0].uses;
+}
+
+/** Slows down anyone using the form to send many emails. */
+async function tooMany(req: IncomingMessage) {
   try {
-    const result = await database().query<{ uses: number }>(`
-      INSERT INTO ispae_2027.form_use (client, hour) VALUES ($1, date_trunc('hour', now()))
-      ON CONFLICT (client, hour) DO UPDATE SET uses=form_use.uses+1 RETURNING uses`, [client]);
-    return result.rows[0].uses > HOURLY_LIMIT;
+    return await countUse('register from', connection(req)) > HOURLY_LIMIT;
   } catch {
     // The table comes with the email queue: without it, no email is sent either.
     console.error('Registrations could not be counted.');
@@ -75,6 +88,11 @@ async function tooMany(req: IncomingMessage) {
 }
 
 class TooMany extends Error {}
+
+/** Registrations allowed for one mailbox, counting 'name+1@' and 'na.me@' as 'name@': many providers deliver them together. */
+const MAILBOX_LIMIT = 5;
+const mailbox = (email: string) => `
+  replace(regexp_replace(split_part(lower(${email}), '@', 1), '(.)[+].*$', '\\1'), '.', '') || '@' || split_part(lower(${email}), '@', 2)`;
 
 async function save(req: IncomingMessage, body: Record<string, unknown>, email: string) {
   // Plain addresses only: 'x<someone@example.org>' would reach someone@example.org each time x changes.
@@ -93,14 +111,14 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
     field(body.stateCity), category, member, member && body.membershipNo ? field(body.membershipNo, 80) : null, dietary,
   ];
 
-  if (await tooMany(req)) throw new TooMany();
+  if (await tooMany(req)) throw new TooMany('Too many registrations from this connection. Please try again in an hour.');
 
-  // The existing email index is non-unique. Serialise submissions for the same address
+  // The existing email index is non-unique. Serialise submissions for the same mailbox
   // without modifying existing registrations or relying on a client-side duplicate check.
   const client = await database().connect();
   try {
     await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [email]);
+    await client.query('SELECT pg_advisory_xact_lock(hashtext(' + mailbox('$1::text') + '))', [email]);
     const result = await client.query<RegistrationSummary & { id: string }>(`
       INSERT INTO registrations (reference_code, name, email, contact_no, designation, institution,
         state_city, category, is_member, membership_no, dietary)
@@ -111,6 +129,9 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
       await client.query('COMMIT');
       return null;
     }
+    const { rows: [{ uses }] } = await client.query<{ uses: number }>(
+      `SELECT count(*)::int AS uses FROM registrations WHERE ${mailbox('email')} = ${mailbox('$1::text')}`, [email]);
+    if (uses > MAILBOX_LIMIT) throw new TooMany('Too many registrations with versions of this email address. Please use each delegate’s own address.');
     const { id, ...registration } = result.rows[0];
     const emailId = await queueRegistrationEmail(client, id);
     await client.query('COMMIT');
@@ -135,17 +156,23 @@ async function sendNow(emailId: string) {
 }
 
 export async function register(req: IncomingMessage, res: ServerResponse) {
-  if (!EVENT_GATES.registrationOpen) return sendJson(res, 503, { error: 'Registration is not open yet.' });
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'Please use the registration form.' });
   try {
     const body = await readBody(req);
+    // Delegates can always look up a registration they already made.
+    if (!EVENT_GATES.registrationOpen && body.action !== 'lookup') return sendJson(res, 503, { error: 'Registration is not open.' });
     const email = field(body.email, 200).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InvalidRequest('Please enter a valid email.');
     if (body.action === 'lookup') {
+      const reference = field(body.ref, 64).toUpperCase();
+      // Without a count there is no lookup: references must not be open to guessing.
+      if (await countUse('lookup from', connection(req)) > HOURLY_LIMIT || await countUse('lookup of', email) > LOOKUP_LIMIT) {
+        throw new TooMany('Too many lookups. Please try again in an hour.');
+      }
       const rows = await database().query<RegistrationSummary>(
         `SELECT ${summary} FROM registrations WHERE reference_code=$1 AND LOWER(email)=$2 LIMIT 1`,
-        [field(body.ref, 64).toUpperCase(), email]);
-      if (!rows.rowCount) return sendJson(res, 404, { error: 'Check your reference and registered email.' });
+        [reference, email]);
+      if (!rows.rowCount || !RANDOM_REFERENCE.test(reference)) return sendJson(res, 404, { error: 'Check your reference and registered email.' });
       return sendJson(res, 200, { ok: true, registration: rows.rows[0] });
     }
     if (body.action !== 'register') throw new InvalidRequest('Choose a valid registration action.');
@@ -161,7 +188,7 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
       return sendJson(res, 400, { error: error instanceof InvalidRequest ? error.message : 'Invalid request.' });
     }
     if (error instanceof TooMany) {
-      return sendJson(res, 429, { error: 'Too many registrations from this connection. Please try again in an hour.' });
+      return sendJson(res, 429, { error: error.message });
     }
     sendJson(res, 503, { error: 'Registration is temporarily unavailable. Please try again later.' });
   }

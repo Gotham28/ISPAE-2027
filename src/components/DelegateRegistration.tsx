@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
 import { earnStamp } from './UnniGuide';
 import { categories, meals, type RegistrationSummary } from '../config/registration';
+import { EVENT_GATES } from '../config/event';
 import { EVENT_2027 } from '../data/conference';
 
 const fields = [
@@ -12,9 +13,12 @@ const fields = [
   ['stateCity', 'City and state', 'address-level2'],
 ] as const;
 
+/** While registration is closed, only the check of an existing registration is offered. */
+const open = EVENT_GATES.registrationOpen;
+
 export function DelegateRegistration() {
   const [completion, setCompletion] = useState(0);
-  const [lookup, setLookup] = useState(false);
+  const [lookup, setLookup] = useState(!open);
   const [member, setMember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -78,23 +82,23 @@ export function DelegateRegistration() {
             <div><small>Category</small><strong>{receipt.category}</strong></div>
             <div><small>Submitted</small><strong>{new Date(receipt.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long' })}</strong></div>
           </div>
-          {receipt.emailing && <p className="reg-lookup-lead">We are emailing these details to {receipt.email}.</p>}
+          {receipt.emailing && <p className="reg-lookup-lead">We will also email this reference to {receipt.email}. If it does not arrive, check your spam folder. Your registration is saved either way.</p>}
           <p className="reg-lookup-lead">This acknowledges your submission. Payment and attendance confirmation are separate.</p>
           <div className="reg-success-actions no-print">
             <button className="btn-lime" onClick={() => window.print()}><Printer size={16} />Print or save</button>
-            <button className="btn-outline" onClick={() => changeMode(false)}>New registration</button>
+            {open && <button className="btn-outline" onClick={() => changeMode(false)}>New registration</button>}
             <button className="btn-outline" onClick={() => changeMode(true)}>Check registration</button>
           </div>
         </div>
       ) : (
         <div className="reg-form-card">
-          <div className="reg-mode-bar" role="group" aria-label="Registration options">
+          {open && <div className="reg-mode-bar" role="group" aria-label="Registration options">
             {['New registration', 'Check registration'].map((text, i) => (
               <button key={text} disabled={busy} aria-pressed={Number(lookup) === i}
                 className={Number(lookup) === i ? 'reg-mode-tab is-active' : 'reg-mode-tab'}
                 onClick={() => { if (Number(lookup) !== i) changeMode(i === 1); }}>{text}</button>
             ))}
-          </div>
+          </div>}
           <form key={String(lookup)} className="reg-form-body selection-content" onSubmit={submit} aria-busy={busy}
             onInput={e => {
               const fields = Array.from(e.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[required]'));
@@ -103,6 +107,7 @@ export function DelegateRegistration() {
             {!lookup && <div className="form-progress" role="progressbar" aria-label="Registration fields completed"
               aria-valuenow={Math.round(100 * completion)}><i style={{ transform: 'scaleX(' + completion + ')' }} /></div>}
             <h2>{lookup ? 'Find your registration' : 'Delegate details'}</h2>
+            {!open && <p className="reg-lookup-lead">Already registered? Enter your email and reference to see your record.</p>}
             <div className="form-grid-2">
               <div className="form-field">
                 <label htmlFor="reg-email">{lookup ? 'Registered email' : 'Email address'}</label>

@@ -92,7 +92,8 @@ async function claim(pool: Pool, only: string | null): Promise<Due | undefined> 
     WITH due AS (
       SELECT id, first_attempt_at IS NOT NULL AS maybe_sent FROM ispae_2027.email_outbox
       WHERE status IN ('queued', 'sending') AND next_attempt_at <= now() AND ($1::bigint IS NULL OR id=$1)
-      ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+      -- Emails tried before come last, so that bad addresses cannot hold up the others.
+      ORDER BY attempts > 0, next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
     )
     UPDATE ispae_2027.email_outbox o
     SET status='sending', attempts=o.attempts+1, first_attempt_at=coalesce(o.first_attempt_at, now()),
@@ -154,7 +155,11 @@ export async function deliver(pool: Pool, settings: EmailSettings, { only = null
     } else {
       await pool.query('UPDATE ispae_2027.email_outbox SET status=$2, last_error=$3 WHERE id=$1',
         [email.id, outcome.result === 'mismatch' ? 'check' : 'sending', outcome.reason]);
-      if (outcome.result !== 'mismatch') break; // The provider is in trouble. The other emails wait for the next run.
+      if (outcome.result === 'unclear') break; // The provider is in trouble. The other emails wait for the next run.
+      if (outcome.result === 'refused') {
+        refusals += 1;
+        if (outcome.ours || refusals >= MAX_REFUSALS) break;
+      }
     }
     if (only) break;
   }
