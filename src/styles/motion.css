@@ -84,76 +84,78 @@
   }
 
   /* Keep the navigation in place as the two page snapshots dissolve. */
-  .tana-header {
+  :root:not(.site-motion-paused) .tana-header {
     view-transition-name: navigation;
   }
 
-  ::view-transition-group(root),
-  ::view-transition-group(navigation) {
+  :root:not(.site-motion-paused)::view-transition-group(root),
+  :root:not(.site-motion-paused)::view-transition-group(navigation) {
     animation-duration: 320ms;
     animation-timing-function: ease-in-out;
   }
 
   @supports not (view-transition-name: none) {
-    main {
+    :root:not(.site-motion-paused) main {
       animation: enter-content var(--settle) var(--ease-out);
     }
   }
 
-  .tana-hero .tana-shell > * {
+  :root:not(.site-motion-paused) .tana-hero .tana-shell > * {
     animation: enter-content var(--flow) var(--ease-out) backwards;
   }
-  .tana-hero h1 { animation-delay: 35ms; }
-  .tana-hero .society { animation-delay: 65ms; }
-  .tana-hero .meeting-facts { animation-delay: 90ms; }
-  .tana-hero .hero-actions, .tana-hero .hosts { animation-delay: 115ms; }
+  :root:not(.site-motion-paused) .tana-hero h1 { animation-delay: 35ms; }
+  :root:not(.site-motion-paused) .tana-hero .society { animation-delay: 65ms; }
+  :root:not(.site-motion-paused) .tana-hero .meeting-facts { animation-delay: 90ms; }
+  :root:not(.site-motion-paused) .tana-hero .hero-actions,
+  :root:not(.site-motion-paused) .tana-hero .hosts { animation-delay: 115ms; }
 
-  :is([data-reveal], .meeting-intro, .view-enter .tana-section) {
+  :root:not(.site-motion-paused) :is([data-reveal], .meeting-intro, .view-enter .tana-section) {
     transition: opacity var(--flow) ease-out, translate 520ms var(--ease-out);
   }
 
-  [data-pending-reveal] {
+  :root:not(.site-motion-paused) [data-pending-reveal] {
     opacity: .35;
     translate: 0 12px;
     transition: none;
   }
 
-  .selection-content {
+  :root:not(.site-motion-paused) .selection-content {
     animation: enter-content var(--settle) var(--ease-out);
   }
 
-  .switch-panels > * {
+  :root:not(.site-motion-paused) .switch-panels > * {
     transition: opacity 220ms ease-out 90ms, translate var(--settle) var(--ease-out) 90ms;
   }
 
-  .switch-panels > [aria-hidden="true"] {
+  :root:not(.site-motion-paused) .switch-panels > [aria-hidden="true"] {
     translate: 0 -4px;
     transition: opacity 130ms ease-in, translate 130ms ease-in, visibility 130ms;
   }
 
-  .tana-trivandrum-stage-media .is-current {
+  :root:not(.site-motion-paused) .tana-trivandrum-stage-media .is-current {
     animation: fade-photo var(--flow) ease-out;
   }
 
-  .tana-faq-answer-wrap {
+  :root:not(.site-motion-paused) .tana-faq-answer-wrap {
     opacity: 0;
     transition: grid-template-rows 320ms var(--ease-out), opacity var(--quick) ease;
   }
-  .tana-faq-answer-wrap.is-open {
+  :root:not(.site-motion-paused) .tana-faq-answer-wrap.is-open {
     opacity: 1;
     transition-delay: 0ms, 65ms;
   }
-  .tana-faq-icon path {
+  :root:not(.site-motion-paused) .tana-faq-icon path {
     transition: opacity var(--quick) ease;
   }
-  .tana-faq-icon, .tana-nav-link::after {
+  :root:not(.site-motion-paused) .tana-faq-icon,
+  :root:not(.site-motion-paused) .tana-nav-link::after {
     transition: opacity var(--quick) ease, transform var(--settle) var(--ease-out);
   }
-  .tana-faq-trigger[aria-expanded="true"] .tana-faq-icon {
+  :root:not(.site-motion-paused) .tana-faq-trigger[aria-expanded="true"] .tana-faq-icon {
     transform: rotate(180deg);
   }
 
-  :is(button, a, .reg-choice-chip, .reg-choice-box, .tana-faq-item, input, textarea, select) {
+  :root:not(.site-motion-paused) :is(button, a, .reg-choice-chip, .reg-choice-box, .tana-faq-item, input, textarea, select) {
     transition:
       color var(--quick) ease,
       background-color var(--quick) ease,
@@ -163,50 +165,51 @@
       scale var(--quick) var(--ease-out);
   }
 
-  :is(button, a, .reg-choice-box, .reg-choice-chip):active {
+  :root:not(.site-motion-paused) :is(button, a, .reg-choice-box, .reg-choice-chip):active {
     scale: .985;
     transition-duration: 90ms;
   }
 
-  :is(.meeting-intro, .gold-button, .tana-faq-flyer-link, .tana-quote-switch) .lucide-arrow-right {
+  :root:not(.site-motion-paused) :is(.meeting-intro, .gold-button, .tana-faq-flyer-link, .tana-quote-switch) .lucide-arrow-right {
     transition: translate var(--settle) var(--ease-out);
   }
 
   @media (hover: hover) {
-    :is(.gold-button, .glass-button, .btn-lime, .btn-outline, .tana-dark-cta,
+    :root:not(.site-motion-paused) :is(.gold-button, .glass-button, .btn-lime, .btn-outline, .tana-dark-cta,
         .tana-outline-cta, .tana-trivandrum-arrow-btn):hover {
       translate: 0 -2px;
     }
 
-    a.portrait-card:hover {
+    :root:not(.site-motion-paused) a.portrait-card:hover {
       translate: 0 -3px;
     }
 
-    :is(.meeting-intro button, .gold-button, .tana-faq-flyer-link, .tana-quote-switch button):hover .lucide-arrow-right {
+    :root:not(.site-motion-paused) :is(.meeting-intro button, .gold-button, .tana-faq-flyer-link, .tana-quote-switch button):hover .lucide-arrow-right {
       translate: 3px 0;
     }
   }
 
   /* Keep closing dialogs in the top layer until the backdrop has faded. */
-  dialog {
+  :root:not(.site-motion-paused) dialog {
     opacity: 0;
     transition: opacity 220ms ease, display 240ms allow-discrete, overlay 240ms allow-discrete;
   }
-  dialog[open] { opacity: 1; }
-  .drawer-panel, .modal-card {
+  :root:not(.site-motion-paused) dialog[open] { opacity: 1; }
+  :root:not(.site-motion-paused) .drawer-panel,
+  :root:not(.site-motion-paused) .modal-card {
     transition: transform 230ms ease-in;
   }
-  .drawer-panel { transform: translateX(100%); }
-  .modal-card { transform: translateY(8px) scale(.99); }
-  dialog[open] :is(.drawer-panel, .modal-card) {
+  :root:not(.site-motion-paused) .drawer-panel { transform: translateX(100%); }
+  :root:not(.site-motion-paused) .modal-card { transform: translateY(8px) scale(.99); }
+  :root:not(.site-motion-paused) dialog[open] :is(.drawer-panel, .modal-card) {
     transform: none;
     transition: transform 310ms var(--ease-out);
   }
 
   @starting-style {
-    dialog[open] { opacity: 0; }
-    dialog[open] .drawer-panel { transform: translateX(100%); }
-    dialog[open] .modal-card { transform: translateY(12px) scale(.985); }
+    :root:not(.site-motion-paused) dialog[open] { opacity: 0; }
+    :root:not(.site-motion-paused) dialog[open] .drawer-panel { transform: translateX(100%); }
+    :root:not(.site-motion-paused) dialog[open] .modal-card { transform: translateY(12px) scale(.985); }
   }
 }
 

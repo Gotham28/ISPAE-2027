@@ -23,8 +23,8 @@
 .unni-launch:hover span { background: var(--coral); }
 .unni-launch:focus-visible { outline: 3px solid var(--ks-gold); outline-offset: 4px; }
 .unni-launch ~ .plan-launch { right: 108px; }
-body:has(.has-intro, .ks-route.is-sailing, .trip-dialog[open], .reg-form-body :focus, .reg-form-card :focus) .unni-launch,
-body:has(.has-intro, .reg-form-body :focus, .reg-form-card :focus) .plan-launch { visibility: hidden; }
+body:has(.has-intro, .ms-scene.is-open, .ks-route.is-sailing, .trip-dialog[open], .reg-form-body :focus, .reg-form-card :focus) .unni-launch,
+body:has(.has-intro, .ms-scene.is-open, .reg-form-body :focus, .reg-form-card :focus) .plan-launch { visibility: hidden; }
 .footer-guide { flex: none; color: var(--foreground); font-size: 13px; font-weight: 600; }
 .footer-guide img { display: block; margin: auto; }
 .footer-guide:hover span { text-decoration: underline; text-underline-offset: 4px; }

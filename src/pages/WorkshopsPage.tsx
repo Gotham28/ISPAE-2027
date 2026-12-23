@@ -40,17 +40,30 @@ export function WorkshopsPage(_props: WorkshopsPageProps) {
 
       <section className="tana-section" style={{ paddingTop: '48px' }}>
         <div
+          className="tana-venue-grid"
           style={{
             background: 'var(--surface-subtle)',
             border: '1px solid var(--border)',
-            borderRadius: '14px',
-            padding: '32px',
+            borderRadius: '16px',
+            padding: '28px',
+            marginTop: 0,
+            alignItems: 'center',
           }}
         >
-          <h2 className="section-h2" style={{ marginBottom: '10px' }}>Workshop Tracks</h2>
-          <p style={{ color: 'var(--muted)', fontSize: '15px', maxWidth: '68ch' }}>
-            Detailed schedules for the PET Programme and clinical workshops are <Tba />.
-          </p>
+          <div>
+            <h2 className="section-h2" style={{ marginBottom: '10px' }}>Workshop Tracks</h2>
+            <p style={{ color: 'var(--muted)', fontSize: '15px', maxWidth: '68ch' }}>
+              Detailed schedules for the PET Programme and clinical workshops are <Tba />.
+            </p>
+          </div>
+          <div style={{ borderRadius: '12px', overflow: 'hidden' }}>
+            <img
+              src="/images/generated/spotlight-4.jpg"
+              loading="lazy"
+              alt="Continuous glucose monitoring sensor and insulin pump technology for pediatric diabetes workshops"
+              style={{ width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', display: 'block' }}
+            />
+          </div>
         </div>
       </section>
     </div>

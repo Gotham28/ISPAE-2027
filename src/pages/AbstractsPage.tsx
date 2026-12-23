@@ -402,6 +402,30 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
             <h1>Abstracts</h1>
             <p role="status">Abstract submission will open when the scientific committee publishes the guidelines and dates. Details will be published here.</p>
           </div>
+
+          <div className="subpage-banner-media">
+            <img
+              src="/images/generated/spotlight-3.jpg"
+              alt="Pediatric clinicians and researchers reviewing study data and charts in Keralam"
+            />
+          </div>
+        </section>
+
+        <section className="tana-section" style={{ paddingTop: '48px' }}>
+          <div
+            style={{
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--border)',
+              borderRadius: '16px',
+              padding: '32px',
+            }}
+          >
+            <h2 className="section-h2" style={{ marginBottom: '10px' }}>Submission Portal</h2>
+            <p style={{ color: 'var(--muted)', fontSize: '15px', maxWidth: '68ch' }}>
+              Abstract categories, formatting guidelines, and submission deadlines for{' '}
+              {EVENT_2027.title} will be published here once confirmed by the Scientific Committee.
+            </p>
+          </div>
         </section>
       </div>
     );

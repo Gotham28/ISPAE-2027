@@ -13,6 +13,30 @@ export function TermsPage() {
             <h1>Terms and conditions</h1>
             <p role="status">Terms will be published here once the Organising Committee approves them.</p>
           </div>
+
+          <div className="subpage-banner-media">
+            <img
+              src="/images/trivandrum/samudra-beach.jpg"
+              alt="Samudra Beach shoreline and fishing boats near Kovalam, Keralam"
+            />
+          </div>
+        </section>
+
+        <section className="tana-section" style={{ paddingTop: '48px' }}>
+          <div
+            style={{
+              background: 'var(--surface-subtle)',
+              border: '1px solid var(--border)',
+              borderRadius: '16px',
+              padding: '32px',
+            }}
+          >
+            <h2 className="section-h2" style={{ marginBottom: '10px' }}>Registration &amp; Attendance Terms</h2>
+            <p style={{ color: 'var(--muted)', fontSize: '15px', maxWidth: '68ch' }}>
+              Official registration, cancellation, and attendance policies for {EVENT_2027.title}{' '}
+              will appear here once approved by the Organising Committee.
+            </p>
+          </div>
         </section>
       </div>
     );

@@ -46,6 +46,7 @@ export const BOAT_STOPS = [
   {
     id: 'kanakakunnu', name: 'Kanakakunnu Palace', note: 'Sightseeing', at: 0.8,
     about: 'A hilltop palace of the Travancore royals, now a venue for the city’s cultural festivals.',
+    image: '/images/trivandrum/kanakakunnu.jpg',
   },
   {
     id: 'udayasamudra', name: 'Hotel Udayasamudra, Kovalam', note: `Biennial Meeting, ${EVENT_FACTS.meetingDates}`, at: 1,

@@ -108,6 +108,10 @@ function NearbyStays() {
       <div className="travel-stays">
         {stays.map(stay => (
           <article key={stay.name}>
+            <div className="stay-media">
+              <img src={stay.image} loading="lazy" alt="" />
+              <TravelFilm image={stay.image} />
+            </div>
             <span><MapPin size={15} aria-hidden="true" /> {stay.area}</span>
             <h3>{stay.name}</h3>
             <SaveButton id={stay.name} />
@@ -213,6 +217,7 @@ function Outings() {
         <p>Venue and destination loops use animated photographs. The Kovalam shore video is an illustration.</p>
         <p><a href="https://commons.wikimedia.org/wiki/File:Kovalam_Samodra_Beach.JPG">Samudra Beach</a> by P.K.Niyogi, public domain.</p>
         <p><a href="https://commons.wikimedia.org/wiki/File:Vellayani_Lake.JPG">Vellayani Lake</a> by Sugeesh, Malayalam Wikipedia, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</p>
+        <p><a href="https://commons.wikimedia.org/wiki/File:Kanakakkunnu-palace-trivandrum.jpg">Kanakakunnu Palace</a> by Jkurkure, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
       </details>
     </section>
   );

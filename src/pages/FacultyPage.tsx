@@ -30,6 +30,13 @@ export function FacultyPage(_props: FacultyPageProps) {
             </p>
           </div>
         </div>
+
+        <div className="subpage-banner-media">
+          <img
+            src="/images/generated/spotlight-5.jpg"
+            alt="Pediatric endocrinology faculty and delegates conversing in a traditional Keralam courtyard"
+          />
+        </div>
       </section>
 
       <section className="tana-section" style={{ paddingTop: '48px' }}>

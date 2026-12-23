@@ -24,6 +24,13 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
               ? 'Submit your delegate details and save your registration reference. No payment is collected here.'
               : EVENT_2027.registrationStatus}</p>
           </div>
+
+          <div className="subpage-banner-media">
+            <img
+              src="/images/hotel-udayasamudra.jpg"
+              alt="Hotel Udayasamudra Leisure Beach Resort in Kovalam illuminated beside the pool at dusk"
+            />
+          </div>
         </section>
       </div>
 

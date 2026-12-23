@@ -27,18 +27,21 @@ export const stays = [
   {
     name: 'KTDC Samudra',
     area: 'Kovalam',
+    image: '/images/trivandrum/samudra-beach.jpg',
     description: 'Garden lawns by the sea, close to the meeting venue on Samudra Beach.',
     url: 'https://www.ktdc.com/samudra/',
   },
   {
     name: 'The Leela Kovalam, A Raviz Hotel',
     area: 'Kovalam',
+    image: '/images/trivandrum/kovalam.jpg',
     description: 'A clifftop stay overlooking the Arabian Sea and the Kovalam shore.',
     url: 'https://www.theleela.com/the-leela-kovalam-a-raviz-hotel',
   },
   {
     name: 'Estuary Sarovar Premiere',
     area: 'Poovar',
+    image: '/images/trivandrum/poovar.jpg',
     description: 'Rooms and cottages by the estuary for an extra night in Poovar.',
     url: 'https://www.sarovarhotels.com/hotels-in-poovar-island-kerala/estuary-sarovar-premiere-poovar',
   },
