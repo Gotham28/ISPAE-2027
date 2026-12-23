@@ -22,7 +22,7 @@
 .form-progress { height: 4px; background: #c9a24a36; border-radius: 8px; overflow: hidden; }
 .form-progress i { display: block; height: 100%; background: var(--ks-gold); transform-origin: left; }
 .venue-marker { position: absolute; top: 52%; right: 24%; z-index: 2; }
-.venue-marker > button, .film-toggle, .plan-close, .postcard-nav button {
+.venue-marker > button, .plan-close, .postcard-nav button {
   display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
   background: var(--background); color: var(--foreground); box-shadow: 0 4px 18px #031a1533;
 }
@@ -46,8 +46,7 @@
 .ks-closing .gold-button { margin-top: 14px; }
 .trip-film, .postcard-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .travel-scene .trip-film { z-index: -2; }
-.film-toggle, .plan-close { position: absolute; top: 16px; right: 16px; z-index: 2; }
-.film-toggle { background: #072b25bf; color: white; }
+.plan-close { position: absolute; top: 16px; right: 16px; z-index: 2; }
 .plan-dialog[open] { display: block; }
 .trip-dialog {
   height: fit-content;
@@ -62,7 +61,6 @@ html:has(.trip-dialog[open]) { overflow: hidden; }
 .postcards { width: min(94vw,1120px); padding: 0; }
 .postcards[open] { display: grid; grid-template-columns: 1.18fr 1fr; }
 .postcard-art { position: relative; min-height: min(68svh,630px); }
-.postcard-art .film-toggle { right: auto; left: 16px; }
 .postcard-info { padding: clamp(22px,3.2vw,46px); align-self: center; }
 .postcard-nav { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
 .postcard-info span { color: var(--coral); font-weight: 600; }

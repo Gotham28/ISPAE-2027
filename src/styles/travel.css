@@ -112,7 +112,6 @@
   z-index: -2;
 }
 .stay-media .trip-film { z-index: -1; }
-.stay-media .film-toggle { top: 12px; right: 12px; }
 .travel-stays article {
   background: linear-gradient(145deg,#fffef8,#fff3d8);
   padding: clamp(18px, 2.1vw, 32px);

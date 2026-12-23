@@ -71,9 +71,6 @@
     text-underline-offset: 4px;
   }
 
-  .video-control:hover {
-    background: #102e26dd;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

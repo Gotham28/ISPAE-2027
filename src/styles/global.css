@@ -232,11 +232,6 @@ svg { flex-shrink: 0; }
 .meeting-facts svg { color: var(--hero-gold); width: 19px; }
 .hero-actions { flex-wrap: wrap; gap: 14px; }
 .hosts { font-size: 14px; letter-spacing: .05em; margin-top: 21px; }
-.video-control {
-  position: absolute; right: 6%; bottom: 19%; border: 1px solid #fff9; border-radius: 50%;
-  width: 46px; height: 46px; display: grid; place-items: center; background: #10201980; backdrop-filter: blur(10px);
-  z-index: 2; padding: 0; color: #fff9ea; cursor: pointer;
-}
 .meeting-intro {
   position: relative;
   display: grid;
@@ -1002,7 +997,6 @@ html:has(dialog[open]) { overflow: hidden; }
   .hero-actions { gap: 9px; }
   .hero-actions button { padding: 12px; font-size: 14px; min-height: 45px; }
   .meeting-facts { flex-direction: column; align-items: start; font-size: 15px; }
-  .video-control { bottom: 15%; width: 38px; height: 38px; }
   .meeting-intro, .tana-experience-grid, .form-grid-2, .form-grid-3, .reg-summary-grid, .reg-category-grid, .session-row { grid-template-columns: minmax(0,1fr) !important; }
   .meeting-intro { padding-bottom: 14px; gap: 34px; }
   .leader-portrait { width: 120px; }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { earnStamp } from '../components/UnniGuide';
 import { SaveButton } from '../components/Planner';
 import { useMotionPaused } from '../components/MotionToggle';
-import { ArrowUpRight, BedDouble, MapPin, Navigation, Pause, Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, BedDouble, MapPin, Navigation, Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageMascot } from '../components/PageMascot';
 import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
@@ -27,31 +27,21 @@ const films: Record<string, string> = {
 function TravelFilm({ image }: { image: string }) {
   const paused = useMotionPaused();
   const video = useRef<HTMLVideoElement>(null);
-  const [still, setStill] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const src = films[image.slice(image.lastIndexOf('/') + 1)];
 
   useEffect(() => {
     const el = video.current;
     if (!el || paused) return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !still) void el.play().catch(() => setPlaying(false));
+      if (entry.isIntersecting) void el.play().catch(() => undefined);
       else el.pause();
     });
     observer.observe(el);
     return () => { el.pause(); observer.disconnect(); };
-  }, [paused, still]);
+  }, [paused]);
 
   if (paused || !src) return null;
-  return <>
-    <video className="trip-film" ref={video} src={src} muted loop playsInline poster={image} preload="none"
-      aria-hidden="true" onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-    <button className="film-toggle" type="button" aria-label={playing ? 'Pause scenery' : 'Play scenery'}
-      onClick={() => {
-        setStill(playing);
-        if (!playing) void video.current?.play().catch(() => setPlaying(false));
-      }}>{playing ? <Pause size={17} /> : <Play size={17} />}</button>
-  </>;
+  return <video className="trip-film" ref={video} src={src} muted loop playsInline poster={image} preload="none" aria-hidden="true" />;
 }
 
 function VenueMap() {
