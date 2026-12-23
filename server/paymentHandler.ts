@@ -1,0 +1,88 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { checkPayments } from './paymentCheck.js';
+import { feesOpen, paymentPreview } from './paymentPolicy.js';
+import { paymentReport } from './paymentReport.js';
+import { paymentAction, webhook } from './payments.js';
+import { checkoutEnabled, deploymentMatchesMode, PaymentError, paymentMode } from './razorpay.js';
+import { registrationQuote } from './registrationQuote.js';
+
+async function readBytes(request: Request, limit: number) {
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      throw new PaymentError('Request too large.', 413);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
+function json(data: unknown, status = 200) {
+  return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+export async function handlePayment(request: Request): Promise<Response> {
+  try {
+    if (request.method !== 'POST') throw new PaymentError('Use POST.', 405);
+    const action = new URL(request.url).pathname.replace(/^\/api\/payments\//, '');
+    const headers = request.headers;
+    const hosted = paymentMode() === 'live' || Boolean(process.env.VERCEL_ENV);
+    const enabled = checkoutEnabled() && feesOpen();
+    if (action === 'config') {
+      const ready = enabled && (!hosted || await checkPayments(true, false));
+      return json({ preview: paymentPreview() && ready, enabled: ready, mode: paymentMode() });
+    }
+    if (action === 'report') {
+      if (!deploymentMatchesMode()) throw new PaymentError('Report unavailable in this environment.', 503);
+      return json(await paymentReport(headers.get('authorization') ?? undefined));
+    }
+    if (!['quote', 'webhook', 'create-order', 'verify', 'status'].includes(action)) {
+      throw new PaymentError('Unknown endpoint.', 404);
+    }
+    if (action === 'create-order' && !enabled) throw new PaymentError('New payments are currently closed.', 503);
+    if (action !== 'quote' && hosted && !await checkPayments(true, false)) {
+      throw new PaymentError('Payment configuration is incomplete.', 503);
+    }
+    if (action === 'webhook') {
+      // The signature covers the exact bytes, including spaces and line breaks.
+      await webhook(await readBytes(request, 512 * 1024), headers.get('x-razorpay-signature'),
+        headers.get('x-razorpay-event-id') ?? undefined);
+      return json({ ok: true });
+    }
+    if (headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
+      throw new PaymentError('Expected JSON.', 415);
+    }
+    const fields = JSON.parse((await readBytes(request, 64 * 1024)).toString());
+    if (!fields || typeof fields !== 'object' || Array.isArray(fields)) throw new PaymentError('Invalid request.');
+    if (action === 'quote') {
+      const quote = registrationQuote(String(fields.category ?? '').trim());
+      return json({ ...quote, mode: paymentMode(), enabled }, quote.reason === 'unknown_category' ? 400 : 200);
+    }
+    return json({ ok: true, ...await paymentAction(action, fields) });
+  } catch (error) {
+    const failure = error instanceof PaymentError ? error : error instanceof SyntaxError
+      ? new PaymentError('Invalid JSON.') : new PaymentError('Payment service temporarily unavailable.', 503);
+    return json({ ok: false, error: failure.message }, failure.status);
+  }
+}
+
+export async function handleNodePayment(req: IncomingMessage, res: ServerResponse) {
+  const headers = new Headers();
+  for (const key of ['content-type', 'authorization', 'x-razorpay-signature', 'x-razorpay-event-id']) {
+    const value = req.headers[key];
+    if (typeof value === 'string') headers.set(key, value);
+  }
+  const request = new Request('http://localhost' + req.url, {
+    method: req.method, headers,
+    ...(req.method === 'POST' && { body: req as unknown as RequestInit['body'], duplex: 'half' }),
+  });
+  const response = await handlePayment(request);
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  res.end(await response.text());
+}

@@ -1,9 +1,12 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
 import { earnStamp } from './UnniGuide';
 import { categories, meals, type RegistrationSummary } from '../config/registration';
 import { EVENT_GATES } from '../config/event';
 import { EVENT_2027 } from '../data/conference';
+
+import { post, type Quote } from '../paymentClient';
+import { FeeSummary, RegistrationPayment } from './RegistrationPayment';
 
 const fields = [
   ['name', 'Full name', 'name'],
@@ -14,9 +17,21 @@ const fields = [
 ] as const;
 
 /** While registration is closed, only the check of an existing registration is offered. */
-const open = EVENT_GATES.registrationOpen;
-
 export function DelegateRegistration() {
+  const [config, setConfig] = useState({ preview: false, enabled: false });
+  const [review, setReview] = useState<Quote>();
+  const [showPayment, setShowPayment] = useState(false);
+  const requestId = useRef('');
+  const open = EVENT_GATES.registrationOpen || config.preview;
+  useEffect(() => {
+    let active = true;
+    post<typeof config>('payments/config', {}).then(result => {
+      if (!active) return;
+      setConfig(result);
+      if (result.preview) setLookup(false);
+    }).catch(() => { /* Registration lookup remains available independently of payments. */ });
+    return () => { active = false; };
+  }, []);
   const [completion, setCompletion] = useState(0);
   const [lookup, setLookup] = useState(!open);
   const [member, setMember] = useState(false);
@@ -26,6 +41,9 @@ export function DelegateRegistration() {
   const panel = useRef<HTMLElement>(null);
 
   function changeMode(check: boolean) {
+    requestId.current = '';
+    setReview(undefined);
+    setShowPayment(false);
     setCompletion(0);
     setLookup(check);
     setMember(false);
@@ -40,16 +58,24 @@ export function DelegateRegistration() {
     setBusy(true);
     setError('');
     try {
+      if (!lookup && config.enabled && !review) {
+        const quote = await post<Quote>('payments/quote', { category: fields.category });
+        setReview(quote);
+        requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
+        return;
+      }
+      if (!lookup) requestId.current ||= crypto.randomUUID();
       const response = await fetch('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...fields, action: lookup ? 'lookup' : 'register' }),
+        body: JSON.stringify({ ...fields, requestId: requestId.current, action: lookup ? 'lookup' : 'register' }),
       });
       const result = await response.json();
       if (!response.ok || !result.registration?.referenceCode) {
         setError(result.error || 'Could not complete your request. Please try again.');
         return;
       }
+      setShowPayment(result.payments === true);
       setReceipt(result.registration);
       earnStamp('delegate');
       requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
@@ -61,8 +87,11 @@ export function DelegateRegistration() {
   }
 
   return (
-    <section ref={panel} className="delegate-portal tana-shell" aria-label="Registration portal">
-      {receipt ? (
+    <section id="registration-form" ref={panel} className="delegate-portal tana-shell" aria-label="Registration portal">
+      {config.preview && <p className="payment-test">Test preview. Use sample details only. No real payments will be taken.</p>}
+      {receipt && showPayment ? (
+        <RegistrationPayment registration={receipt} reset={() => changeMode(!open)} />
+      ) : receipt ? (
         <div className="reg-success-panel selection-content" role="status">
           {!lookup && <div className="unni-celebrate" aria-hidden="true">
             <img className="plan-cheer" src="/images/mascot/mascot-wave.png" alt="" />
@@ -104,6 +133,13 @@ export function DelegateRegistration() {
               const fields = Array.from(e.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[required]'));
               setCompletion(fields.filter(field => field.validity.valid).length / fields.length);
             }}>
+            {review && <>
+              <h2>Review your registration fee</h2>
+              <FeeSummary quote={review} />
+              {!review.available && <p>You can save your registration and check back when online payment opens.</p>}
+              <button type="button" className="btn-outline" disabled={busy} onClick={() => setReview(undefined)}>Edit details</button>
+            </>}
+            <div hidden={!!review}>
             {!lookup && <div className="form-progress" role="progressbar" aria-label="Registration fields completed"
               aria-valuenow={Math.round(100 * completion)}><i style={{ transform: 'scaleX(' + completion + ')' }} /></div>}
             <h2>{lookup ? 'Find your registration' : 'Delegate details'}</h2>
@@ -143,15 +179,16 @@ export function DelegateRegistration() {
                     </select>
                   </div>
                   {member && <div className="form-field">
-                    <label htmlFor="reg-member">ISPAE membership number (optional)</label>
-                    <input id="reg-member" name="membershipNo" maxLength={80} disabled={busy} />
+                    <label htmlFor="reg-member">ISPAE membership number{!config.enabled && ' (optional)'}</label>
+                    <input id="reg-member" name="membershipNo" required={config.enabled} maxLength={80} disabled={busy} />
                   </div>}
                 </>
               )}
             </div>
+            </div>
             {error && <p className="reg-error-banner" role="alert">{error}</p>}
             <button className="btn-lime reg-submit-btn" disabled={busy}>
-              {busy ? 'Please wait…' : lookup ? 'Find registration' : 'Submit registration'} <ArrowRight size={17} />
+              {busy ? 'Please wait…' : lookup ? 'Find registration' : config.enabled && !review ? 'Review fee' : 'Submit registration'} <ArrowRight size={17} />
             </button>
           </form>
         </div>

@@ -205,7 +205,13 @@ export type TariffWindow = {
   until?: string;
 };
 export type Fee = { amount: number | null; gst: 'incl' | 'plus' | 'none' };
-export type TariffRow = { category: string; currency: 'INR' | 'USD'; fees: Record<string, Fee | undefined> };
+export type TariffRow = {
+  category: string;
+  /** Existing form value, also stored in the registrations table. */
+  registrationCategory: string;
+  currency: 'INR' | 'USD';
+  fees: Record<string, Fee | undefined>;
+};
 
 const inr = (amount: number | null, gst: Fee['gst']): Fee => ({ amount, gst });
 
@@ -220,12 +226,12 @@ export const TARIFFS = {
     { id: 'late', label: 'Late', when: 'Until 30 September 2027', until: '2027-09-30' },
   ] as TariffWindow[],
   rows: [
-    { category: 'ISPAE member', currency: 'INR', fees: { earliest: inr(9000, 'incl'), early: inr(9500, 'incl'), regular: inr(10500, 'plus'), late: inr(12500, 'plus') } },
-    { category: 'Non-ISPAE member', currency: 'INR', fees: { early: inr(10500, 'incl'), regular: inr(11000, 'plus'), late: inr(14000, 'plus') } },
-    { category: 'Trainees and postgraduates', currency: 'INR', fees: { early: inr(7500, 'incl'), regular: inr(8500, 'plus'), late: inr(9500, 'plus') } },
-    { category: 'International delegates', currency: 'USD', fees: { early: inr(150, 'none'), regular: inr(150, 'none'), late: inr(175, 'none') } },
-    { category: 'Pediatricians and physicians, one day', currency: 'INR', fees: { early: inr(4000, 'none'), regular: inr(4500, 'none'), late: inr(5000, 'none') } },
-    { category: 'Allied healthcare professionals', currency: 'INR', fees: { early: inr(null, 'none'), regular: inr(null, 'none'), late: inr(null, 'none') } },
+    { registrationCategory: 'ISPAE Member', category: 'ISPAE member', currency: 'INR', fees: { earliest: inr(9000, 'incl'), early: inr(9500, 'incl'), regular: inr(10500, 'plus'), late: inr(12500, 'plus') } },
+    { registrationCategory: 'Non ISPAE Member', category: 'Non-ISPAE member', currency: 'INR', fees: { early: inr(10500, 'incl'), regular: inr(11000, 'plus'), late: inr(14000, 'plus') } },
+    { registrationCategory: 'Trainees / PGs', category: 'Trainees and postgraduates', currency: 'INR', fees: { early: inr(7500, 'incl'), regular: inr(8500, 'plus'), late: inr(9500, 'plus') } },
+    { registrationCategory: 'International Delegates', category: 'International delegates', currency: 'USD', fees: { early: inr(150, 'none'), regular: inr(150, 'none'), late: inr(175, 'none') } },
+    { registrationCategory: 'Pediatricians and Physicians (1-day)', category: 'Pediatricians and physicians, one day', currency: 'INR', fees: { early: inr(4000, 'none'), regular: inr(4500, 'none'), late: inr(5000, 'none') } },
+    { registrationCategory: 'Allied HCPs', category: 'Allied healthcare professionals', currency: 'INR', fees: { early: inr(null, 'none'), regular: inr(null, 'none'), late: inr(null, 'none') } },
   ] as TariffRow[],
   spot: { amount: 15000, gst: 'plus' } as Fee,
   notes: [
@@ -233,6 +239,16 @@ export const TARIFFS = {
     'Fees marked “to be announced” will be published by the Organising Committee.',
   ],
 };
+
+const conferenceDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function currentTariffWindow(now: Date) {
+  // The poster gives no year for the October promotion. Only use dated windows.
+  const today = conferenceDate.format(now);
+  return TARIFFS.windows.find(window => window.until && today <= window.until);
+}
 
 export const TERMS = {
   // DRAFT for the Organising Committee to approve before publishing.

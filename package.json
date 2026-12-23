@@ -5,15 +5,20 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "typecheck": "tsc -b --noEmit && tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --strict --skipLibCheck scripts/validate-content.ts scripts/email.ts api/cron/emails.ts api/health/db.ts api/register.ts server/abstractWorkflow.test.ts server/email.test.ts server/vercelFunctions.test.ts vitest.config.ts",
+    "build": "tsc -b && vite build && vite build --ssr server/index.ts --outDir dist-server",
+    "typecheck": "tsc -b --noEmit && tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --strict --skipLibCheck scripts/validate-content.ts scripts/email.ts api/cron/emails.ts api/health/db.ts api/register.ts server/abstractWorkflow.test.ts server/email.test.ts server/vercelFunctions.test.ts server/paymentPolicy.test.ts vitest.config.ts api/payments/[action].ts",
     "lint": "eslint src scripts server api eslint.config.js vite.config.ts vitest.config.ts",
     "test": "vitest run",
     "validate": "vite-node --config vitest.config.ts scripts/validate-content.ts",
     "check": "npm run typecheck && npm run lint && npm test && npm run validate && npm run build",
     "preview": "vite preview",
     "email": "vite-node --config vitest.config.ts scripts/email.ts --",
-    "reviewer": "node --env-file-if-exists=.env database/reviewer.mjs"
+    "reviewer": "node --env-file-if-exists=.env database/reviewer.mjs",
+    "start": "node --env-file-if-exists=.env dist-server/index.js",
+    "test:payments": "node --test tests/payments.mjs",
+    "test:payments:hosted": "node --test tests/paymentServer.mjs",
+    "payments:setup": "node --env-file=.env db/setupPayments.mjs",
+    "payments:check": "node --env-file-if-exists=.env dist-server/index.js --check-payments"
   },
   "dependencies": {
     "@fontsource/albert-sans": "^5.2.5",
