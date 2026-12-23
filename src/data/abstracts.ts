@@ -15,7 +15,7 @@ export const isFinal = (status: Status) => isAccepted(status) || status === 'Rej
 export const needsRemarks = (decision: Decision) => decision === 'Returned' || decision === 'Rejected';
 
 export const presentationFormats = ['Oral or e-poster', 'Oral', 'E-poster'] as const;
-/** Same list as ABSTRACT_GUIDELINES.categories, which the server cannot load. A test compares them. */
+/** Same list as ABSTRACT_GUIDELINES.categories. A test compares them. */
 export const abstractCategories = [
   'A. Pediatric Endocrinology',
   'B. Pediatric Diabetes',

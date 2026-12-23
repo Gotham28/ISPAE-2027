@@ -202,6 +202,16 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect([reply.status, reply.body.error]).toEqual([403, expect.stringMatching(/^No registration matches/)]);
     });
 
+    it('names the unused invitations that a removed coordinator still knows', async () => {
+      const { c } = await people();
+      const other = await person('coordinator', 'Dora');
+      for (const name of ['first', 'second']) await call('invite', { name, email: name + '@kape.test' }, c.token);
+      await call('invite', { name: 'second', email: 'second@kape.test' }, other.token); // A new code, which Cora never saw.
+      const output = organiser('revoke', 'cora@kape.test');
+      expect(output).toContain('first@kape.test');
+      expect(output).not.toContain('second@kape.test');
+    });
+
     it('accepts no abstract and no sign-in when attempts cannot be counted', async () => {
       await pool.query('ALTER TABLE ispae_2027.form_use RENAME TO form_use_away');
       try {
@@ -489,12 +499,13 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(output).toContain(`Database: ${new URL(process.env.TEST_DATABASE_URL!).hostname}/${name}`);
       expect(output).not.toMatch(/tester|postgresql/);
       // A mistyped address is refused without repeating it, because it holds the password.
-      const mistyped = spawnSync(process.execPath, ['database/reviewer.mjs', 'list'], {
-        encoding: 'utf8', env: { ...process.env, DATABASE_URL: 'postgres://user:secret/word@localhost/db' },
-      });
-      expect(mistyped.status).toBe(1);
-      expect(mistyped.stderr).toMatch(/not a valid address/);
-      expect(mistyped.stdout + mistyped.stderr).not.toMatch(/user|secret|word@/);
+      for (const address of ['postgres://user:secret/word@localhost/db', 'user:secret@localhost/db', 'postgres:user:secret@localhost/db',
+        'postgres://user:123/secret@localhost/db', 'postgres://user:pa@secret/word@localhost/db', 'postgres://user:1#secret@localhost/db']) {
+        const mistyped = spawnSync(process.execPath, ['database/reviewer.mjs', 'list'], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: address } });
+        expect(mistyped.status, address).toBe(1);
+        expect(mistyped.stderr).toMatch(/not a valid address/);
+        expect(mistyped.stdout + mistyped.stderr).not.toMatch(/user|secret|word@/);
+      }
       for (const action of ['list', 'open', 'emails']) expect((await call(action, { id }, c.token)).status).toBe(401);
       expect(await rows('SELECT 1 FROM ispae_2027.review_sessions')).toHaveLength(0);
       expect(await rows('SELECT event, actor_id FROM ispae_2027.account_events')).toEqual([{ event: 'deactivated', actor_id: null }]);

@@ -18,9 +18,9 @@ if (!process.env.DATABASE_URL || new URL(origin).origin !== origin ||
   console.error('Check DATABASE_URL and ISPAE_ORIGIN.');
   process.exit(1);
 }
-// Never let the error of a mistyped address out: it repeats the whole address, with the password.
+// The password of a mistyped address can end up in the error, the host or the database name. Show none of them.
 const target = URL.canParse(process.env.DATABASE_URL) ? new URL(process.env.DATABASE_URL) : null;
-if (!target) {
+if (!target || !/^postgres(ql)?:$/.test(target.protocol) || !target.hostname || !/^\/[^/@:]+$/.test(target.pathname) || target.hash) {
   console.error('DATABASE_URL is not a valid address. Special characters in the password must be percent-encoded.');
   process.exit(1);
 }
@@ -63,7 +63,9 @@ try {
       await log(result.rows[0].id, 'deactivated');
       open = (await db.query(`
         SELECT DISTINCT r.email FROM ispae_2027.account_events e JOIN ispae_2027.reviewers r ON r.id=e.reviewer_id
-        WHERE e.actor_id=$1 AND e.event='invited' AND r.active AND r.invite_until > now() ORDER BY 1`, [result.rows[0].id])).rows;
+        WHERE e.actor_id=$1 AND e.event='invited' AND r.active AND r.invite_until > now()
+          AND NOT EXISTS (SELECT 1 FROM ispae_2027.account_events newer WHERE newer.reviewer_id=r.id AND newer.event='invited' AND newer.id > e.id)
+        ORDER BY 1`, [result.rows[0].id])).rows;
     }
     await db.query('COMMIT');
     console.log(result.rowCount ? 'Access, passkey, invitation and sessions ended.' : 'No active account with this email.');
