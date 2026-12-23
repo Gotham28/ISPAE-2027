@@ -500,7 +500,8 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(output).not.toMatch(/tester|postgresql/);
       // A mistyped address is refused without repeating it, because it holds the password.
       for (const address of ['postgres://user:secret/word@localhost/db', 'user:secret@localhost/db', 'postgres:user:secret@localhost/db',
-        'postgres://user:123/secret@localhost/db', 'postgres://user:pa@secret/word@localhost/db', 'postgres://user:1#secret@localhost/db']) {
+        'postgres://user:123/secret@localhost/db', 'postgres://user:pa@secret/word@localhost/db', 'postgres://user:1#secret@localhost/db',
+        'postgres://user:12/secret?x@localhost/db', 'postgres://user:/secret?@localhost/db', 'postgres://user:p@secret/x?@localhost/db']) {
         const mistyped = spawnSync(process.execPath, ['database/reviewer.mjs', 'list'], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: address } });
         expect(mistyped.status, address).toBe(1);
         expect(mistyped.stderr).toMatch(/not a valid address/);
