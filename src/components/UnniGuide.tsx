@@ -13,7 +13,7 @@ const shortcuts = [
   { label: 'Scientific programme', view: 'programme', icon: CalendarDays },
   { label: 'Venue maps', view: 'venue', icon: MapPin },
   { label: 'Nearby stays', view: 'venue', filter: 'stays', icon: BedDouble },
-  { label: EVENT_GATES.abstractsOpen ? 'Submit an abstract' : 'Abstract guidelines', view: 'abstracts', icon: FileText },
+  { label: EVENT_GATES.abstractPortalOpen && EVENT_GATES.abstractSubmissionsOpen ? 'Submit an abstract' : 'Abstract guidelines', view: 'abstracts', icon: FileText },
   { label: 'Register', view: 'contact', icon: Ticket },
 ] as const;
 const hints: Record<PageView, string> = {
