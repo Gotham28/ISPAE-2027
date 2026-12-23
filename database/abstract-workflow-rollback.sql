@@ -1,14 +1,27 @@
 -- Return to the structure of abstracts.sql and reviewers.sql. Close both abstract switches and restore
 -- the previous application first.
--- LOST: assignments, the whole history, registration links, oral or e-poster outcomes, and every
--- account added or deactivated since the migration. Export abstracts, abstract_history and reviewers first.
--- Kept: every abstract with its latest text and remarks, and the accounts from before the migration.
+-- LOST: assignments, the whole history, the account log, registration links, oral or e-poster outcomes,
+-- the list of paid registrations (the payments themselves are not here), and
+-- every account added, deactivated, given an abstract or used for a change since the migration.
+-- Export abstracts, abstract_history, account_events, paid_registrations and reviewers first.
+-- Kept: every abstract with its latest text and remarks, and accounts from before the migration that were never used in it.
+-- Apply abstract-emails-rollback.sql first if abstract-emails.sql was applied.
 -- Running it twice fails without changing anything.
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 
 LOCK TABLE ispae_2027.abstracts, ispae_2027.reviewers IN ACCESS EXCLUSIVE MODE;
 
-DROP TABLE ispae_2027.abstract_history;
+-- The previous application shows every abstract, with names, to every account. Nobody who worked under the
+-- new rules may gain that access, and deactivated accounts must not return.
+CREATE TEMP TABLE leaving ON COMMIT DROP AS
+  SELECT id FROM ispae_2027.reviewers WHERE added_at IS NOT NULL OR NOT active
+  UNION SELECT assignee_id FROM ispae_2027.abstracts
+  UNION SELECT assignee_id FROM ispae_2027.abstract_history
+  UNION SELECT actor_id FROM ispae_2027.abstract_history
+  UNION SELECT actor_id FROM ispae_2027.account_events WHERE event <> 'enrolled';
+
+DROP TABLE ispae_2027.abstract_history, ispae_2027.account_events, ispae_2027.paid_registrations;
 
 ALTER TABLE ispae_2027.abstracts
   DROP CONSTRAINT abstracts_status_check,
@@ -16,7 +29,7 @@ ALTER TABLE ispae_2027.abstracts
   DROP CONSTRAINT abstracts_assignee_check;
 UPDATE ispae_2027.abstracts SET
   status=CASE status WHEN 'With faculty' THEN 'Submitted' WHEN 'Returned' THEN 'Revision requested'
-    WHEN 'Submitted' THEN 'Submitted' ELSE 'Accepted' END,
+    WHEN 'Submitted' THEN 'Submitted' WHEN 'Rejected' THEN 'Rejected' ELSE 'Accepted' END,
   body=CASE WHEN category='' THEN body ELSE
     'Category: ' || category || ' | Preferred presentation: ' ||
     CASE preferred_format WHEN 'E-poster' THEN 'Poster' WHEN 'Oral' THEN 'Oral' ELSE 'Oral or poster' END ||
@@ -30,9 +43,7 @@ ALTER TABLE ispae_2027.abstracts
   ADD CONSTRAINT abstracts_status_check
     CHECK (status IN ('Submitted', 'Revision requested', 'Accepted', 'Rejected'));
 
--- The previous application shows every abstract, with names, to every account. Accounts added for the
--- new roles must not gain that access, and deactivated ones must not return.
-DELETE FROM ispae_2027.reviewers WHERE added_at IS NOT NULL OR NOT active;
+DELETE FROM ispae_2027.reviewers WHERE id IN (SELECT id FROM leaving);
 DELETE FROM ispae_2027.review_sessions;
 ALTER TABLE ispae_2027.reviewers
   DROP CONSTRAINT reviewers_role_check,

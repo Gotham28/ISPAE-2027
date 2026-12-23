@@ -5,7 +5,7 @@ import {
 import { EVENT_2027 } from '../data/conference';
 import { ABSTRACT_GUIDELINES } from '../data/landing';
 import {
-  abstractCategories, abstractPortalOpen, countWords, declarations, presentationFormats, WORD_LIMIT, type Submission,
+  abstractCategories, abstractPortalOpen, closedMessage, countWords, declarations, presentationFormats, WORD_LIMIT, type Submission, type SubmissionWindow,
 } from '../data/abstracts';
 import { download, readAttachment, request, useRequest } from '../abstractClient';
 import { ReviewQueue } from '../components/ReviewQueue';
@@ -235,6 +235,11 @@ function SubmissionForm({ available, revision, onSaved }: {
     <form className="reg-form-card" onSubmit={submit} aria-busy={busy}>
       <h2 className="section-h2">{revision ? 'Revise abstract' : available ? 'Submit an abstract' : 'Prepare a draft'}</h2>
       {entry && <p className="review-note">Reviewer feedback · {entry.feedback}</p>}
+      {available && (
+        <p className="review-note"><strong>Do not write names, hospitals or anything else that could identify you or your team in the title or text.</strong> The
+          reviewer is not shown the author and institution fields, but reads the title and text as you send them.
+          {revision && ' Your revision goes straight to the reviewer.'}</p>
+      )}
       <fieldset className="abstract-fields" disabled={busy}>
         {available && !entry && (
           <div className="desk-pair">
@@ -245,7 +250,7 @@ function SubmissionForm({ available, revision, onSaved }: {
             <div className="form-field">
               <label htmlFor="email">Registered email</label>
               <input id="email" name="email" type="email" maxLength={254} autoComplete="email" aria-describedby="email-note" required />
-              <small id="email-note">The email used for your registration. It becomes the contact for this abstract.</small>
+              <small id="email-note">The email used for your registration, which must be paid. It becomes the contact for this abstract.</small>
             </div>
           </div>
         )}
@@ -301,14 +306,11 @@ function SubmissionForm({ available, revision, onSaved }: {
             ))}
           </fieldset>
         )}
-        {error && (
-          <div role="alert">
-            <p>{error}</p>
-            {unclear && code.current && (
-              <p>Use this private code to check whether your submission arrived.
-                <code>{code.current}</code>
-              </p>
-            )}
+        {error && <p role="alert">{error}</p>}
+        {unclear && code.current && (
+          <div className="review-note" role="status">
+            <p>Your {revision ? 'revision' : 'abstract'} may have arrived. Save this private code, then use it under Check status to find out.</p>
+            <code>{code.current}</code>
           </div>
         )}
         <div className="reg-success-actions">
@@ -352,6 +354,7 @@ function Tracking({ onRevise }: { onRevise: (entry: Submission, code: string) =>
           <h3>{entry.title}</h3>
           <p>{entry.authors}</p>
           {entry.feedback && <p>Reviewer feedback · {entry.feedback}</p>}
+          {entry.status === 'Rejected' && <p>This decision is final. The abstract cannot be revised.</p>}
           {entry.status === 'Returned' && (
             <button className="btn-lime" onClick={() => onRevise(entry, code.trim())}>Revise abstract</button>
           )}
@@ -362,7 +365,7 @@ function Tracking({ onRevise }: { onRevise: (entry: Submission, code: string) =>
 }
 
 export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => void }) {
-  const [service, setService] = useState<{ available: boolean; submissions: boolean; preview: boolean }>();
+  const [service, setService] = useState<{ available: boolean; submissions: boolean; window?: SubmissionWindow; preview: boolean }>();
   const [tab, setTab] = useState<Tab>('Submit abstract');
   const [revision, setRevision] = useState<{ entry: Submission; code: string }>();
   const [receipt, setReceipt] = useState<{ entry: Submission; code: string }>();
@@ -373,7 +376,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
     const controller = new AbortController();
     fetch('/api/abstracts', { signal: controller.signal })
       .then(response => response.json())
-      .then(data => setService({ available: !!data.available, submissions: !!data.submissions, preview: !!data.preview }))
+      .then(data => setService({ available: !!data.available, submissions: !!data.submissions, window: data.window, preview: !!data.preview }))
       .catch(() => {
         if (!controller.signal.aborted) setService({ available: false, submissions: false, preview: false });
       });
@@ -519,8 +522,8 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
             </div>
           ) : service.available && !service.submissions ? (
             <div className="reg-form-card" role="status">
-              <h2 className="section-h2">New abstracts are not being accepted</h2>
-              <p>If you have already submitted, choose Check status to see the decision or send a revision.</p>
+              <h2 className="section-h2">{closedMessage(service.window ?? 'open').replace(/\.$/, '')}</h2>
+              <p>{service.window === 'early' ? 'You need a paid registration to submit.' : 'If you have already submitted, choose Check status to see the decision or send a revision.'}</p>
             </div>
           ) : (
             <SubmissionForm available={service.available} onSaved={saved} />

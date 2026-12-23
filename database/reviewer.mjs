@@ -7,9 +7,10 @@ const [action, address, ...words] = process.argv.slice(2);
 const email = address?.trim().toLowerCase();
 const name = words.join(' ').trim();
 const origin = process.env.ISPAE_ORIGIN || 'http://localhost:4187';
-if (!['invite', 'revoke'].includes(action) || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (action === 'invite' && !name)) {
+if (action !== 'list' && (!['invite', 'revoke'].includes(action) || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (action === 'invite' && !name))) {
   console.error('Usage: npm run reviewer -- invite coordinator@example.org "Full name"');
   console.error('       npm run reviewer -- revoke person@example.org');
+  console.error('       npm run reviewer -- list');
   process.exit(1);
 }
 if (!process.env.DATABASE_URL || new URL(origin).origin !== origin ||
@@ -17,9 +18,14 @@ if (!process.env.DATABASE_URL || new URL(origin).origin !== origin ||
   console.error('Check DATABASE_URL and ISPAE_ORIGIN.');
   process.exit(1);
 }
+const target = new URL(process.env.DATABASE_URL);
+console.log('Database:', target.hostname + target.pathname, '· Website:', origin);
 const db = new Client({ connectionString: process.env.DATABASE_URL });
+const log = (id, event) => db.query('INSERT INTO ispae_2027.account_events (reviewer_id, event) VALUES ($1, $2)', [id, event]);
+const endSessions = id => db.query('DELETE FROM ispae_2027.review_sessions WHERE reviewer_id=$1', [id]);
 try {
   await db.connect();
+  await db.query('BEGIN');
   if (action === 'invite') {
     const code = randomBytes(24).toString('base64url');
     const hash = createHash('sha256').update(code).digest('hex');
@@ -28,25 +34,39 @@ try {
       VALUES ($1, $2, $3, 'coordinator', $4, now() + interval '7 days')
       ON CONFLICT (origin, email) DO UPDATE SET
         name=excluded.name, active=true, invite_hash=excluded.invite_hash, invite_until=excluded.invite_until
-      WHERE person.role='coordinator' AND person.credential_id IS NULL`, [origin, email, name, hash]);
+      WHERE person.role='coordinator' AND person.credential_id IS NULL RETURNING id`, [origin, email, name, hash]);
     if (result.rowCount) {
+      await endSessions(result.rows[0].id);
+      await log(result.rows[0].id, 'invited');
+      await db.query('COMMIT');
       console.log('Coordinator invitation for', email, 'at', origin + '/abstracts');
       console.log('Share privately. Single use, valid for 7 days:', code);
     } else {
       console.error('This email already has a passkey or a faculty account. Revoke a lost passkey first; use another email for a second role.');
       process.exitCode = 1;
     }
-  } else {
+  } else if (action === 'revoke') {
     // Deactivate, never delete: the history keeps the person's name.
     const result = await db.query(`
-      WITH person AS (
-        UPDATE ispae_2027.reviewers
-        SET active=false, credential_id=NULL, public_key=NULL, counter=0, invite_hash=NULL, invite_until=NULL
-        WHERE origin=$1 AND email=$2 AND active RETURNING id
-      ), ended AS (DELETE FROM ispae_2027.review_sessions USING person WHERE reviewer_id=person.id)
-      SELECT id FROM person`, [origin, email]);
-    console.log(result.rowCount ? 'Access, passkey, invitation and sessions ended.' : 'No active account with this email.', origin);
+      UPDATE ispae_2027.reviewers
+      SET active=false, credential_id=NULL, public_key=NULL, counter=0, invite_hash=NULL, invite_until=NULL
+      WHERE origin=$1 AND email=$2 AND active RETURNING id`, [origin, email]);
+    if (result.rowCount) {
+      // A statement of its own, so that it also sees a sign-in that the update had to wait for.
+      await endSessions(result.rows[0].id);
+      await log(result.rows[0].id, 'deactivated');
+    }
+    await db.query('COMMIT');
+    console.log(result.rowCount ? 'Access, passkey, invitation and sessions ended.' : 'No active account with this email.');
+  } else {
+    const people = await db.query(`
+      SELECT origin AS website, role, name, email, CASE WHEN NOT active THEN 'deactivated' WHEN credential_id IS NOT NULL THEN 'passkey'
+        WHEN invite_until > now() THEN 'invited' ELSE 'invitation expired' END AS state
+      FROM ispae_2027.reviewers ORDER BY origin, role, email`);
+    console.table(people.rows);
   }
+  const stranded = await db.query('SELECT count(*)::int AS n FROM ispae_2027.reviewers WHERE active AND origin<>$1', [origin]);
+  if (stranded.rows[0].n) console.log(`${stranded.rows[0].n} active accounts belong to another web address and cannot sign in at ${origin}. Invite them again there.`);
 } catch {
   console.error('Unable to manage accounts. Check the database connection and schema.');
   process.exitCode = 1;

@@ -1,8 +1,27 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Pool, PoolClient } from 'pg';
+import { waitUntil } from '@vercel/functions';
 import type { RegistrationSummary } from '../src/config/registration.js';
-import { registrationReceived, type EmailMessage } from './emailTemplates.js';
+import { abstractPortalOpen, type EmailOverview, type EmailProblem } from '../src/data/abstracts.js';
+import { abstractEmail, registrationReceived, type AbstractNews, type EmailMessage } from './emailTemplates.js';
+
+/** Saves everything or nothing. */
+export async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  let broken = false;
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => { broken = true; });
+    throw error;
+  } finally {
+    client.release(broken);
+  }
+}
 
 export interface EmailSettings {
   key: string;
@@ -79,6 +98,54 @@ export async function queueRegistrationEmail(client: PoolClient, registrationId:
   }
 }
 
+/** Losing an email is better than losing a submission or a decision. Coordinators see that it is missing. */
+async function queueSafely(client: PoolClient, insert: string, values: unknown[]) {
+  await client.query('SAVEPOINT email');
+  try {
+    const result = await client.query(insert + ' ON CONFLICT DO NOTHING', values);
+    await client.query('RELEASE SAVEPOINT email');
+    return Boolean(result.rowCount);
+  } catch {
+    await client.query('ROLLBACK TO SAVEPOINT email');
+    console.error('Abstract step saved, but its emails could not be queued.');
+    return false;
+  }
+}
+
+/**
+ * Add the emails for one step of an abstract to the transaction that saves the step. The history row says
+ * who needs to know: the author of a receipt or decision, the faculty member who has it, or every
+ * coordinator of this site when nobody has it. Without a site address no coordinator can sign in, so none
+ * is emailed. True: call sendAbstractEmails() after the commit.
+ */
+export const queueAbstractEmails = (client: PoolClient, historyId: string) => queueSafely(client, `
+  INSERT INTO ispae_2027.email_outbox (kind, history_id, reviewer_id)
+  SELECT who.kind, h.id, who.reviewer_id FROM ispae_2027.abstract_history h CROSS JOIN LATERAL (
+    SELECT 'abstract_author' AS kind, NULL::integer AS reviewer_id
+      WHERE h.event IN ('submitted', 'resubmitted', 'accepted', 'returned', 'rejected')
+    UNION ALL SELECT 'abstract_faculty', h.assignee_id WHERE h.status='With faculty'
+    UNION ALL SELECT 'abstract_coordinator', r.id FROM ispae_2027.reviewers r
+      WHERE h.status='Submitted' AND r.role='coordinator' AND r.active AND r.origin=$2
+  ) who WHERE h.id=$1`, [historyId, process.env.ISPAE_ORIGIN || null]);
+
+/** Tell a faculty member that they were invited, or that a passkey was set up in their name. Never the code. */
+export const queueAccountEmail = (client: PoolClient, eventId: string) => queueSafely(client, `
+  INSERT INTO ispae_2027.email_outbox (kind, account_event_id, reviewer_id)
+  SELECT 'account_' || e.event, e.id, r.id FROM ispae_2027.account_events e JOIN ispae_2027.reviewers r ON r.id=e.reviewer_id
+  WHERE e.id=$1 AND r.role='faculty' AND e.event IN ('invited', 'enrolled')`, [eventId]);
+
+/**
+ * Call after the commit: works through the waiting abstract emails once the answer has gone out, the most
+ * important first. What does not go now waits for the next change or the daily runs.
+ */
+export function sendAbstractEmails(pool: Pool) {
+  const settings = emailSettings();
+  if (!settings) return;
+  waitUntil(deliver(pool, settings, { abstractsOnly: true }).catch(() => {
+    console.error('Abstract step saved, but its emails are still waiting.');
+  }));
+}
+
 interface Due extends RegistrationSummary {
   id: string;
   attempts: number;
@@ -104,35 +171,189 @@ async function claim(pool: Pool, only: string | null): Promise<Due | undefined> 
   return result.rows[0];
 }
 
+/**
+ * Abstract emails a day. PROVISIONAL, for the present Resend plan of 100 a day. Raise both with a larger plan.
+ * Counted over 23 hours: the daily runs start up to an hour early or late, and must not find
+ * yesterday's emails still counted.
+ */
+export const ABSTRACT_DAILY_LIMIT = 60;
+/** Abstract emails also stop here, counting every email of 24 hours and the registrations still waiting. */
+export const SHARED_DAILY_LIMIT = 80;
+
+/** What an abstract or account email is about. For queries on `email_outbox o`. */
+const subject = `LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id
+  LEFT JOIN ispae_2027.abstracts a ON a.id=h.abstract_id
+  LEFT JOIN ispae_2027.account_events e ON e.id=o.account_event_id
+  LEFT JOIN ispae_2027.reviewers r ON r.id=o.reviewer_id`;
+
+/**
+ * Whether an email still says something true. Every change raises the version, so for staff, and for a
+ * decision, only the present version counts. The receipt of a submission and the notice of a new passkey stay true.
+ */
+const upToDate = `CASE o.kind
+  WHEN 'abstract_author' THEN h.event IN ('submitted', 'resubmitted') OR h.version=a.version
+  WHEN 'abstract_faculty' THEN r.active AND r.role='faculty' AND a.assignee_id=r.id AND h.version=a.version
+  WHEN 'abstract_coordinator' THEN r.active AND r.role='coordinator' AND h.version=a.version
+  WHEN 'account_enrolled' THEN true
+  ELSE r.active AND r.invite_until > now() AND NOT EXISTS (
+    SELECT 1 FROM ispae_2027.account_events newer WHERE newer.reviewer_id=e.reviewer_id AND newer.id > e.id) END`;
+
+interface DueAbstract extends AbstractNews {
+  id: string;
+  attempts: number;
+  maybeSent: boolean;
+  resends: number;
+  email: string;
+  origin: string | null;
+  /** Together with the kind and address, the same for every attempt and for nothing else. */
+  about: string;
+  upToDate: boolean;
+}
+
+/**
+ * As claim(), for abstract emails, in one order for every run: a new passkey (a security notice), authors,
+ * faculty, coordinators, and the oldest first. Within the daily limits. 'busy': another email is on its way,
+ * or went out less than `pauseMs` ago. Abstract emails go one at a time, whichever run sends them, and leave
+ * room in the provider's limit per second for registrations.
+ */
+async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract | 'busy' | undefined> {
+  return transaction(pool, async client => {
+    await client.query('SELECT pg_advisory_xact_lock(2027, 1)'); // One claim at a time, or two could pass the limits together.
+    // due_at is five minutes after the claim, until the email is due again.
+    const busy = await client.query(`
+      SELECT 1 FROM ispae_2027.email_outbox lane
+      WHERE lane.kind <> 'registration_received' AND lane.due_at - interval '5 minutes' > now() -
+          CASE lane.status WHEN 'sending' THEN interval '15 seconds' WHEN 'sent' THEN $1 * interval '1 millisecond' END
+        AND EXISTS (SELECT 1 FROM ispae_2027.email_outbox
+          WHERE kind <> 'registration_received' AND status IN ('queued', 'sending') AND due_at <= now()) LIMIT 1`, [pauseMs]);
+    if (busy.rowCount) return 'busy';
+    const claimed = await client.query<{ id: string; maybeSent: boolean }>(`
+      WITH used AS (
+        SELECT count(*) FILTER (WHERE kind <> 'registration_received' AND used_at > now() - interval '23 hours') AS abstracts,
+          count(*) FILTER (WHERE used_at > now() - interval '24 hours'
+            OR kind='registration_received' AND status IN ('queued', 'sending')) AS everything
+        FROM (SELECT kind, status, greatest(first_attempt_at, sent_at) AS used_at FROM ispae_2027.email_outbox) all_emails
+      ), due AS (
+        SELECT id, first_attempt_at IS NOT NULL AS maybe_sent FROM ispae_2027.email_outbox, used
+        WHERE kind <> 'registration_received' AND status IN ('queued', 'sending') AND due_at <= now()
+          -- An email that may have been sent is already counted.
+          AND (first_attempt_at IS NOT NULL OR used.abstracts < $1 AND used.everything < $2)
+        ORDER BY array_position(ARRAY['account_enrolled', 'abstract_author', 'account_invited', 'abstract_faculty', 'abstract_coordinator'], kind), id
+        LIMIT 1 FOR UPDATE OF email_outbox SKIP LOCKED
+      )
+      UPDATE ispae_2027.email_outbox o
+      SET status='sending', attempts=o.attempts+1, first_attempt_at=coalesce(o.first_attempt_at, now()),
+          next_attempt_at=now() + interval '5 minutes'
+      FROM due WHERE o.id=due.id RETURNING o.id, due.maybe_sent AS "maybeSent"`,
+      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT]);
+    if (!claimed.rowCount) return undefined;
+    const details = await client.query<Omit<DueAbstract, 'maybeSent'>>(`
+      SELECT o.id, o.attempts, o.resends, o.kind, a.id AS number, h.event, h.status, coalesce(r.email, a.email) AS email, r.origin,
+        coalesce(a.code_hash || ' ' || h.version, e.id || ' ' || extract(epoch FROM e.created_at)) AS about, ${upToDate} AS "upToDate"
+      FROM ispae_2027.email_outbox o ${subject} WHERE o.id=$1`, [claimed.rows[0].id]);
+    return { ...details.rows[0], maybeSent: claimed.rows[0].maybeSent };
+  });
+}
+
+/** True for the errors of a database without abstract-emails.sql. Registration emails must still go out there. */
+const notMigrated = (error: unknown) => ['42703', '42P01'].includes(String((error as { code?: unknown })?.code));
+
+/** As the first step of deliver(), for abstract emails. False: this database has no abstract emails. */
+async function setAsideUnclearAbstracts(pool: Pool) {
+  try {
+    await pool.query(`
+      UPDATE ispae_2027.email_outbox SET status='check', last_error=coalesce(last_error, 'no answer')
+      WHERE kind <> 'registration_received' AND status='sending' AND due_at <= now()
+        AND first_attempt_at < now() - interval '23 hours'`);
+    return true;
+  } catch (error) {
+    if (notMigrated(error)) return false;
+    throw error;
+  }
+}
+
+const digest = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 32);
+
+interface Ready {
+  id: string;
+  attempts: number;
+  maybeSent: boolean;
+  to: string;
+  message: EmailMessage;
+  key: string;
+}
+
+interface Run {
+  only: string | null;
+  abstractsOnly: boolean;
+  abstracts: boolean;
+  pauseMs: number;
+}
+
+/** The next email to send. Registrations go first, so abstract emails never hold them up. */
+async function next(pool: Pool, settings: EmailSettings, { only, abstractsOnly, abstracts, pauseMs }: Run): Promise<Ready | 'busy' | undefined> {
+  const canReply = Boolean(settings.replyTo);
+  const registration = abstractsOnly ? undefined : await claim(pool, only);
+  if (registration) {
+    return {
+      ...registration, to: registration.email,
+      message: registrationReceived(registration, settings.site, canReply),
+      // Made from the reference, not the row number, which starts again if the table is recreated.
+      key: 'ispae-2027-received-' + digest(registration.referenceCode),
+    };
+  }
+  while (abstracts) {
+    const due = await claimAbstract(pool, pauseMs);
+    if (!due || due === 'busy') return due;
+    if (due.upToDate) {
+      return {
+        ...due, to: due.email,
+        message: abstractEmail(due, settings.site, due.origin ?? settings.site, canReply),
+        // A resend by a coordinator is meant to go out, so it gets a key of its own.
+        key: 'ispae-2027-abstract-' + digest([due.about, due.kind, due.email, due.resends].join(' ')),
+      };
+    }
+    await pool.query(`
+      UPDATE ispae_2027.email_outbox SET status='dropped', last_error=NULL,
+        first_attempt_at=CASE WHEN $2 THEN first_attempt_at END WHERE id=$1`, [due.id, due.maybeSent]);
+  }
+  return undefined;
+}
+
 const MAX_ATTEMPTS = 6;
 /** One refusal can be a bad address. This many in a row suggest a wrong setting, so the run stops. */
 const MAX_REFUSALS = 3;
 
 /**
- * Send the emails that are due, or only the one given. Returns how many were sent.
+ * Send the emails that are due, only one registration email, or only abstract emails. Returns how many were sent.
+ * Abstract emails wait while the abstract portal is closed.
  * Nothing is given up on in one run: a refused email goes to the back and is tried again in later runs.
  * An email whose earlier attempt had no clear answer is tried again only while the provider still
  * recognises the repeat (24 hours). After that it waits as 'check' for a person.
  */
-export async function deliver(pool: Pool, settings: EmailSettings, { only = null as string | null, forMs = 35000, pauseMs = 1000 } = {}) {
+export async function deliver(pool: Pool, settings: EmailSettings, {
+  only = null as string | null, abstractsOnly = false, forMs = 35000, pauseMs = 1000,
+} = {}) {
   const until = Date.now() + forMs;
   let sent = 0;
   let refusals = 0;
   await pool.query(`
     UPDATE ispae_2027.email_outbox SET status='check', last_error=coalesce(last_error, 'no answer')
     WHERE status='sending' AND next_attempt_at <= now() AND first_attempt_at < now() - interval '23 hours'`);
+  const abstracts = !only && abstractPortalOpen() && await setAsideUnclearAbstracts(pool);
   while (Date.now() < until) {
-    const email = await claim(pool, only);
+    const email = await next(pool, settings, { only, abstractsOnly, abstracts, pauseMs });
     if (!email) break;
-    const message = registrationReceived(email, settings.site, Boolean(settings.replyTo));
-    // Made from the reference, not the row number, which starts again if the table is recreated.
-    const key = 'ispae-2027-received-' + createHash('sha256').update(email.referenceCode).digest('hex').slice(0, 32);
-    let outcome = await send(settings, email.email, message, key);
+    if (email === 'busy') {
+      await wait(50 + pauseMs / 4);
+      continue;
+    }
+    let outcome = await send(settings, email.to, email.message, email.key);
     let maybeSent = email.maybeSent;
     if (outcome.result === 'unclear' || (outcome.result === 'refused' && outcome.reason.endsWith('rate_limit_exceeded'))) {
       if (outcome.result === 'unclear') maybeSent = true;
       await wait(pauseMs);
-      outcome = await send(settings, email.email, message, key);
+      outcome = await send(settings, email.to, email.message, email.key);
     }
 
     if (outcome.result === 'sent') {
@@ -159,4 +380,67 @@ export async function deliver(pool: Pool, settings: EmailSettings, { only = null
     if (only) break;
   }
   return sent;
+}
+
+/**
+ * For the coordinators: abstract and account emails with trouble, and how many are waiting. Those out of
+ * date are left out: they are never sent. A step whose emails could not be queued shows as `missing`.
+ */
+export async function abstractEmailOverview(pool: Pool): Promise<EmailOverview> {
+  const on = Boolean(emailSettings());
+  try {
+    const problems = await pool.query<EmailProblem>(`
+      SELECT * FROM (
+        SELECT o.id, a.id AS number, coalesce(h.event, e.event) AS event, coalesce(nullif(r.name, ''), r.email, a.email) AS recipient,
+          o.kind='abstract_author' AS to_author, o.last_error AS reason, o.created_at,
+          CASE WHEN o.status IN ('failed', 'check') THEN o.status ELSE 'retrying' END AS state
+        FROM ispae_2027.email_outbox o ${subject}
+        WHERE o.kind <> 'registration_received' AND ${upToDate}
+          AND (o.status IN ('failed', 'check') OR o.status IN ('queued', 'sending') AND o.last_error IS NOT NULL)
+        UNION ALL
+        SELECT h.id, a.id, h.event, NULL, false, NULL, h.created_at, 'missing'
+        FROM ispae_2027.abstract_history h JOIN ispae_2027.abstracts a ON a.id=h.abstract_id
+        WHERE h.event <> 'imported' AND (h.version=a.version OR h.event IN ('submitted', 'resubmitted'))
+          AND NOT EXISTS (SELECT 1 FROM ispae_2027.email_outbox o WHERE o.history_id=h.id)
+        UNION ALL
+        SELECT e.id, NULL, e.event, coalesce(nullif(r.name, ''), r.email), false, NULL, e.created_at, 'missing'
+        FROM ispae_2027.account_events e JOIN ispae_2027.reviewers r ON r.id=e.reviewer_id
+        WHERE r.role='faculty' AND e.event IN ('invited', 'enrolled')
+          AND NOT EXISTS (SELECT 1 FROM ispae_2027.account_events newer WHERE newer.reviewer_id=r.id AND newer.id > e.id)
+          AND NOT EXISTS (SELECT 1 FROM ispae_2027.email_outbox o WHERE o.account_event_id=e.id)
+      ) problem ORDER BY state='retrying', created_at DESC LIMIT 200`);
+    const waiting = await pool.query<{ count: number; since: string | null }>(`
+      SELECT count(*)::int AS count, min(o.created_at) AS since FROM ispae_2027.email_outbox o ${subject}
+      WHERE o.kind <> 'registration_received' AND o.status IN ('queued', 'sending') AND o.last_error IS NULL AND ${upToDate}`);
+    return { on, limit: ABSTRACT_DAILY_LIMIT, waiting: waiting.rows[0].count, since: waiting.rows[0].since, problems: problems.rows };
+  } catch (error) {
+    if (notMigrated(error)) return { on: false, limit: ABSTRACT_DAILY_LIMIT, waiting: 0, since: null, problems: [] };
+    throw error;
+  }
+}
+
+/**
+ * Send a refused email again, or an unclear one if the coordinator accepts a possible second copy.
+ * The status check lets one of two clicks win. Never touches a registration email.
+ */
+export async function resendAbstractEmail(pool: Pool, coordinatorId: number, id: number, acceptSecondCopy: boolean) {
+  const result = await pool.query(`
+    UPDATE ispae_2027.email_outbox o
+    SET status='queued', attempts=0, first_attempt_at=NULL, next_attempt_at=now(), last_error=NULL, resends=o.resends+1
+    FROM ispae_2027.reviewers me
+    WHERE me.id=$1 AND me.active AND me.role='coordinator' AND o.id=$2 AND o.kind <> 'registration_received'
+      AND (o.status='failed' OR o.status='check' AND $3)`, [coordinatorId, id, acceptSecondCopy]);
+  if (result.rowCount) sendAbstractEmails(pool);
+  return Boolean(result.rowCount);
+}
+
+/** Queue the emails of a step that has none, by the number of its history row or account event. */
+export async function queueMissingEmails(pool: Pool, coordinatorId: number, id: number, about: 'abstract' | 'account') {
+  const queued = await transaction(pool, async client => {
+    const me = await client.query("SELECT 1 FROM ispae_2027.reviewers WHERE id=$1 AND active AND role='coordinator' FOR SHARE", [coordinatorId]);
+    if (!me.rowCount) return false;
+    return about === 'abstract' ? queueAbstractEmails(client, String(id)) : queueAccountEmail(client, String(id));
+  });
+  if (queued) sendAbstractEmails(pool);
+  return queued;
 }

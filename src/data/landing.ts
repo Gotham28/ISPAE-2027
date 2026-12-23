@@ -126,8 +126,8 @@ export const ABOUT_CITY = {
  */
 export const ABSTRACT_GUIDELINES = {
   draft: !EVENT_GATES.abstractGuidelinesPublished,
-  /** Set once announced, e.g. '30 June 2027, 11:59 PM IST'. */
-  deadline: '',
+  /** The moment itself is ABSTRACT_DEADLINE_ISO in src/config/event.ts. */
+  deadline: '30 August 2027, 11:59 PM (IST)',
   formats: [
     { title: 'Oral presentation', text: 'Selected high-scoring abstracts are presented from the podium, followed by discussion with the panel.' },
     { title: 'Poster presentation', text: 'The presenting author attends the assigned poster session to present the work and answer questions.' },

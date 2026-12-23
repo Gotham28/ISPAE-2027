@@ -4,6 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
+    "api/abstracts.ts": { "maxDuration": 60 },
     "api/register.ts": { "maxDuration": 60 },
     "api/cron/emails.ts": { "maxDuration": 60 }
   },

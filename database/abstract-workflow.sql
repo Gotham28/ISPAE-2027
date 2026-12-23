@@ -2,14 +2,15 @@
 -- Apply after db/schema.sql, abstracts.sql and reviewers.sql. Safe to rerun.
 -- Undo with abstract-workflow-rollback.sql.
 BEGIN;
+SET LOCAL lock_timeout = '5s'; -- The link to registrations locks that table. Give up rather than hold up registrations.
 
 LOCK TABLE ispae_2027.abstracts, ispae_2027.reviewers IN ACCESS EXCLUSIVE MODE;
 
--- An old "Accepted" does not say oral or e-poster, and "Rejected" no longer exists. A person must decide.
+-- An old "Accepted" does not say oral or e-poster. A person must decide. An old "Rejected" keeps its meaning.
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM ispae_2027.abstracts WHERE status IN ('Accepted', 'Rejected')) THEN
-    RAISE EXCEPTION 'Old accepted or rejected abstracts found. Nothing was changed. Decide their new status first.';
+  IF EXISTS (SELECT 1 FROM ispae_2027.abstracts WHERE status='Accepted') THEN
+    RAISE EXCEPTION 'Old accepted abstracts found. Nothing was changed. Decide their new status first.';
   END IF;
 END $$;
 
@@ -58,12 +59,12 @@ WHERE m.id=a.id AND m.part IS NOT NULL;
 
 ALTER TABLE ispae_2027.abstracts
   ADD CONSTRAINT abstracts_status_check
-    CHECK (status IN ('Submitted', 'With faculty', 'Returned', 'Accepted (oral)', 'Accepted (e-poster)')),
+    CHECK (status IN ('Submitted', 'With faculty', 'Returned', 'Accepted (oral)', 'Accepted (e-poster)', 'Rejected')),
   ADD CONSTRAINT abstracts_preferred_format_check
     CHECK (preferred_format IN ('', 'Oral or e-poster', 'Oral', 'E-poster')),
-  -- A returned abstract from before this file has no faculty member.
+  -- A returned or rejected abstract from before this file has no faculty member.
   ADD CONSTRAINT abstracts_assignee_check CHECK (
-    CASE status WHEN 'Submitted' THEN assignee_id IS NULL WHEN 'Returned' THEN true ELSE assignee_id IS NOT NULL END);
+    CASE status WHEN 'Submitted' THEN assignee_id IS NULL WHEN 'Returned' THEN true WHEN 'Rejected' THEN true ELSE assignee_id IS NOT NULL END);
 CREATE INDEX IF NOT EXISTS abstracts_assignee ON ispae_2027.abstracts (assignee_id);
 
 -- One row for every version of every abstract. Rows are only ever added.
@@ -72,7 +73,7 @@ CREATE TABLE IF NOT EXISTS ispae_2027.abstract_history (
   abstract_id integer NOT NULL REFERENCES ispae_2027.abstracts(id),
   version integer NOT NULL,
   event text NOT NULL CHECK (event IN ('imported', 'submitted', 'resubmitted', 'assigned', 'reassigned',
-    'returned', 'accepted', 'handed back', 'reopened')),
+    'returned', 'accepted', 'rejected', 'handed back', 'reopened')),
   status text NOT NULL,
   actor_id integer REFERENCES ispae_2027.reviewers(id), -- Empty: the author.
   assignee_id integer REFERENCES ispae_2027.reviewers(id),
@@ -90,5 +91,22 @@ SELECT id, version, 'imported', status, feedback, title, authors, institution, b
 FROM ispae_2027.abstracts a
 WHERE NOT EXISTS (SELECT 1 FROM ispae_2027.abstract_history h WHERE h.abstract_id=a.id);
 
-REVOKE ALL ON ispae_2027.abstract_history FROM PUBLIC;
+-- Who was invited, set up a passkey or was deactivated, and by whom. Rows are only ever added.
+CREATE TABLE IF NOT EXISTS ispae_2027.account_events (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  reviewer_id integer NOT NULL REFERENCES ispae_2027.reviewers(id),
+  event text NOT NULL CHECK (event IN ('invited', 'enrolled', 'deactivated')),
+  actor_id integer REFERENCES ispae_2027.reviewers(id), -- Empty: the organiser's command line.
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Registrations with a confirmed payment. Only these may submit an abstract. The future payment work adds a row
+-- when a payment is confirmed and removes it if the payment is returned. Until then the table is empty.
+CREATE TABLE IF NOT EXISTS ispae_2027.paid_registrations (
+  registration_id bigint PRIMARY KEY REFERENCES public.registrations(id),
+  paid_at timestamptz NOT NULL DEFAULT now(),
+  source text NOT NULL CHECK (source <> '') -- Where the confirmation came from.
+);
+
+REVOKE ALL ON ispae_2027.abstract_history, ispae_2027.account_events, ispae_2027.paid_registrations FROM PUBLIC;
 COMMIT;

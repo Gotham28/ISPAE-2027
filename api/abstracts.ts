@@ -4,12 +4,14 @@ import { RequestError, reviewerAccess, type Staff } from '../database/reviewerAu
 import { Pool } from 'pg';
 import {
   abstractByCode, abstractDocument, assignAbstract, coordinatorList, coordinatorOpen, deactivateFaculty, decideAbstract,
-  facultyList, facultyMembers, facultyOpen, handBackAbstract, inviteFaculty, reopenAbstract, reviseAbstract, submitAbstract,
+  facultyList, facultyOpen, facultyOverview, handBackAbstract, inviteFaculty, reopenAbstract, reviseAbstract, submitAbstract,
   type AbstractContent,
 } from '../server/abstractWorkflow.js';
+import { abstractEmailOverview, queueMissingEmails, resendAbstractEmail } from '../server/email.js';
+import { tooMany } from '../server/registerHandler.js';
 import {
-  abstractCategories, abstractPortalOpen, acceptsNewAbstracts, countWords, decisions, declarations, maxDocumentBytes,
-  presentationFormats, WORD_LIMIT, type Role,
+  abstractCategories, abstractPortalOpen, acceptsNewAbstracts, acceptsRevisions, closedMessage, countWords, decisions, declarations,
+  maxDocumentBytes, needsRemarks, presentationFormats, submissionSwitchOpen, submissionWindow, WORD_LIMIT, type Role,
 } from '../src/data/abstracts.js';
 
 let db: Pool | undefined;
@@ -84,13 +86,27 @@ function content(data: Fields): AbstractContent {
   };
 }
 
+/** New abstracts from one connection in an hour. Hospitals and mobile networks share addresses. */
+const HOURLY_ABSTRACTS = 20;
+
+async function submit(pool: Pool, data: Fields, req: IncomingMessage) {
+  if (!acceptsNewAbstracts()) throw new RequestError(closedMessage(submissionSwitchOpen() ? submissionWindow() : 'open'), 403);
+  const code = authorCode(data.code);
+  const [reference, email] = [field(data.reference, 64), field(data.email, 254)];
+  const sent = content(data);
+  if (await tooMany(req, pool, HOURLY_ABSTRACTS, 'abstract ')) {
+    throw new RequestError('Too many abstracts from this connection. Please try again in an hour.', 429);
+  }
+  return submitAbstract(pool, code, reference, email, sent);
+}
+
 /** Actions for the holder of a private tracking code. Undefined: not an author action. */
-function author(pool: Pool, data: Fields) {
+function author(pool: Pool, data: Fields, req: IncomingMessage) {
   switch (data.action) {
     case 'submit':
-      if (!acceptsNewAbstracts()) throw new RequestError('New abstracts are not being accepted.', 403);
-      return submitAbstract(pool, authorCode(data.code), field(data.reference, 64), field(data.email, 254), content(data));
+      return submit(pool, data, req);
     case 'revise':
+      if (!acceptsRevisions()) throw new RequestError('Revisions are no longer being accepted.', 403);
       return reviseAbstract(pool, authorCode(data.code), whole(data.version, 'Check the latest status.'), content(data));
     case 'status':
       return abstractByCode(pool, authorCode(data.code));
@@ -101,20 +117,24 @@ function only(role: Role, staff: Staff) {
   if (staff.role !== role) throw new RequestError('Your account cannot do this.', 403);
 }
 
-/** Actions after sign-in. The queries check the role and the assigned person again. */
+/**
+ * Actions after sign-in. Every query that reads or changes an abstract checks the live role, and for faculty
+ * the assignment, again. So do a resend and `download`. The faculty and email lists, invitations and
+ * deactivations rely on the sign-in check just before them.
+ */
 function staffAction(pool: Pool, staff: Staff, data: Fields): Promise<unknown> {
   const coordinator = staff.role === 'coordinator';
   switch (data.action) {
     case 'list':
-      return coordinator ? coordinatorList(pool) : facultyList(pool, staff);
+      return coordinator ? coordinatorList(pool, staff) : facultyList(pool, staff);
     case 'open':
-      return coordinator ? coordinatorOpen(pool, whole(data.id)) : facultyOpen(pool, staff, whole(data.id));
+      return coordinator ? coordinatorOpen(pool, staff, whole(data.id)) : facultyOpen(pool, staff, whole(data.id));
 
     case 'decide': {
       only('faculty', staff);
       const decision = choice(data.decision, decisions, 'Choose a decision.');
       const feedback = field(data.feedback ?? '', 3000, false);
-      if (decision === 'Returned' && !feedback) throw new RequestError('Write remarks for the author before returning the abstract.');
+      if (needsRemarks(decision) && !feedback) throw new RequestError('Write remarks for the author first.');
       return decideAbstract(pool, staff, whole(data.id), whole(data.version), decision, feedback);
     }
     case 'hand-back':
@@ -136,9 +156,21 @@ function staffAction(pool: Pool, staff: Staff, data: Fields): Promise<unknown> {
       only('coordinator', staff);
       return abstractDocument(pool, staff, whole(data.id), whole(data.version),
         data.sent_with === undefined ? undefined : whole(data.sent_with));
+    case 'emails':
+      only('coordinator', staff);
+      return abstractEmailOverview(pool);
+    case 'resend':
+      only('coordinator', staff);
+      return (data.missing === 'abstract' || data.missing === 'account'
+        ? queueMissingEmails(pool, staff.id, whole(data.id, 'Choose an email.'), data.missing)
+        : resendAbstractEmail(pool, staff.id, whole(data.id, 'Choose an email.'), data.second_copy === true)
+      ).then(queued => {
+        if (!queued) throw new RequestError('This email has changed. Refresh the list.', 409);
+        return { queued };
+      });
     case 'faculty':
       only('coordinator', staff);
-      return facultyMembers(pool, staff);
+      return facultyOverview(pool, staff);
     case 'invite':
       only('coordinator', staff);
       return inviteFaculty(pool, staff, field(data.name, 160), emailAddress(data.email));
@@ -156,7 +188,7 @@ function emailAddress(value: unknown) {
 }
 
 async function handle(pool: Pool, data: Fields, req: IncomingMessage, res: ServerResponse): Promise<unknown> {
-  const own = author(pool, data);
+  const own = author(pool, data, req);
   if (own) return own;
   const { reply, staff } = await reviewerAccess(pool, req, res, data);
   return staff ? staffAction(pool, staff, data) : reply;
@@ -197,7 +229,8 @@ export default async function abstracts(req: IncomingMessage, res: ServerRespons
     const pool = database();
     if (req.method === 'GET') {
       if (pool) await pool.query('SELECT assignee_id FROM ispae_2027.abstracts LIMIT 0');
-      res.end(JSON.stringify({ available: Boolean(pool), submissions: Boolean(pool) && acceptsNewAbstracts(), preview: process.env.ISPAE_PREVIEW === 'true' }));
+      res.end(JSON.stringify({ available: Boolean(pool), submissions: Boolean(pool) && acceptsNewAbstracts(),
+        window: submissionSwitchOpen() ? submissionWindow() : undefined, preview: process.env.ISPAE_PREVIEW === 'true' }));
       return;
     }
     if (req.method !== 'POST') throw new RequestError('Unsupported request.', 405);

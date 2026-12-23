@@ -1,12 +1,18 @@
-import { ABSTRACT_DEADLINE_ISO, EVENT_GATES } from '../config/event.js';
+import {
+  ABSTRACT_DEADLINE_ISO, ABSTRACT_NOTIFY_BY_ISO, ABSTRACT_OPENS_ISO, ABSTRACT_REVISIONS_UNTIL_ISO, EVENT_GATES,
+} from '../config/event.js';
 
 // The one list of statuses and decisions. database/abstract-workflow.sql checks the same names, and
 // server/abstractWorkflow.ts holds the rules for moving between them.
-export const statuses = ['Submitted', 'With faculty', 'Returned', 'Accepted (oral)', 'Accepted (e-poster)'] as const;
+export const statuses = ['Submitted', 'With faculty', 'Returned', 'Accepted (oral)', 'Accepted (e-poster)', 'Rejected'] as const;
 export type Status = typeof statuses[number];
-export const decisions = ['Accepted (oral)', 'Accepted (e-poster)', 'Returned'] as const satisfies readonly Status[];
+export const decisions = ['Accepted (oral)', 'Accepted (e-poster)', 'Returned', 'Rejected'] as const satisfies readonly Status[];
 export type Decision = typeof decisions[number];
 export const isAccepted = (status: Status) => status.startsWith('Accepted');
+/** Final for the author. Only a coordinator can reopen it. */
+export const isFinal = (status: Status) => isAccepted(status) || status === 'Rejected';
+/** The author must be told why. */
+export const needsRemarks = (decision: Decision) => decision === 'Returned' || decision === 'Rejected';
 
 export const presentationFormats = ['Oral or e-poster', 'Oral', 'E-poster'] as const;
 /** Same list as ABSTRACT_GUIDELINES.categories, which the server cannot load. A test compares them. */
@@ -71,7 +77,7 @@ export interface CoordinatorRow extends Omit<Submission, 'body' | 'feedback'> {
   assigned_at: string | null;
 }
 export type AbstractEvent = 'imported' | 'submitted' | 'resubmitted' | 'assigned' | 'reassigned'
-  | 'returned' | 'accepted' | 'handed back' | 'reopened';
+  | 'returned' | 'accepted' | 'rejected' | 'handed back' | 'reopened';
 export interface HistoryEntry {
   version: number;
   event: AbstractEvent;
@@ -94,9 +100,36 @@ export interface CoordinatorAbstract extends CoordinatorRow {
   history: HistoryEntry[];
 }
 
+/** An abstract or account email that needs attention. Coordinators only. */
+export interface EmailProblem {
+  /** The email. For `missing`, the history row or account event that has none. */
+  id: string;
+  /** The abstract. Null: about a faculty account. */
+  number: number | null;
+  event: AbstractEvent | AccountEvent;
+  recipient: string | null;
+  to_author: boolean;
+  /** failed: refused, not sent. check: may have arrived. retrying: the server tries again by itself. missing: never queued. */
+  state: 'failed' | 'check' | 'retrying' | 'missing';
+  reason: string | null;
+  created_at: string;
+}
+
+export interface EmailOverview {
+  /** False until the sending account is set up. Emails then wait. */
+  on: boolean;
+  /** Abstract emails a day. */
+  limit: number;
+  waiting: number;
+  /** When the oldest waiting email was queued. */
+  since: string | null;
+  problems: EmailProblem[];
+}
+
 export type Role = 'coordinator' | 'faculty';
 export interface ReviewSession {
   expires: string | null;
+  id?: number;
   name?: string;
   role?: Role;
 }
@@ -110,11 +143,48 @@ export interface FacultyMember {
   /** Abstracts waiting for this person's decision. */
   open: number;
 }
+export type AccountEvent = 'invited' | 'enrolled' | 'deactivated';
+export interface AccountLogEntry {
+  id: string;
+  event: AccountEvent;
+  person: string;
+  role: Role;
+  /** Null: the organiser's command line. */
+  actor: string | null;
+  created_at: string;
+}
+export interface FacultyOverview {
+  people: FacultyMember[];
+  log: AccountLogEntry[];
+  /** Active accounts of an earlier web address. They cannot sign in here. */
+  elsewhere: number;
+}
 
 // Both switches are closed until the scientific committee approves rules and dates. They live in
 // src/config/event.ts. Closing new submissions leaves status checks, revisions and review running.
 export const abstractPortalOpen = () => EVENT_GATES.abstractPortalOpen;
-export function acceptsNewAbstracts(now = Date.now(), deadline = ABSTRACT_DEADLINE_ISO) {
-  return EVENT_GATES.abstractPortalOpen && EVENT_GATES.abstractSubmissionsOpen
-    && (!deadline || now <= Date.parse(deadline));
+
+/** Dates that cannot be read never open anything. */
+export type SubmissionWindow = 'early' | 'open' | 'over';
+export function submissionWindow(now = Date.now(), opens = ABSTRACT_OPENS_ISO, deadline = ABSTRACT_DEADLINE_ISO): SubmissionWindow {
+  if (opens && !(now >= Date.parse(opens))) return 'early';
+  return deadline && !(now <= Date.parse(deadline)) ? 'over' : 'open';
 }
+export const submissionSwitchOpen = () => EVENT_GATES.abstractPortalOpen && EVENT_GATES.abstractSubmissionsOpen;
+export const acceptsNewAbstracts = (now = Date.now()) => submissionSwitchOpen() && submissionWindow(now) === 'open';
+export const acceptsRevisions = (now = Date.now(), until = ABSTRACT_REVISIONS_UNTIL_ISO) => !until || now <= Date.parse(until);
+
+const indianDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' });
+/** Why no new abstract can be sent, for the page and for the server's refusal. */
+export function closedMessage(submissionDates: SubmissionWindow) {
+  if (submissionDates === 'early') return `Abstract submission opens on ${indianDate(ABSTRACT_OPENS_ISO)}.`;
+  if (submissionDates === 'over') return `Abstract submission closed on ${indianDate(ABSTRACT_DEADLINE_ISO)}.`;
+  return 'New abstracts are not being accepted.';
+}
+
+/** Full days until the last day for telling authors: 0 on that day, negative after it. Null: no date. */
+export function daysToNotify(now = Date.now(), by = ABSTRACT_NOTIFY_BY_ISO) {
+  return by ? Math.floor((Date.parse(by) - now) / 86400000) : null;
+}
+export const notifyDate = () => indianDate(ABSTRACT_NOTIFY_BY_ISO);

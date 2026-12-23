@@ -1,12 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import {
   generateAuthenticationOptions, generateRegistrationOptions,
   verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
-import type { ReviewSession, Role } from '../src/data/abstracts.js';
+import { queueAccountEmail, sendAbstractEmails, transaction } from '../server/email.js';
+import { tooMany } from '../server/registerHandler.js';
+import type { AccountEvent, ReviewSession, Role } from '../src/data/abstracts.js';
 
 /** The signed-in person, read from the live record on every request. */
 export interface Staff {
@@ -24,6 +26,8 @@ export class RequestError extends Error {
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 const random = () => randomBytes(32).toString('base64url');
+/** Sign-in attempts from one connection in an hour. A whole hospital can share one address. */
+const HOURLY_SIGN_INS = 60;
 const denied = () => new RequestError('Sign in again with your passkey.', 401);
 const invalidInvite = () => new RequestError('This invitation is invalid or expired. Ask a coordinator for a new one.', 403);
 
@@ -42,23 +46,44 @@ function cookies(req: IncomingMessage, res: ServerResponse, secure: boolean) {
   };
 }
 
-async function register(pool: Pool, origin: string, challenge: string, inviteHash: string, response: RegistrationResponseJSON) {
+/** One line in the account log, inside the transaction that saves the change. Faculty also hear of it by email. */
+export async function recordAccountEvent(client: PoolClient, reviewerId: number, event: AccountEvent, actorId: number) {
+  const saved = await client.query<{ id: string }>(
+    'INSERT INTO ispae_2027.account_events (reviewer_id, event, actor_id) VALUES ($1, $2, $3) RETURNING id', [reviewerId, event, actorId]);
+  if (event !== 'deactivated') await queueAccountEmail(client, saved.rows[0].id);
+}
+
+/** Replaces the browser's previous session. */
+async function startSession(client: PoolClient, id: number, previousHash: string) {
+  const token = random();
+  await client.query('DELETE FROM ispae_2027.review_sessions WHERE expires_at<=now() OR token_hash=$1', [previousHash]);
+  await client.query('INSERT INTO ispae_2027.review_sessions (token_hash, reviewer_id) VALUES ($1,$2)', [hash(token), id]);
+  return token;
+}
+
+async function register(pool: Pool, origin: string, challenge: string, inviteHash: string, previousHash: string, response: RegistrationResponseJSON) {
   const verification = await verifyRegistrationResponse({
     response, expectedOrigin: origin, expectedRPID: new URL(origin).hostname,
     expectedChallenge: challenge, requireUserVerification: true,
   }).catch(() => { throw denied(); });
   if (!verification.verified) throw denied();
   const { credential } = verification.registrationInfo;
-  const result = await pool.query(`
-    UPDATE ispae_2027.reviewers
-    SET credential_id=$3, public_key=$4, counter=$5, invite_hash=NULL, invite_until=NULL
-    WHERE origin=$1 AND invite_hash=$2 AND invite_until>now() AND active
-    RETURNING id`, [origin, inviteHash, credential.id, Buffer.from(credential.publicKey), credential.counter]);
-  if (!result.rowCount) throw invalidInvite();
-  return result.rows[0].id;
+  const token = await transaction(pool, async client => {
+    const result = await client.query<{ id: number }>(`
+      UPDATE ispae_2027.reviewers
+      SET credential_id=$3, public_key=$4, counter=$5, invite_hash=NULL, invite_until=NULL
+      WHERE origin=$1 AND invite_hash=$2 AND invite_until>now() AND active
+      RETURNING id`, [origin, inviteHash, credential.id, Buffer.from(credential.publicKey), credential.counter]);
+    if (!result.rowCount) throw invalidInvite();
+    const { id } = result.rows[0];
+    await recordAccountEvent(client, id, 'enrolled', id);
+    return startSession(client, id, previousHash);
+  });
+  sendAbstractEmails(pool);
+  return token;
 }
 
-async function authenticate(pool: Pool, origin: string, challenge: string, response: AuthenticationResponseJSON) {
+async function authenticate(pool: Pool, origin: string, challenge: string, previousHash: string, response: AuthenticationResponseJSON) {
   if (typeof response?.id !== 'string') throw denied();
   const result = await pool.query(`
     SELECT id, public_key, counter FROM ispae_2027.reviewers
@@ -71,11 +96,14 @@ async function authenticate(pool: Pool, origin: string, challenge: string, respo
     credential: { id: response.id, publicKey: new Uint8Array(user.public_key), counter: Number(user.counter) },
   }).catch(() => { throw denied(); });
   if (!verification.verified) throw denied();
-  const updated = await pool.query(
-    'UPDATE ispae_2027.reviewers SET counter=$1 WHERE id=$2 AND counter=$3',
-    [verification.authenticationInfo.newCounter, user.id, user.counter]);
-  if (!updated.rowCount) throw denied();
-  return user.id;
+  // Together with the session: a deactivation comes before both and refuses them, or after both and ends them.
+  return transaction(pool, async client => {
+    const updated = await client.query(`
+      UPDATE ispae_2027.reviewers SET counter=$1 WHERE id=$2 AND counter=$3 AND credential_id=$4 AND active`,
+      [verification.authenticationInfo.newCounter, user.id, user.counter, response.id]);
+    if (!updated.rowCount) throw denied();
+    return startSession(client, user.id, previousHash);
+  });
 }
 
 // Return a reply for sign-in actions, or the signed-in person after verifying a live session of an active account.
@@ -99,6 +127,9 @@ export async function reviewerAccess(
   }
 
   if (data.action === 'begin') {
+    if (await tooMany(req, pool, HOURLY_SIGN_INS, 'sign-in ')) {
+      throw new RequestError('Too many sign-ins from this connection. Please try again in an hour.', 429);
+    }
     const inviteHash = typeof data.invite === 'string' ? hash(data.invite.trim()) : null;
     const rpID = site.hostname;
     let options;
@@ -131,12 +162,9 @@ export async function reviewerAccess(
     jar.write('challenge', '', 0);
     const pending = result.rows[0];
     if (!pending) throw denied();
-    const id = pending.invite_hash
-      ? await register(pool, origin, pending.challenge, pending.invite_hash, data.response as RegistrationResponseJSON)
-      : await authenticate(pool, origin, pending.challenge, data.response as AuthenticationResponseJSON);
-    const token = random();
-    await pool.query('DELETE FROM ispae_2027.review_sessions WHERE expires_at<=now() OR token_hash=$1', [sessionHash]);
-    await pool.query('INSERT INTO ispae_2027.review_sessions (token_hash, reviewer_id) VALUES ($1,$2)', [hash(token), id]);
+    const token = pending.invite_hash
+      ? await register(pool, origin, pending.challenge, pending.invite_hash, sessionHash, data.response as RegistrationResponseJSON)
+      : await authenticate(pool, origin, pending.challenge, sessionHash, data.response as AuthenticationResponseJSON);
     jar.write('session', token, 1800);
     return { reply: { signedIn: true } };
   }
@@ -148,7 +176,7 @@ export async function reviewerAccess(
   const person = session.rows[0];
   if (data.action === 'session') {
     const reply: ReviewSession = person
-      ? { expires: person.expires_at, name: person.name, role: person.role } : { expires: null };
+      ? { expires: person.expires_at, id: person.id, name: person.name, role: person.role } : { expires: null };
     return { reply };
   }
   if (!person) throw denied();

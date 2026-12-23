@@ -222,9 +222,11 @@
 .desk .filter-bar { margin-bottom: 18px; }
 .desk .segmented-pills { justify-content: flex-start; }
 .desk-search { flex: 1 1 260px; margin: 0; }
+.desk-reject { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--border-strong); }
+.desk-reject p { margin-bottom: 10px; color: var(--muted); font-size: 15px; }
 .desk-quiet, .desk-people p { color: var(--muted); font-size: 15px; }
-.desk-late { color: var(--coral); font-weight: 600; font-size: 15px; }
-.desk-entry:focus { outline: none; }
+.desk .desk-late { color: var(--coral); font-weight: 600; font-size: 15px; }
+.desk-entry:focus, .desk [tabindex='-1']:focus { outline: none; }
 .desk-entry { scroll-margin-top: 130px; display: grid; justify-items: start; gap: 16px; }
 .desk-entry h3 { margin: 0; }
 .desk-entry > :is(form, section, details, .review-note) { width: 100%; margin: 0; padding-top: 18px; border-top: 1px solid var(--border); }

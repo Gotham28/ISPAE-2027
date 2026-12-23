@@ -1,9 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { RequestError, type Staff } from '../database/reviewerAuth.js';
+import { recordAccountEvent, RequestError, type Staff } from '../database/reviewerAuth.js';
+import { queueAbstractEmails, sendAbstractEmails, transaction } from './email.js';
+import { ABSTRACTS_PER_REGISTRATION, REJECTED_ABSTRACTS_COUNT } from '../src/config/event.js';
 import type {
-  AbstractEvent, CoordinatorAbstract, CoordinatorRow, Decision, FacultyAbstract, FacultyMember, FacultyRow, HistoryEntry,
-  Role, Status, Submission,
+  AbstractEvent, AccountLogEntry, CoordinatorAbstract, CoordinatorRow, Decision, FacultyAbstract, FacultyMember, FacultyOverview, FacultyRow,
+  HistoryEntry, Role, Status, Submission,
 } from '../src/data/abstracts.js';
 
 // ---------- What each person may read ----------
@@ -15,24 +17,18 @@ const facultyRow = 'a.id, a.title, a.category, a.preferred_format, a.status, a.v
 const facultyAbstract = facultyRow + ', a.body, a.feedback';
 const coordinatorRow = `a.id, a.title, a.authors, a.institution, a.email, a.category, a.preferred_format, a.status,
   a.format, a.version, a.updated_at, a.assignee_id, a.assigned_at,
-  coalesce(nullif(f.name, ''), f.email) AS assignee_name, f.active AND f.role='faculty' AS assignee_active`;
+  coalesce(nullif(f.name, ''), f.email) AS assignee_name, f.active AND f.role='faculty' AND f.origin=me.origin AS assignee_active`;
+/** "me" is the signed-in coordinator, checked again here. */
+const coordinatorFrom = `FROM ispae_2027.reviewers me CROSS JOIN ispae_2027.abstracts a LEFT JOIN ispae_2027.reviewers f ON f.id=a.assignee_id
+  WHERE me.id=$1 AND me.active AND me.role='coordinator'`;
 
 // ---------- Saving changes ----------
 
-async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  let broken = false;
-  try {
-    await client.query('BEGIN');
-    const result = await work(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => { broken = true; });
-    throw error;
-  } finally {
-    client.release(broken);
-  }
+/** One step of an abstract or account, saved with its history and emails. The emails go out after the commit. */
+async function step<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
+  const result = await transaction(pool, work);
+  sendAbstractEmails(pool);
+  return result;
 }
 
 interface Recorded {
@@ -48,18 +44,21 @@ interface Recorded {
 
 /**
  * Every submission, assignment and decision passes through here, inside the transaction that saves it.
- * Round 3 queues the emails for `event` here, on the same client.
+ * The emails about it are queued here too, on the same client.
  */
-async function recordEvent(client: PoolClient, { abstractId, event, actorId, note = '', content = false, newDocument = false }: Recorded) {
-  await client.query(`
+async function recordEvent(
+  client: PoolClient, { abstractId, event, actorId, note = '', content = false, newDocument = false }: Recorded,
+) {
+  const saved = await client.query<{ id: string }>(`
     INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status, actor_id, assignee_id, note,
       title, authors, institution, body, category, preferred_format, document, format)
     SELECT id, version, $2, status, $3, assignee_id, $4,
       CASE WHEN $5 THEN title END, CASE WHEN $5 THEN authors END, CASE WHEN $5 THEN institution END,
       CASE WHEN $5 THEN body END, CASE WHEN $5 THEN category END, CASE WHEN $5 THEN preferred_format END,
       CASE WHEN $6 THEN document END, CASE WHEN $6 THEN format END
-    FROM ispae_2027.abstracts WHERE id=$1`,
+    FROM ispae_2027.abstracts WHERE id=$1 RETURNING id`,
     [abstractId, event, actorId, note, content, newDocument]);
+  await queueAbstractEmails(client, saved.rows[0].id);
 }
 
 // ---------- Author ----------
@@ -76,26 +75,37 @@ export interface AbstractContent {
 }
 
 /**
- * Who may submit: anyone holding a registration reference together with its registered email.
- * The only place this is decided. A payment condition would go into this query.
+ * Who may submit: anyone holding the reference of a paid registration together with its registered email.
+ * The only place this is decided. Someone without both never learns whether a registration is paid.
  */
 async function eligibleRegistration(client: PoolClient, reference: string, email: string) {
-  const result = await client.query<{ id: string; email: string }>(
-    'SELECT id, email FROM public.registrations WHERE reference_code=$1 AND lower(email)=$2',
+  // The lock makes simultaneous submissions for one registration wait for each other.
+  const result = await client.query<{ id: string; email: string; paid: boolean }>(`
+    SELECT r.id, r.email, EXISTS (SELECT 1 FROM ispae_2027.paid_registrations p WHERE p.registration_id=r.id) AS paid
+    FROM public.registrations r WHERE r.reference_code=$1 AND lower(r.email)=$2 FOR NO KEY UPDATE OF r`,
     [reference.toUpperCase(), email.toLowerCase()]);
   if (!result.rowCount) {
     throw new RequestError('No registration matches this reference and email. Use both exactly as in your registration.', 403);
+  }
+  if (!result.rows[0].paid) {
+    throw new RequestError('Your registration was found, but its payment is not confirmed yet. You can submit once it is.', 403);
   }
   return result.rows[0];
 }
 
 export function submitAbstract(pool: Pool, codeHash: string, reference: string, email: string, content: AbstractContent) {
-  return transaction(pool, async client => {
+  return step(pool, async client => {
     const registration = await eligibleRegistration(client, reference, email);
     const values = [
       codeHash, registration.id, content.title, content.authors, content.institution, registration.email,
       content.category, content.preferredFormat, content.body, content.document, content.format,
     ];
+    const earlier = await client.query<{ others: number; retry: boolean }>(`
+      SELECT count(*) FILTER (WHERE registration_id=$2 AND ($3 OR status<>'Rejected'))::int AS others, coalesce(bool_or(code_hash=$1), false) AS retry
+      FROM ispae_2027.abstracts WHERE registration_id=$2 OR code_hash=$1`, [codeHash, registration.id, REJECTED_ABSTRACTS_COUNT]);
+    if (!earlier.rows[0].retry && earlier.rows[0].others >= ABSTRACTS_PER_REGISTRATION) {
+      throw new RequestError(`This registration already has ${earlier.rows[0].others} abstracts. That is the most allowed.`, 403);
+    }
     const inserted = await client.query<Submission>(`
       INSERT INTO ispae_2027.abstracts (code_hash, registration_id, title, authors, institution, email, category,
         preferred_format, body, document, format)
@@ -118,22 +128,27 @@ export function submitAbstract(pool: Pool, codeHash: string, reference: string, 
   });
 }
 
-/** Back to the same faculty member, or to the coordinators if that person is no longer active. */
+/**
+ * Back to the same faculty member, or to the coordinators if that person can no longer sign in. The share
+ * lock makes a deactivation wait, or makes this revision see it.
+ */
 export function reviseAbstract(pool: Pool, codeHash: string, version: number, content: AbstractContent) {
-  return transaction(pool, async client => {
+  return step(pool, async client => {
     const result = await client.query<Submission>(`
+      WITH same AS (
+        SELECT r.id FROM ispae_2027.reviewers r JOIN ispae_2027.abstracts c ON c.assignee_id=r.id
+        WHERE c.code_hash=$1 AND c.version=$2 AND r.active AND r.role='faculty' AND r.origin=coalesce($11, r.origin) FOR SHARE OF r
+      )
       UPDATE ispae_2027.abstracts a
       SET title=$3, authors=$4, institution=$5, category=$6, preferred_format=$7, body=$8,
           document=coalesce($9, a.document), format=coalesce($10, a.format),
-          status=CASE WHEN same.id IS NULL THEN 'Submitted' ELSE 'With faculty' END,
-          assignee_id=same.id, assigned_at=CASE WHEN same.id IS NULL THEN NULL ELSE now() END,
+          status=CASE WHEN EXISTS (SELECT 1 FROM same) THEN 'With faculty' ELSE 'Submitted' END,
+          assignee_id=(SELECT id FROM same), assigned_at=CASE WHEN EXISTS (SELECT 1 FROM same) THEN now() END,
           version=a.version+1, updated_at=now()
-      FROM ispae_2027.abstracts current
-      LEFT JOIN ispae_2027.reviewers same ON same.id=current.assignee_id AND same.active AND same.role='faculty'
-      WHERE current.id=a.id AND a.code_hash=$1 AND a.version=$2 AND a.status='Returned'
-      RETURNING ${authorColumns.split(',').map(name => 'a.' + name.trim()).join(', ')}`,
+      WHERE a.code_hash=$1 AND a.version=$2 AND a.status='Returned'
+      RETURNING ${authorColumns}`,
       [codeHash, version, content.title, content.authors, content.institution, content.category,
-        content.preferredFormat, content.body, content.document, content.format]);
+        content.preferredFormat, content.body, content.document, content.format, process.env.ISPAE_ORIGIN || null]);
     if (!result.rowCount) throw new RequestError('Check the latest status before revising.', 409);
     const saved = result.rows[0];
     await recordEvent(client, {
@@ -152,7 +167,7 @@ export async function abstractByCode(pool: Pool, codeHash: string) {
 
 // ---------- Staff: the only allowed status changes ----------
 
-interface Step {
+interface Rule {
   role: Role;
   from: readonly Status[];
   /** Missing: the status is the decision itself. */
@@ -160,13 +175,13 @@ interface Step {
   /** Who has the abstract afterwards. */
   assignee: 'chosen' | 'same' | 'nobody';
 }
-const steps = {
+const rules = {
   assign: { role: 'coordinator', from: ['Submitted'], to: 'With faculty', assignee: 'chosen' },
   reassign: { role: 'coordinator', from: ['With faculty'], to: 'With faculty', assignee: 'chosen' },
-  reopen: { role: 'coordinator', from: ['Accepted (oral)', 'Accepted (e-poster)'], to: 'With faculty', assignee: 'same' },
+  reopen: { role: 'coordinator', from: ['Accepted (oral)', 'Accepted (e-poster)', 'Rejected'], to: 'With faculty', assignee: 'same' },
   decide: { role: 'faculty', from: ['With faculty'], assignee: 'same' },
   handBack: { role: 'faculty', from: ['With faculty'], to: 'Submitted', assignee: 'nobody' },
-} as const satisfies Record<string, Step>;
+} as const satisfies Record<string, Rule>;
 
 interface Change {
   id: number;
@@ -179,30 +194,41 @@ interface Change {
   feedback?: string;
 }
 
+const decisionEvents: Record<Decision, AbstractEvent> = {
+  'Accepted (oral)': 'accepted', 'Accepted (e-poster)': 'accepted', Returned: 'returned', Rejected: 'rejected',
+};
+
 /**
  * One statement checks version, status, assignee and both people's active roles, so whoever is
  * second gets 409. The share locks make a deactivation wait, or make this change see it.
  */
-async function change(pool: Pool, staff: Staff, name: keyof typeof steps, { id, version, event, to, facultyId, note, feedback }: Change) {
-  const step: Step = steps[name];
-  return transaction(pool, async client => {
+async function change(pool: Pool, staff: Staff, name: keyof typeof rules, { id, version, event, to, facultyId, note, feedback }: Change) {
+  const rule: Rule = rules[name];
+  return step(pool, async client => {
     const result = await client.query<{ id: number; version: number; status: Status }>(`
       WITH actor AS (
         SELECT id, origin FROM ispae_2027.reviewers WHERE id=$1 AND active AND role=$2 FOR SHARE
       ), chosen AS (
-        SELECT id, origin FROM ispae_2027.reviewers WHERE id=$3 AND active AND role='faculty' FOR SHARE
+        SELECT id, origin, email FROM ispae_2027.reviewers WHERE id=$3 AND active AND role='faculty' FOR SHARE
       )
       UPDATE ispae_2027.abstracts a
-      SET status=$4, feedback=coalesce($5, a.feedback), version=a.version+1, updated_at=now(),
+      -- An abstract rejected before the migration has nobody to go back to, so reopening gives it to the coordinators.
+      SET status=CASE WHEN $6='same' AND a.assignee_id IS NULL THEN 'Submitted' ELSE $4 END, feedback=coalesce($5, a.feedback), version=a.version+1, updated_at=now(),
           assignee_id=CASE $6 WHEN 'chosen' THEN (SELECT id FROM chosen) WHEN 'same' THEN a.assignee_id END,
-          assigned_at=CASE WHEN $6='nobody' THEN NULL WHEN $4='With faculty' THEN now() ELSE a.assigned_at END
+          assigned_at=CASE WHEN $6='nobody' OR ($6='same' AND a.assignee_id IS NULL) THEN NULL WHEN $4='With faculty' THEN now() ELSE a.assigned_at END
       FROM actor
       WHERE a.id=$7 AND a.version=$8 AND a.status=ANY($9)
         AND ($2='coordinator' OR a.assignee_id=actor.id)
         AND ($6<>'chosen' OR EXISTS (
-          SELECT 1 FROM chosen WHERE chosen.origin=actor.origin AND chosen.id IS DISTINCT FROM a.assignee_id))
+          SELECT 1 FROM chosen WHERE chosen.origin=actor.origin AND chosen.id IS DISTINCT FROM a.assignee_id
+            AND lower(chosen.email) <> lower(a.email)))
       RETURNING a.id, a.version, a.status`,
-      [staff.id, step.role, facultyId ?? null, step.to ?? to, feedback ?? null, step.assignee, id, version, step.from]);
+      [staff.id, rule.role, facultyId ?? null, rule.to ?? to, feedback ?? null, rule.assignee, id, version, rule.from]);
+    if (!result.rowCount && facultyId) {
+      const own = await client.query(`SELECT 1 FROM ispae_2027.abstracts a JOIN ispae_2027.reviewers r ON lower(r.email)=lower(a.email)
+        WHERE a.id=$1 AND r.id=$2`, [id, facultyId]);
+      if (own.rowCount) throw new RequestError('This person sent the abstract. Choose someone else.', 400);
+    }
     if (!result.rowCount) throw new RequestError('This abstract has changed or is no longer yours to change. Refresh the list.', 409);
     await recordEvent(client, { abstractId: id, event, actorId: staff.id, note });
     return result.rows[0];
@@ -217,7 +243,7 @@ export const reopenAbstract = (pool: Pool, staff: Staff, id: number, version: nu
 
 export const decideAbstract = (pool: Pool, staff: Staff, id: number, version: number, decision: Decision, feedback: string) =>
   change(pool, staff, 'decide', {
-    id, version, to: decision, note: feedback, feedback, event: decision === 'Returned' ? 'returned' : 'accepted',
+    id, version, to: decision, note: feedback, feedback, event: decisionEvents[decision],
   });
 
 /** "Cannot review". The reason is for the coordinators only. */
@@ -243,17 +269,15 @@ export async function facultyOpen(pool: Pool, staff: Staff, id: number) {
 
 // ---------- Coordinator reading ----------
 
-export async function coordinatorList(pool: Pool) {
+export async function coordinatorList(pool: Pool, staff: Staff) {
   const result = await pool.query<CoordinatorRow>(`
-    SELECT ${coordinatorRow} FROM ispae_2027.abstracts a LEFT JOIN ispae_2027.reviewers f ON f.id=a.assignee_id
-    ORDER BY a.updated_at DESC, a.id DESC`);
+    SELECT ${coordinatorRow} ${coordinatorFrom} ORDER BY a.updated_at DESC, a.id DESC`, [staff.id]);
   return result.rows;
 }
 
-export async function coordinatorOpen(pool: Pool, id: number): Promise<CoordinatorAbstract> {
+export async function coordinatorOpen(pool: Pool, staff: Staff, id: number): Promise<CoordinatorAbstract> {
   const result = await pool.query<CoordinatorRow & { body: string; feedback: string }>(`
-    SELECT ${coordinatorRow}, a.body, a.feedback
-    FROM ispae_2027.abstracts a LEFT JOIN ispae_2027.reviewers f ON f.id=a.assignee_id WHERE a.id=$1`, [id]);
+    SELECT ${coordinatorRow}, a.body, a.feedback ${coordinatorFrom} AND a.id=$2`, [staff.id, id]);
   if (!result.rowCount) throw new RequestError('Abstract not found. Refresh the list.', 404);
   const history = await pool.query<HistoryEntry>(`
     SELECT h.version, h.event, h.status, coalesce(nullif(p.name, ''), p.email) AS actor,
@@ -279,41 +303,53 @@ export async function abstractDocument(pool: Pool, staff: Staff, id: number, ver
 
 // ---------- Coordinators manage faculty ----------
 
-export async function facultyMembers(pool: Pool, staff: Staff) {
-  const result = await pool.query<FacultyMember>(`
+export async function facultyOverview(pool: Pool, staff: Staff): Promise<FacultyOverview> {
+  const people = await pool.query<FacultyMember>(`
     SELECT r.id, r.name, r.email, r.active, r.credential_id IS NOT NULL AS enrolled, r.invite_until,
       count(a.id) FILTER (WHERE a.status='With faculty')::integer AS open
     FROM ispae_2027.reviewers r LEFT JOIN ispae_2027.abstracts a ON a.assignee_id=r.id
     WHERE r.origin=$1 AND r.role='faculty' GROUP BY r.id ORDER BY r.active DESC, lower(r.name), r.id`, [staff.origin]);
-  return result.rows;
+  const log = await pool.query<AccountLogEntry>(`
+    SELECT e.id, e.event, coalesce(nullif(p.name, ''), p.email) AS person, p.role, coalesce(nullif(me.name, ''), me.email) AS actor, e.created_at
+    FROM ispae_2027.account_events e JOIN ispae_2027.reviewers p ON p.id=e.reviewer_id
+    LEFT JOIN ispae_2027.reviewers me ON me.id=e.actor_id WHERE p.origin=$1 ORDER BY e.id DESC LIMIT 100`, [staff.origin]);
+  const elsewhere = await pool.query<{ count: number }>(
+    'SELECT count(*)::int AS count FROM ispae_2027.reviewers WHERE active AND origin<>$1', [staff.origin]);
+  return { people: people.rows, log: log.rows, elsewhere: elsewhere.rows[0].count };
 }
 
 /** New faculty member, a fresh code for an unused invitation, or a return after deactivation. */
-export async function inviteFaculty(pool: Pool, staff: Staff, name: string, email: string) {
+export function inviteFaculty(pool: Pool, staff: Staff, name: string, email: string) {
   const invite = randomBytes(24).toString('base64url');
-  const result = await pool.query<{ id: number; invite_until: string }>(`
-    INSERT INTO ispae_2027.reviewers AS person (origin, email, name, role, invite_hash, invite_until)
-    VALUES ($1, $2, $3, 'faculty', $4, now() + interval '7 days')
-    ON CONFLICT (origin, email) DO UPDATE SET
-      name=excluded.name, active=true, invite_hash=excluded.invite_hash, invite_until=excluded.invite_until
-    WHERE person.role='faculty' AND person.credential_id IS NULL
-    RETURNING id, invite_until`,
-    [staff.origin, email.toLowerCase(), name, createHash('sha256').update(invite).digest('hex')]);
-  if (!result.rowCount) {
-    throw new RequestError('This email already has an account. To replace a lost passkey, deactivate the person first, then invite again.', 409);
-  }
-  return { ...result.rows[0], invite };
+  return step(pool, async client => {
+    const result = await client.query<{ id: number; invite_until: string }>(`
+      INSERT INTO ispae_2027.reviewers AS person (origin, email, name, role, invite_hash, invite_until)
+      VALUES ($1, $2, $3, 'faculty', $4, now() + interval '7 days')
+      ON CONFLICT (origin, email) DO UPDATE SET
+        name=excluded.name, active=true, invite_hash=excluded.invite_hash, invite_until=excluded.invite_until
+      WHERE person.role='faculty' AND person.credential_id IS NULL
+      RETURNING id, invite_until`,
+      [staff.origin, email.toLowerCase(), name, createHash('sha256').update(invite).digest('hex')]);
+    if (!result.rowCount) {
+      throw new RequestError('This email already has an account. To replace a lost passkey, deactivate the person first, then invite again.', 409);
+    }
+    await client.query('DELETE FROM ispae_2027.review_sessions WHERE reviewer_id=$1', [result.rows[0].id]);
+    await recordAccountEvent(client, result.rows[0].id, 'invited', staff.id);
+    return { ...result.rows[0], invite };
+  });
 }
 
 /** Ends sessions, passkey and invitation at once. The person stays in the history. */
 export function deactivateFaculty(pool: Pool, staff: Staff, id: number) {
-  return transaction(pool, async client => {
+  return step(pool, async client => {
     const result = await client.query<{ id: number }>(`
       UPDATE ispae_2027.reviewers
       SET active=false, credential_id=NULL, public_key=NULL, counter=0, invite_hash=NULL, invite_until=NULL
       WHERE id=$1 AND origin=$2 AND role='faculty' AND active RETURNING id`, [id, staff.origin]);
     if (!result.rowCount) throw new RequestError('This person is already deactivated. Refresh the list.', 409);
+    // A statement of its own, so that it also sees a sign-in that the update had to wait for.
     await client.query('DELETE FROM ispae_2027.review_sessions WHERE reviewer_id=$1', [id]);
+    await recordAccountEvent(client, id, 'deactivated', staff.id);
     return result.rows[0];
   });
 }

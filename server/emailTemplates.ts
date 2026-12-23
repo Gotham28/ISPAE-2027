@@ -1,5 +1,6 @@
 import { EVENT_FACTS } from '../src/config/event.js';
 import type { RegistrationSummary } from '../src/config/registration.js';
+import type { AbstractEvent, Status } from '../src/data/abstracts.js';
 
 export interface EmailMessage {
   subject: string;
@@ -14,6 +15,10 @@ const GREETING = 'Dear delegate,';
 
 const TEXT = 'font-family:Arial,Helvetica,sans-serif;color:#14231b;font-size:16px;line-height:1.6;';
 const MUTED = 'font-family:Arial,Helvetica,sans-serif;color:#4b5d53;font-size:13px;line-height:1.6;';
+
+const paragraph = (value: string) => `<p style="margin:0 0 16px;${TEXT}">${escape(value)}</p>`;
+const button = (link: string, label: string) =>
+  `<p style="margin:4px 0 18px;"><a href="${escape(link)}" style="display:inline-block;background:#1e5b3f;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;line-height:1;padding:14px 22px;text-decoration:none;">${escape(label)}</a></p>`;
 
 /** The shared design. `body` is trusted HTML: escape every value that goes into it. */
 function layout(site: string, title: string, preview: string, body: string, note: string) {
@@ -65,13 +70,12 @@ export function registrationReceived(registration: RegistrationSummary, site: st
     ['Dates', EVENT_FACTS.meetingDates],
     ['Venue', EVENT_FACTS.venueFull],
   ];
-  const paragraph = (value: string) => `<p style="margin:0 0 16px;${TEXT}">${escape(value)}</p>`;
   const table = rows.map(([label, value]) =>
     `<tr><td style="padding:9px 14px;border-bottom:1px solid #e6dcc3;"><span style="${MUTED}">${escape(label)}</span><br><strong style="${TEXT}word-break:break-word;">${escape(value)}</strong></td></tr>`).join('');
   const body = `${paragraph(GREETING)}${paragraph(thanks)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#fffaf0;border-top:1px solid #e6dcc3;">${table}</table>
 ${paragraph(separate)}${paragraph(keep)}
-<p style="margin:4px 0 18px;"><a href="${escape(link)}" style="display:inline-block;background:#1e5b3f;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;line-height:1;padding:14px 22px;text-decoration:none;">Check your registration</a></p>`;
+${button(link, 'Check your registration')}`;
   return {
     subject: 'We have received your ISPAE 2027 registration',
     html: layout(site, title, `Your reference is ${referenceCode}.`, body, note),
@@ -79,5 +83,68 @@ ${paragraph(separate)}${paragraph(keep)}
       GREETING, thanks, rows.map(([label, value]) => `${label}: ${value}`).join('\n'), separate, keep,
       `Check your registration: ${link}`, note,
     ].join('\n\n') + '\n',
+  };
+}
+
+export type AbstractEmailKind = 'abstract_author' | 'abstract_faculty' | 'abstract_coordinator' | 'account_invited' | 'account_enrolled';
+
+/** All that an abstract email is made from. No title, text, names, remarks or codes can reach it. */
+export interface AbstractNews {
+  kind: AbstractEmailKind;
+  /** The abstract number. Null, like the next two, for an email about a faculty account. */
+  number: number | null;
+  event: AbstractEvent | null;
+  /** The status that the event led to. */
+  status: Status | null;
+}
+
+/** DRAFT wording, for the organisers to approve or change. */
+function abstractWording({ kind, number, event, status }: AbstractNews): { title: string; lines: string[] } {
+  const it = `Abstract #${number}`;
+  if (kind === 'account_invited') return { title: 'You are invited to review abstracts', lines: ['A conference coordinator has invited you to review abstracts. They will give you a one-time invitation code themselves. It is not in this email.', 'Please use the code yourself and do not pass it on. Whoever uses it signs in under your name.'] };
+  if (kind === 'account_enrolled') return { title: 'Your reviewer sign-in is ready', lines: ['A passkey has been set up for your reviewer account. Decisions made with it are recorded under your name.', 'If you did not do this yourself, tell the conference secretariat at once.'] };
+  if (kind === 'abstract_coordinator') {
+    if (event === 'submitted') return { title: `${it} is waiting for a reviewer`, lines: ['A new abstract has been submitted. Please assign it to a faculty member.'] };
+    return {
+      title: `${it} needs a new reviewer`,
+      lines: [event === 'handed back'
+        ? 'The faculty member cannot review this abstract and has handed it back. Please assign it to someone else.'
+        : 'The author has sent a revision, but the earlier reviewer is no longer active. Please assign it to someone else.'],
+    };
+  }
+  if (kind === 'abstract_faculty') {
+    if (event === 'resubmitted') return { title: `${it} has been revised`, lines: ['The author has sent a revision of an abstract that you returned. Please review it again.'] };
+    if (event === 'reopened') return { title: `${it} has been reopened`, lines: ['A coordinator has reopened your decision on this abstract. Please review it again.'] };
+    return { title: `${it} is waiting for your review`, lines: ['An abstract has been assigned to you. Please read it and record your decision on the conference website.', 'If you cannot review it, for example because of a conflict of interest, choose “Cannot review” there.'] };
+  }
+  if (event === 'submitted') return { title: 'We have received your abstract', lines: [`Thank you. Your abstract has the number #${number}. We will email you when there is a decision.`] };
+  if (event === 'resubmitted') return { title: 'We have received your revision', lines: [`Thank you. We have your revision of abstract #${number}. We will email you when there is a decision.`] };
+  if (status === 'Returned') return { title: `${it} needs changes`, lines: ['The reviewer has returned your abstract with remarks. Read them on the conference website and send your revision there.'] };
+  if (status === 'Rejected') return { title: `Decision on abstract #${number}`, lines: ['The review of your abstract is complete. It was not selected for presentation at the meeting.', 'The reviewer’s remarks are on the conference website. Thank you for sending your work.'] };
+  return {
+    title: `${it} has been accepted`,
+    lines: [`Your abstract has been accepted for ${status === 'Accepted (oral)' ? 'oral' : 'e-poster'} presentation. Any remarks from the reviewer are on the conference website.`],
+  };
+}
+
+const SIGN_IN = 'On the Abstracts page, choose Reviewer sign-in and use your passkey.';
+
+/** `site` holds the pictures. `origin` is where this person uses the portal: a passkey works on one address only. */
+export function abstractEmail(news: AbstractNews, site: string, origin: string, canReply: boolean): EmailMessage {
+  const { title, lines } = abstractWording(news);
+  const [greeting, how, label] = {
+    abstract_author: ['Dear author,', 'On the Abstracts page, choose Check status and enter your private tracking code. For your safety, the code is not in this email.', 'Open the Abstracts page'],
+    abstract_faculty: ['Dear faculty member,', `${SIGN_IN} If you have not set one up yet, choose Use invitation and enter the code from your coordinator.`, 'Open the Abstracts page'],
+    abstract_coordinator: ['Dear coordinator,', SIGN_IN, 'Open the Abstracts page'],
+    account_invited: ['Dear faculty member,', 'Once you have the code, open the Abstracts page, choose Reviewer sign-in, then Use invitation.', 'Open the Abstracts page'],
+    account_enrolled: ['Dear faculty member,', SIGN_IN, 'Open the Abstracts page'],
+  }[news.kind];
+  const link = origin + '/abstracts';
+  const note = canReply ? 'If this email is not meant for you, reply to tell us.' : 'If this email is not meant for you, you can ignore it.';
+  const paragraphs = [greeting, ...lines, how];
+  return {
+    subject: 'ISPAE 2027: ' + title,
+    html: layout(site, title, lines[0], paragraphs.map(paragraph).join('') + '\n' + button(link, label), note),
+    text: [...paragraphs, `${label}: ${link}`, note].join('\n\n') + '\n',
   };
 }

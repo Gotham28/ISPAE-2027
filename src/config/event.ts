@@ -33,11 +33,22 @@ export const EVENT_GATES: EventGates = {
   abstractGuidelinesPublished: false,
 };
 
-/**
- * Last moment for new abstracts, checked on the server, e.g. '2027-06-30T23:59:59+05:30'. Empty: no
- * deadline. Revisions of returned abstracts continue after it. Set the wording in ABSTRACT_GUIDELINES too.
- */
-export const ABSTRACT_DEADLINE_ISO: string = '';
+// Abstract dates from the organisers, 2026-12-23, in India time. The switches above close submissions whatever the
+// dates say. An empty value sets no limit. Change the wording in ABSTRACT_GUIDELINES too.
+
+/** First moment for new abstracts, checked on the server. */
+export const ABSTRACT_OPENS_ISO: string = '2027-03-01T00:00:00+05:30';
+/** Last moment for new abstracts, checked on the server. Revisions continue after it. */
+export const ABSTRACT_DEADLINE_ISO: string = '2027-08-30T23:59:59.999+05:30';
+/** Last moment for revisions, checked on the server. OPEN QUESTION: the organisers have not given one. */
+export const ABSTRACT_REVISIONS_UNTIL_ISO: string = '';
+/** Authors should have their decision by then. A reminder for coordinators; it blocks nothing. */
+export const ABSTRACT_NOTIFY_BY_ISO: string = '2027-09-30T23:59:59.999+05:30';
+
+/** Abstracts allowed for one registration. */
+export const ABSTRACTS_PER_REGISTRATION: number = 2;
+/** Whether a rejected abstract still counts towards that number. OPEN QUESTION for the organisers. */
+export const REJECTED_ABSTRACTS_COUNT: boolean = true;
 
 export const EVENT_FACTS = {
   meetingDates: '15–17 October 2027',

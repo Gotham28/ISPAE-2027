@@ -3,6 +3,8 @@ import { maxDocumentBytes } from './data/abstracts';
 
 /** The server did not say whether the change was saved. */
 class Unclear extends Error {}
+/** Someone else changed it first, or it is no longer there for this person. */
+export class OutOfDate extends Error {}
 
 export async function request<T>(action: string, data: object = {}): Promise<T> {
   const response = await fetch('/api/abstracts', {
@@ -15,11 +17,14 @@ export async function request<T>(action: string, data: object = {}): Promise<T> 
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Unclear('The abstract service is unavailable. Try again shortly.');
   }
-  const result = await response.json();
+  const result = await response.json().catch(() => {
+    throw new Unclear('The answer was cut off. Check your connection and retry.');
+  });
   if (response.status === 401) window.dispatchEvent(new Event('review-session-ended'));
   if (!response.ok) {
     const message = result.error || 'Request failed. Try again shortly.';
-    throw response.status >= 500 ? new Unclear(message) : new Error(message);
+    throw response.status >= 500 ? new Unclear(message)
+      : response.status === 409 || response.status === 404 ? new OutOfDate(message) : new Error(message);
   }
   return result;
 }
@@ -27,6 +32,7 @@ export async function request<T>(action: string, data: object = {}): Promise<T> 
 export function useRequest() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** A change may have been saved without a clear answer. Stays true until a task succeeds. */
   const [unclear, setUnclear] = useState(false);
 
   async function run(task: () => Promise<void>) {
@@ -35,8 +41,9 @@ export function useRequest() {
     setError('');
     try {
       await task();
+      setUnclear(false);
     } catch (err) {
-      setUnclear(err instanceof TypeError || err instanceof Unclear);
+      if (err instanceof TypeError || err instanceof Unclear) setUnclear(true);
       setError(err instanceof Error && !(err instanceof TypeError)
         ? err.message : 'Connection interrupted. Check your connection and retry.');
     } finally {
@@ -51,6 +58,24 @@ export function useRequest() {
 export function showOpened(element: HTMLElement | null) {
   element?.scrollIntoView({ block: 'start', behavior: 'instant' });
   element?.focus({ preventScroll: true });
+}
+
+/** For the `ref` of a question that replaces the button that asked for it. */
+export function focusHere(element: HTMLElement | null) {
+  element?.focus();
+}
+
+/**
+ * Texts not sent yet. They outlive the session, a tab change and Back, for one person, abstract and version.
+ * Kept in this page's memory only. Another person who signs in here never gets them.
+ */
+const drafts = { owner: 0, texts: new Map<string, string>() };
+export function draftsOf(owner: number) {
+  if (drafts.owner !== owner) {
+    drafts.owner = owner;
+    drafts.texts.clear();
+  }
+  return drafts.texts;
 }
 
 export const shortDate = (value: string) =>

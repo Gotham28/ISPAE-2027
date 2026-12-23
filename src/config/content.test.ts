@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Tba } from '../components/Tba';
-import { abstractCategories, abstractPortalOpen, acceptsNewAbstracts } from '../data/abstracts';
+import { abstractCategories, abstractPortalOpen, submissionSwitchOpen } from '../data/abstracts';
 import * as conference from '../data/conference';
 import * as landing from '../data/landing';
 import { EVENT_GATES } from './event';
@@ -13,7 +13,7 @@ describe('gate driven public content', () => {
     expect(landing.REGISTER_CTA_LABEL).toBe(EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates');
     expect(landing.TARIFFS.published).toBe(EVENT_GATES.tariffsPublished);
     expect(abstractPortalOpen()).toBe(EVENT_GATES.abstractPortalOpen);
-    expect(acceptsNewAbstracts(0, '')).toBe(EVENT_GATES.abstractPortalOpen && EVENT_GATES.abstractSubmissionsOpen);
+    expect(submissionSwitchOpen()).toBe(EVENT_GATES.abstractPortalOpen && EVENT_GATES.abstractSubmissionsOpen);
   });
 
   it('keeps the abstract portal and new submissions closed until the opening step', () => {

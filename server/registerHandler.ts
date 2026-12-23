@@ -57,19 +57,22 @@ const summary = 'reference_code AS "referenceCode", name, email, category, creat
 /** Registrations allowed from one connection in an hour. Hospitals and mobile networks share addresses. */
 const HOURLY_LIMIT = 20;
 
-/** Slows down anyone using the form to send many emails. Stores a keyed hash, never the address itself. */
-async function tooMany(req: IncomingMessage) {
+/**
+ * Slows down anyone using a form to send many emails. Stores a keyed hash, never the address itself.
+ * Each `form` has a count of its own. The registration form has no name.
+ */
+export async function tooMany(req: IncomingMessage, db = database(), limit = HOURLY_LIMIT, form = '') {
   const forwarded = req.headers['x-forwarded-for']; // Set by Vercel, which overwrites what a visitor sends.
   const address = String(forwarded || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
-  const client = createHmac('sha256', String(process.env.DATABASE_URL)).update(address).digest('hex');
+  const client = createHmac('sha256', String(process.env.DATABASE_URL)).update(form + address).digest('hex');
   try {
-    const result = await database().query<{ uses: number }>(`
+    const result = await db.query<{ uses: number }>(`
       INSERT INTO ispae_2027.form_use (client, hour) VALUES ($1, date_trunc('hour', now()))
       ON CONFLICT (client, hour) DO UPDATE SET uses=form_use.uses+1 RETURNING uses`, [client]);
-    return result.rows[0].uses > HOURLY_LIMIT;
+    return result.rows[0].uses > limit;
   } catch {
     // The table comes with the email queue: without it, no email is sent either.
-    console.error('Registrations could not be counted.');
+    console.error(form ? 'Form use could not be counted.' : 'Registrations could not be counted.');
     return false;
   }
 }

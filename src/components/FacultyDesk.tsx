@@ -1,22 +1,33 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import type { Decision, FacultyAbstract, FacultyRow } from '../data/abstracts';
-import { request, shortDate, showOpened, useRequest } from '../abstractClient';
+import { needsRemarks, type Decision, type FacultyAbstract, type FacultyRow } from '../data/abstracts';
+import { draftsOf, focusHere, OutOfDate, request, shortDate, showOpened, useRequest } from '../abstractClient';
 
 const choices: { decision: Decision; label: string; confirm: string }[] = [
   { decision: 'Accepted (oral)', label: 'Accept for oral', confirm: 'Accept this abstract for oral presentation?' },
   { decision: 'Accepted (e-poster)', label: 'Accept for e-poster', confirm: 'Accept this abstract for e-poster presentation?' },
   { decision: 'Returned', label: 'Return with remarks', confirm: 'Return this abstract to the author with your remarks?' },
+  { decision: 'Rejected', label: 'Reject', confirm: 'Reject this abstract? This is final for the author, who will see your remarks and cannot send a revision.' },
 ];
 
-export function FacultyDesk() {
+export function FacultyDesk({ me }: { me: number }) {
   const [rows, setRows] = useState<FacultyRow[]>();
   const [entry, setEntry] = useState<FacultyAbstract>();
-  const [remarks, setRemarks] = useState('');
-  const [reason, setReason] = useState('');
+  const drafts = draftsOf(me);
+  const [, redraw] = useState(0);
+  const key = (row: FacultyRow, name: 'remarks' | 'reason') => `${row.id} ${row.version} ${name}`;
+  const typed = (row: FacultyRow, name: 'remarks' | 'reason') => drafts.get(key(row, name)) ?? '';
+  function type(row: FacultyRow, name: 'remarks' | 'reason', text: string) {
+    if (text) drafts.set(key(row, name), text);
+    else drafts.delete(key(row, name));
+    redraw(count => count + 1);
+  }
   const [pending, setPending] = useState<Decision | 'Cannot review'>();
   const [notice, setNotice] = useState('');
   const { busy, error, run } = useRequest();
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const decisionHeading = useRef<HTMLHeadingElement>(null);
+  const wasOpen = useRef(false);
 
   async function load() {
     setRows(await request<FacultyRow[]>('list'));
@@ -27,13 +38,17 @@ export function FacultyDesk() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Back in the list, the keyboard starts at its heading.
+  useEffect(() => {
+    if (wasOpen.current && !entry) listHeading.current?.focus();
+    wasOpen.current = Boolean(entry);
+  }, [entry]);
+
   function show(id: number) {
     void run(async () => {
       setNotice('');
       const found = await request<FacultyAbstract>('open', { id });
       setPending(undefined);
-      setRemarks('');
-      setReason('');
       setEntry(found);
     });
   }
@@ -41,8 +56,20 @@ export function FacultyDesk() {
   function save(current: FacultyAbstract, decision: Decision | 'Cannot review') {
     void run(async () => {
       const target = { id: current.id, version: current.version };
-      if (decision === 'Cannot review') await request('hand-back', { ...target, reason });
-      else await request('decide', { ...target, decision, feedback: remarks });
+      try {
+        if (decision === 'Cannot review') await request('hand-back', { ...target, reason: typed(current, 'reason') });
+        else await request('decide', { ...target, decision, feedback: typed(current, 'remarks') });
+      } catch (problem) {
+        // Show what it has become, or the list if it has gone to someone else.
+        if (problem instanceof OutOfDate) {
+          await load();
+          setPending(undefined);
+          setEntry(await request<FacultyAbstract>('open', { id: current.id }).catch(() => undefined));
+        }
+        throw problem;
+      }
+      drafts.delete(key(current, 'remarks'));
+      drafts.delete(key(current, 'reason'));
       setEntry(undefined);
       setNotice(decision === 'Cannot review'
         ? `#${current.id} has gone back to the coordinators.` : `Decision saved for #${current.id} · ${decision}`);
@@ -52,8 +79,15 @@ export function FacultyDesk() {
 
   if (entry) {
     const choice = choices.find(item => item.decision === pending);
+    const remarks = typed(entry, 'remarks');
+    const button = ({ decision, label }: typeof choices[number]) => (
+      <button key={decision} className={needsRemarks(decision) ? 'btn-outline' : 'btn-lime'}
+        disabled={busy || (needsRemarks(decision) && !remarks.trim())} onClick={() => setPending(decision)}>
+        {label}
+      </button>
+    );
     return (
-      <article className="desk-entry" ref={showOpened} tabIndex={-1}>
+      <article className="desk-entry" key={entry.version} ref={showOpened} tabIndex={-1}>
         <button className="btn-outline" disabled={busy} onClick={() => setEntry(undefined)}>Back to my abstracts</button>
         <span className="pill-badge">#{entry.id} · {entry.status}</span>
         <h3>{entry.title}</h3>
@@ -66,36 +100,40 @@ export function FacultyDesk() {
         {error && <p role="alert">{error}</p>}
         {entry.status === 'With faculty' && (
           <section aria-label="Your decision">
-            <h4>Your decision</h4>
+            <h4 ref={decisionHeading} tabIndex={-1}>Your decision</h4>
             <div className="form-field">
-              <label htmlFor="remarks">Remarks for the author · Required when returning</label>
-              <textarea id="remarks" rows={5} maxLength={3000} disabled={busy} value={remarks} onChange={e => setRemarks(e.target.value)} />
+              <label htmlFor="remarks">Remarks for the author · Required when returning or rejecting</label>
+              <textarea id="remarks" rows={5} maxLength={3000} disabled={busy} value={remarks} onChange={e => type(entry, 'remarks', e.target.value)} />
             </div>
             {!pending && (
-              <div className="reg-success-actions">
-                {choices.map(item => (
-                  <button key={item.decision} className={item.decision === 'Returned' ? 'btn-outline' : 'btn-lime'}
-                    disabled={busy || (item.decision === 'Returned' && !remarks.trim())} onClick={() => setPending(item.decision)}>
-                    {item.label}
-                  </button>
-                ))}
-                <button className="btn-outline" disabled={busy} onClick={() => setPending('Cannot review')}>Cannot review</button>
-              </div>
+              <>
+                <div className="reg-success-actions">
+                  {choices.filter(item => item.decision !== 'Rejected').map(button)}
+                  <button className="btn-outline" disabled={busy} onClick={() => setPending('Cannot review')}>Cannot review</button>
+                </div>
+                <div className="desk-reject">
+                  <p>Not suitable for the meeting, even after changes?</p>
+                  {choices.filter(item => item.decision === 'Rejected').map(button)}
+                </div>
+              </>
             )}
             {pending && (
-              <div className="review-note" role="group" aria-label="Confirm">
+              <div className="review-note" role="group" aria-label="Confirm" key={pending} ref={focusHere} tabIndex={-1}>
                 <p>{choice?.confirm ?? 'Hand this abstract back to the coordinators? You will no longer see it.'}</p>
                 {!choice && (
                   <div className="form-field desk-wide">
                     <label htmlFor="reason">Reason, seen by the coordinators only · Optional</label>
-                    <input id="reason" maxLength={1000} disabled={busy} value={reason} onChange={e => setReason(e.target.value)}
+                    <input id="reason" maxLength={1000} disabled={busy} value={typed(entry, 'reason')} onChange={e => type(entry, 'reason', e.target.value)}
                       placeholder="For example, a conflict of interest" />
                   </div>
                 )}
                 <div className="reg-success-actions">
-                  <button className="btn-lime" disabled={busy || (pending === 'Returned' && !remarks.trim())}
+                  <button className="btn-lime" disabled={busy || (choice && needsRemarks(choice.decision) && !remarks.trim())}
                     onClick={() => save(entry, pending)}>{busy ? 'Saving…' : 'Confirm'}</button>
-                  <button className="btn-outline" disabled={busy} onClick={() => setPending(undefined)}>Go back</button>
+                  <button className="btn-outline" disabled={busy} onClick={() => {
+                    setPending(undefined);
+                    decisionHeading.current?.focus();
+                  }}>Go back</button>
                 </div>
               </div>
             )}
@@ -112,7 +150,8 @@ export function FacultyDesk() {
       {items.map(row => (
         <button className="session-row" key={row.id} disabled={busy} onClick={() => show(row.id)}>
           <span className="session-time">#{row.id} · {row.status}</span>
-          <span><strong>{row.title}</strong><br />{row.category}{row.status === 'With faculty' && ` · Assigned ${shortDate(row.assigned_at)}`}</span>
+          <span><strong>{row.title}</strong><br />{row.category}{row.status === 'With faculty' && ` · Assigned ${shortDate(row.assigned_at)}`}
+            {typed(row, 'remarks') && ' · Remarks not sent yet'}</span>
         </button>
       ))}
     </div>
@@ -120,7 +159,7 @@ export function FacultyDesk() {
   return (
     <>
       <div className="filter-bar">
-        <h2>My abstracts</h2>
+        <h2 ref={listHeading} tabIndex={-1}>My abstracts</h2>
         <button className="btn-outline" disabled={busy} onClick={() => void run(load)}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
       </div>
       {error && <p role="alert">{error}</p>}

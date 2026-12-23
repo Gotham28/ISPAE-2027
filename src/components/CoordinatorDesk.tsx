@@ -1,10 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import {
-  isAccepted, OVERDUE_DAYS, type AbstractEvent, type CoordinatorAbstract, type CoordinatorRow, type FacultyMember, type HistoryEntry,
+  daysToNotify, isAccepted, isFinal, notifyDate, OVERDUE_DAYS, type AbstractEvent, type AccountEvent, type CoordinatorAbstract, type CoordinatorRow, type EmailOverview,
+  type EmailProblem, type FacultyOverview, type HistoryEntry,
 } from '../data/abstracts';
-import { download, request, shortDate, showOpened, useRequest } from '../abstractClient';
+import { download, focusHere, OutOfDate, request, shortDate, showOpened, useRequest } from '../abstractClient';
 
+/** No final decision after the day by which authors should know. */
+const late = (row: CoordinatorRow) => !isFinal(row.status) && (daysToNotify() ?? 0) < 0;
 const daysWaiting = (row: CoordinatorRow) =>
   row.status === 'With faculty' && row.assigned_at ? Math.floor((Date.now() - Date.parse(row.assigned_at)) / 86400000) : 0;
 const needsPerson = (row: CoordinatorRow) => row.status === 'With faculty' && !row.assignee_active;
@@ -15,12 +18,14 @@ const views: { label: string; shows: (row: CoordinatorRow) => boolean }[] = [
   { label: 'Overdue', shows: row => daysWaiting(row) >= OVERDUE_DAYS },
   { label: 'Returned', shows: row => row.status === 'Returned' },
   { label: 'Accepted', shows: row => isAccepted(row.status) },
+  { label: 'Rejected', shows: row => row.status === 'Rejected' },
   { label: 'All', shows: () => true },
 ];
 
-const eventNames: Record<AbstractEvent, string> = {
+const eventNames: Record<AbstractEvent | AccountEvent, string> = {
+  invited: 'Invited', enrolled: 'Passkey set up', deactivated: 'Deactivated',
   imported: 'Received before assignment began', submitted: 'Submitted', resubmitted: 'Revised by the author', assigned: 'Assigned',
-  reassigned: 'Reassigned', returned: 'Returned to the author', accepted: 'Accepted', 'handed back': 'Handed back', reopened: 'Reopened',
+  reassigned: 'Reassigned', returned: 'Returned to the author', accepted: 'Accepted', rejected: 'Rejected', 'handed back': 'Handed back', reopened: 'Reopened',
 };
 
 function exportList(rows: CoordinatorRow[]) {
@@ -35,7 +40,10 @@ function exportList(rows: CoordinatorRow[]) {
     '\uFEFFID,Title,Authors,Institution,Email,Category,Preferred,Status,Faculty,Assigned,Updated\r\n' + cells.join('\r\n'));
 }
 
-function FacultyPanel({ people, reload }: { people: FacultyMember[]; reload: () => Promise<void> }) {
+const dateAndTime = (value: string) =>
+  new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function FacultyPanel({ faculty: { people, log, elsewhere }, reload }: { faculty: FacultyOverview; reload: () => Promise<void> }) {
   const [invited, setInvited] = useState<{ name: string; invite: string }>();
   const [leaving, setLeaving] = useState<number>();
   const { busy, error, run } = useRequest();
@@ -74,8 +82,11 @@ function FacultyPanel({ people, reload }: { people: FacultyMember[]; reload: () 
         <div className="review-note" role="status">
           <p>Invitation for <strong>{invited.name}</strong>. Send it privately. It works once, for 7 days, and is shown only now.</p>
           <code>{invited.invite}</code>
-          <p>They open the Abstracts page, choose Reviewer sign-in, then Use invitation.</p>
+          <p>They open the Abstracts page, choose Reviewer sign-in, then Use invitation. An email tells them to expect the code from you, and another tells them when it is used.</p>
         </div>
+      )}
+      {elsewhere > 0 && (
+        <p className="desk-late">{elsewhere} active {elsewhere === 1 ? 'account belongs' : 'accounts belong'} to an earlier address of this website and cannot sign in here. Invite those people again. The organiser’s command line lists them.</p>
       )}
       <h3>Faculty ({people.filter(p => p.active).length} active)</h3>
       {!people.length && <p>No faculty yet.</p>}
@@ -91,7 +102,7 @@ function FacultyPanel({ people, reload }: { people: FacultyMember[]; reload: () 
                 <p>{person.email} · {state} · {person.open} waiting</p>
               </div>
               {person.active && (leaving === person.id ? (
-                <div className="desk-confirm">
+                <div className="desk-confirm" ref={focusHere} tabIndex={-1}>
                   <p>End access now?{person.open > 0 && ` Reassign the ${person.open} waiting afterwards.`}</p>
                   <div className="reg-success-actions">
                     <button className="btn-lime" disabled={busy} onClick={() => void run(async () => {
@@ -107,6 +118,75 @@ function FacultyPanel({ people, reload }: { people: FacultyMember[]; reload: () 
             </li>
           );
         })}
+      </ul>
+      <details className="desk-history">
+        <summary>Account log ({log.length})</summary>
+        <ol>
+          {log.map(item => (
+            <li key={item.id}>
+              <p><strong>{item.person} · {eventNames[item.event]}</strong>{item.role === 'coordinator' && ' · Coordinator'}
+                <br />{dateAndTime(item.created_at)} · {item.event === 'enrolled' ? 'with the invitation code' : `by ${item.actor ?? 'the organiser’s command line'}`}</p>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </>
+  );
+}
+
+const emailStates: Record<EmailProblem['state'], string> = {
+  failed: 'Not sent', check: 'May have arrived', retrying: 'Not sent yet, tries again by itself', missing: 'Could not be prepared, so nobody was emailed',
+};
+
+/** "#12", or the account it is about. */
+const about = (email: EmailProblem) => email.number === null ? 'a faculty account' : '#' + email.number;
+const needAttention = (emails: EmailOverview) => emails.problems.filter(email => email.state !== 'retrying').length;
+
+function EmailPanel({ emails: { on, limit, waiting, since, problems }, reload }: { emails: EmailOverview; reload: () => Promise<void> }) {
+  const [asking, setAsking] = useState<string>();
+  const [notice, setNotice] = useState('');
+  const { busy, error, run } = useRequest();
+
+  function resend(email: EmailProblem) {
+    void run(async () => {
+      setNotice('');
+      await request('resend', { id: Number(email.id), second_copy: email.state === 'check',
+        missing: email.state === 'missing' ? (email.number === null ? 'account' : 'abstract') : undefined });
+      setAsking(undefined);
+      setNotice(`The email about ${about(email)} is waiting to go out. If it fails, it comes back to this list.`);
+      await reload();
+    });
+  }
+
+  return (
+    <>
+      <p>Emails about abstracts and faculty accounts that did not go out, or may not have. Every submission, assignment and decision is saved all the same.</p>
+      {!on && <p className="desk-late">Email is not set up on this website yet. Nothing goes out until it is.</p>}
+      <p>{waiting && since ? `${waiting} waiting to go out, the oldest since ${dateAndTime(since)}. They go out by themselves, at most ${limit} a day: authors first, then faculty, then coordinators.`
+        : 'No email is waiting to go out.'}</p>
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {!problems.length && <p>No email needs attention.</p>}
+      <ul className="desk-people">
+        {problems.map(email => (
+          <li key={email.state + email.event + email.id}>
+            <div>
+              <strong>{about(email)} · {eventNames[email.event]}</strong>
+              <p>{email.recipient && `To ${email.to_author ? 'the author, ' : ''}${email.recipient} · `}{shortDate(email.created_at)}</p>
+              <p className={email.state === 'retrying' ? undefined : 'desk-late'}>{emailStates[email.state]}{email.reason && ` (${email.reason})`}</p>
+            </div>
+            {(email.state === 'failed' || email.state === 'missing') && <button className="btn-outline" disabled={busy} onClick={() => resend(email)}>Send again</button>}
+            {email.state === 'check' && (asking === email.id ? (
+              <div className="desk-confirm" ref={focusHere} tabIndex={-1}>
+                <p>This email may have arrived already. Sending again can give the person a second copy.</p>
+                <div className="reg-success-actions">
+                  <button className="btn-lime" disabled={busy} onClick={() => resend(email)}>Send anyway</button>
+                  <button className="btn-outline" disabled={busy} onClick={() => setAsking(undefined)}>Go back</button>
+                </div>
+              </div>
+            ) : <button className="btn-outline" disabled={busy} onClick={() => setAsking(email.id)}>Send again</button>)}
+          </li>
+        ))}
       </ul>
     </>
   );
@@ -149,17 +229,24 @@ function History({ entries, busy, getDocument }: {
 
 export function CoordinatorDesk() {
   const [rows, setRows] = useState<CoordinatorRow[]>();
-  const [people, setPeople] = useState<FacultyMember[]>([]);
+  const [faculty, setFaculty] = useState<FacultyOverview>({ people: [], log: [], elsewhere: 0 });
+  const { people } = faculty;
+  const [emails, setEmails] = useState<EmailOverview>({ on: true, limit: 0, waiting: 0, since: null, problems: [] });
   const [entry, setEntry] = useState<CoordinatorAbstract>();
   const [view, setView] = useState('To assign');
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
   const { busy, error, run } = useRequest();
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const wasOpen = useRef(false);
 
   async function load() {
-    const [list, faculty] = await Promise.all([request<CoordinatorRow[]>('list'), request<FacultyMember[]>('faculty')]);
+    const [list, accounts, mail] = await Promise.all([
+      request<CoordinatorRow[]>('list'), request<FacultyOverview>('faculty'), request<EmailOverview>('emails'),
+    ]);
     setRows(list);
-    setPeople(faculty);
+    setFaculty(accounts);
+    setEmails(mail);
   }
   useEffect(() => {
     void run(load);
@@ -167,9 +254,23 @@ export function CoordinatorDesk() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function save(action: string, data: object, message: string) {
+  // Back in the list, the keyboard starts at its heading.
+  useEffect(() => {
+    if (wasOpen.current && !entry) listHeading.current?.focus();
+    wasOpen.current = Boolean(entry);
+  }, [entry]);
+
+  function save(action: string, data: { id: number; version: number; faculty?: number; reason?: unknown }, message: string) {
     void run(async () => {
-      await request(action, data);
+      try {
+        await request(action, data);
+      } catch (problem) {
+        if (problem instanceof OutOfDate) {
+          await load();
+          setEntry(await request<CoordinatorAbstract>('open', { id: data.id }).catch(() => undefined));
+        }
+        throw problem;
+      }
       setEntry(undefined);
       setNotice(message);
       await load();
@@ -181,13 +282,13 @@ export function CoordinatorDesk() {
   if (entry) {
     const target = { id: entry.id, version: entry.version };
     const assigned = entry.status === 'With faculty';
-    const available = people.filter(p => p.active && !(assigned && p.id === entry.assignee_id));
+    const available = people.filter(p => p.active && !(assigned && p.id === entry.assignee_id) && p.email.toLowerCase() !== entry.email.toLowerCase());
     const getDocument = (format: string, sentWith?: number) => void run(async () => {
       const data = await request<{ document: string }>('download', { ...target, sent_with: sentWith });
       download(`ISPAE-${entry.id}${sentWith ? '-v' + sentWith : ''}.${format}`, Uint8Array.from(atob(data.document), char => char.charCodeAt(0)));
     });
     return (
-      <article className="desk-entry" ref={showOpened} tabIndex={-1}>
+      <article className="desk-entry" key={entry.version} ref={showOpened} tabIndex={-1}>
         <button className="btn-outline" disabled={busy} onClick={() => setEntry(undefined)}>Back to the list</button>
         <span className="pill-badge">#{entry.id} · {entry.status}</span>
         <h3>{entry.title}</h3>
@@ -197,7 +298,7 @@ export function CoordinatorDesk() {
           <div><dt>Email</dt><dd>{entry.email}</dd></div>
           <div><dt>Category</dt><dd>{entry.category || 'Not given'}</dd></div>
           <div><dt>Author prefers</dt><dd>{entry.preferred_format || 'Not given'}</dd></div>
-          {entry.assignee_name && <div><dt>Faculty</dt><dd>{entry.assignee_name}{!entry.assignee_active && ' (deactivated)'}</dd></div>}
+          {entry.assignee_name && <div><dt>Faculty</dt><dd>{entry.assignee_name}{!entry.assignee_active && ' (cannot sign in any more)'}</dd></div>}
         </dl>
         <p className="desk-text">{entry.body}</p>
         {entry.format && (
@@ -216,7 +317,7 @@ export function CoordinatorDesk() {
             save(assigned ? 'reassign' : 'assign', { ...target, faculty }, `#${entry.id} is now with ${name}.`);
           }}>
             <h4>{assigned ? 'Give to someone else' : 'Assign to faculty'}</h4>
-            <p className="review-note">Faculty see the title and text, but no author, institution, email or attachment. Check that the title and text do not name the authors or their hospital.</p>
+            <p className="review-note">Faculty see the title and text, but no author, institution, email or attachment. Check that the title and text do not name the authors or their hospital. If the abstract is returned, the author’s revision goes straight back to the same person. The author is asked not to add such details, but nobody checks this first.</p>
             <div className="form-field">
               <label htmlFor="faculty">Faculty member</label>
               <select id="faculty" name="faculty" required defaultValue="" disabled={busy}>
@@ -227,10 +328,10 @@ export function CoordinatorDesk() {
             <button className="btn-lime" disabled={busy || !available.length}>{busy ? 'Saving…' : assigned ? 'Reassign' : 'Assign'}</button>
           </form>
         )}
-        {isAccepted(entry.status) && (
+        {isFinal(entry.status) && (
           <form onSubmit={event => {
             event.preventDefault();
-            save('reopen', { ...target, reason: new FormData(event.currentTarget).get('reason') }, `#${entry.id} is open again with ${entry.assignee_name}.`);
+            save('reopen', { ...target, reason: new FormData(event.currentTarget).get('reason') }, `#${entry.id} is open again${entry.assignee_name ? ` with ${entry.assignee_name}` : ' and needs a faculty member'}.`);
           }}>
             <h4>Reopen the decision</h4>
             <div className="form-field">
@@ -246,25 +347,35 @@ export function CoordinatorDesk() {
   }
 
   const shows = views.find(item => item.label === view)?.shows;
+  const left = daysToNotify();
+  const undecided = rows.filter(row => !isFinal(row.status)).length;
   const search = query.trim().toLowerCase();
   const visible = rows.filter(row => shows?.(row) && [row.title, row.authors, row.institution, row.assignee_name ?? '', String(row.id)]
     .some(value => value.toLowerCase().includes(search)));
   return (
     <>
       <div className="filter-bar">
-        <h2>{view === 'Faculty' ? 'Faculty' : 'Abstracts'}</h2>
+        <h2 ref={listHeading} tabIndex={-1}>{view === 'Faculty' || view === 'Emails' ? view : 'Abstracts'}</h2>
         <button className="btn-outline" disabled={busy} onClick={() => void run(load)}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
       </div>
       <div className="segmented-pills" role="group" aria-label="Show">
         {[...views.map(item => ({ label: item.label, count: rows.filter(item.shows).length })),
-          { label: 'Faculty', count: people.filter(p => p.active).length }].map(({ label, count }) => (
+          { label: 'Faculty', count: people.filter(p => p.active).length },
+          { label: 'Emails', count: needAttention(emails) }].map(({ label, count }) => (
           <button key={label} aria-pressed={view === label} className={`seg-pill ${view === label ? 'is-active' : ''}`}
-            onClick={() => { setView(label); setNotice(''); }}>{label} ({count})</button>
+            onClick={() => { setView(label); setNotice(''); }}>{label} ({count}){label === 'Emails' && emails.waiting > 0 && ` · ${emails.waiting} waiting`}</button>
         ))}
       </div>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {view === 'Faculty' ? <FacultyPanel people={people} reload={load} /> : (
+      {left !== null && undecided > 0 && (
+        <p className={left < 0 ? 'desk-late' : 'desk-quiet'}>
+          {undecided} {undecided === 1 ? 'abstract has' : 'abstracts have'} no final decision. Authors {left < 0 ? 'were' : 'are'} to be told by {notifyDate()}:{' '}
+          {left < 0 ? 'that date has passed' : left === 0 ? 'today' : left === 1 ? '1 day left' : `${left} days left`}.
+        </p>
+      )}
+      {view === 'Faculty' ? <FacultyPanel faculty={faculty} reload={load} />
+        : view === 'Emails' ? <EmailPanel emails={emails} reload={load} /> : (
         <>
           <div className="filter-bar">
             <div className="form-field desk-search">
@@ -284,12 +395,12 @@ export function CoordinatorDesk() {
                   setNotice('');
                   setEntry(await request<CoordinatorAbstract>('open', { id: row.id }));
                 })}>
-                  <span className="session-time">#{row.id} · {row.status}</span>
+                  <span className="session-time">#{row.id} · {row.status}{late(row) && <span className="desk-late"> · Late</span>}</span>
                   <span>
                     <strong>{row.title}</strong><br />{row.authors}
                     {row.status === 'With faculty' && (
                       <><br /><span className={needsPerson(row) || days >= OVERDUE_DAYS ? 'desk-late' : 'desk-quiet'}>
-                        {needsPerson(row) ? `${row.assignee_name} was deactivated. Choose someone else.`
+                        {needsPerson(row) ? `${row.assignee_name} cannot sign in any more. Choose someone else.`
                           : `${row.assignee_name} · ${days === 0 ? 'since today' : days === 1 ? '1 day' : days + ' days'}${days >= OVERDUE_DAYS ? ', overdue' : ''}`}
                       </span></>
                     )}
