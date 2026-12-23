@@ -84,7 +84,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'registration-abstracts',
     question: 'When can I submit an abstract?',
     answer:
-      'Abstract submission will open when the scientific committee publishes the guidelines and dates. They will be announced on the Abstracts page.',
+      'See the Abstracts page for submission dates, guidelines and presenter registration deadlines.',
   },
   {
     id: 'accommodation-guide',

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 520" fill="none" stroke="#956122" stroke-width="1" stroke-linecap="round">
+<defs>
+ <g id="leaf"><path d="M0 0Q-21-28 7-64Q23-19 0 0ZM0 0Q-2-32 7-62M0-12L-7-25M1-23L-6-37M2-34L-2-43M1-18L11-33M2-30L12-45M4-42L10-50"/></g>
+ <g id="sprig"><path d="M0 0Q-15-105 35-175"/><use href="#leaf" transform="translate(-1 -12) rotate(-52)"/><use href="#leaf" transform="translate(-2 -35) rotate(37)"/><use href="#leaf" transform="translate(1 -63) rotate(-40)"/><use href="#leaf" transform="translate(5 -87) rotate(48)"/><use href="#leaf" transform="translate(13 -114) rotate(-30) scale(.8)"/><use href="#leaf" transform="translate(22 -141) rotate(52) scale(.7)"/></g>
+ <g id="lotus"><path d="M0 0Q-31-24 0-61Q31-24 0 0ZM0 0Q-33-5-36-45Q-21-39-13-30M0 0Q33-5 36-45Q21-39 13-30M0 0Q-35 9-55-23L-30-20M0 0Q35 9 55-23L30-20M0 0V-52M0-8Q-20-26-2-53M0-8Q20-26 2-53"/></g>
+</defs>
+<use href="#sprig" transform="translate(40 510) rotate(-10)"/>
+<use href="#sprig" transform="translate(96 526) scale(.68)"/>
+<path d="M51 519Q63 438 30 375T27 300"/>
+<use href="#lotus" transform="translate(27 302) rotate(24) scale(.84)"/>
+<use href="#lotus" transform="translate(56 3) rotate(158) scale(1.15)"/>
+<use href="#sprig" transform="translate(10 0) rotate(146) scale(.75)"/>
+</svg>

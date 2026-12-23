@@ -166,7 +166,14 @@
   background: var(--foreground);
   color: var(--ks-cream);
 }
-.abs-deadline strong { font: 600 26px var(--font-display); color: var(--ks-gold-bright); }
+.abs-milestones { width: 100%; margin-bottom: 18px; border-collapse: collapse; text-align: left; line-height: 1.45; }
+.abs-milestones caption { text-align: left; color: var(--foreground); font: 600 25px/1.2 var(--font-display); margin-bottom: 12px; }
+.abs-milestones th, .abs-milestones td { padding: 12px clamp(6px, 1.5vw, 18px); }
+.abs-milestones tr:nth-child(odd) { background: #dca53b1a; }
+.abs-milestones td { text-align: right; color: var(--coral); font-weight: 600; text-wrap: balance; }
+.abs-criteria { list-style: disc; margin: 14px 0 22px; padding-left: 24px; line-height: 1.8; }
+.abs-criteria li::marker { color: var(--coral); }
+.abs-withdraw { color: var(--coral); text-decoration: underline; overflow-wrap: anywhere; }
 .abs-limit {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

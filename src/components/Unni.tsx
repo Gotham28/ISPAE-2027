@@ -46,6 +46,7 @@ export function Unni({ mood = 'awake' }: { mood?: 'awake' | 'sleepy' | 'sailing'
       <use href={'#' + uid} clipPath={`url(#${uid}ear)`} className="unni-ear" />
       <use href={'#' + uid} clipPath={`url(#${uid}hand)`} className="unni-hand" />
       <use href={'#' + uid} clipPath={`url(#${uid}base)`} />
+      <path className="unni-lip" d="M298 269 Q319 282 340 280 Q322 296 298 269" fill="#e4c9c1" stroke="#352123" strokeWidth="3" />
       {[[270,241,1],[345,219,.78]].map(([x,y,size],i) =>
         <g key={i} transform={`translate(${x} ${y}) scale(${size}) rotate(-18)`}>
           <path d="M-23 12C-28 -30 26 -30 22 14Q-1 9 -23 12" stroke="#211418" strokeWidth="4" fill="white" />

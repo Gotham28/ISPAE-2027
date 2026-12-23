@@ -59,14 +59,6 @@ body:has(.has-intro, .ms-scene.is-open, .reg-form-body :focus, .reg-form-card :f
   .site-motion-resumed .footer-guide:hover img { animation: unni-bow .9s ease; }
 }
 main:has(.unni-guide) .unni-guide { min-height: 44px; }
-dialog.unni-panel { width: min(450px,94vw); padding: 28px; }
-dialog.unni-panel[open] { display: block; }
-.unni-welcome { display: flex; align-items: center; gap: 14px; padding-right: 24px; }
-.unni-welcome .unni-art { width: 96px; flex: none; }
-.unni-welcome #unni-title { padding: 0; font-size: clamp(25px, 7vw, 34px); }
-.unni-welcome p { font-size: 15px; line-height: 1.45; margin: 6px 0 0; }
-.unni-panel .travel-options { margin: 22px auto 16px; }
-.unni-panel .travel-options button { padding-inline: 18px; }
 .unni-links { display: grid; gap: 4px; }
 .unni-links button {
   display: flex; align-items: center; gap: 14px; text-align: left; color: var(--foreground);
@@ -88,12 +80,7 @@ dialog.unni-panel[open] { display: block; }
   .unni-launch { width: 62px; right: 10px; }
   .unni-launch span { font-size: 11px; }
   .unni-launch ~ .plan-launch { right: 80px; min-height: 38px; padding: 8px 12px; font-size: 13px; }
-  dialog.unni-panel { padding: 20px 15px; }
-  .unni-welcome .unni-art { width: 66px; }
-  .unni-welcome p { font-size: 13px; }
-  .unni-welcome { gap: 8px; padding-right: 32px; }
-  .unni-panel .plan-close { top: 6px; right: 6px; }
-  .unni-panel .travel-options { margin: 16px auto 10px; }
+
 }
 @keyframes unni-breathe { 50% { transform: scale(1.012, .982); } }
 @keyframes unni-blink { 0%,44%,47%,91%,94%,100% { opacity: 0; } 45%,46%,92%,93% { opacity: 1; } }
@@ -140,15 +127,140 @@ dialog.unni-panel[open] { display: block; }
 }
 @media print { .unni-launch, .unni-panel { display: none !important; } }
 
-.unni-panel .travel-options button { padding-inline: clamp(7px, 2.6vw, 15px); }
-.unni-voice { color: #113c2f; font-size: .96rem; line-height: 1.5; }
-.unni-voice [role=status] { margin-block: 14px; font-weight: 600; }
-.voice-log:not(:empty) { margin-top: 14px; padding: 12px; background: #fffdf7; border-radius: 14px; max-height: 24dvh; overflow-y: auto; overflow-wrap: anywhere; }
-.voice-log p + p { margin-top: 10px; }
-.voice-log strong { color: #832822; margin-right: 5px; }
-.voice-buttons, .unni-voice form { display: flex; gap: 10px; margin-top: 12px; }
-.unni-voice button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: #113c2f; color: #fffaf0; padding: 10px 14px; border-radius: 12px; min-height: 46px; font-weight: 600; }
-.voice-buttons button { flex: 1; }
-.unni-voice .voice-end { background: #82261e; }
-.unni-voice input { min-width: 0; flex: 1; border-radius: 12px; border: 1px solid #bc9857; padding: 10px; font-size: 16px; }
-.unni-voice button:disabled { opacity: .55; }
+/* The roll and paper share a travel distance so their edges stay together. */
+dialog.trip-dialog.unni-panel {
+  --spine: clamp(17px, 5vw, 40px);
+  --rail: 23%;
+  width: min(690px,94vw);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #173f32;
+  isolation: isolate;
+}
+dialog.unni-panel::backdrop { background: #20170866; backdrop-filter: blur(3px); }
+.scroll-paper {
+  position: absolute; inset: 0 0 0 2%; border-radius: 6px 13px 9px 6px;
+  background: url('./scroll-grain.svg'), radial-gradient(ellipse at 52% 46%,#fffbec 30%,#f6e4c1 76%,#d3a66c);
+  background-blend-mode: multiply, normal;
+  box-shadow: inset 0 0 8px #8948006b,inset 0 0 30px #be7c2145,0 14px 40px #26130247;
+}
+.scroll-paper::before,.scroll-paper::after {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 24%; background: url('./scroll-garden.svg') left bottom / 100% 100% no-repeat; opacity: .38;
+}
+.scroll-paper::after { left: auto; right: 0; transform: scaleX(-1); opacity: .17; }
+.scroll-roller {
+  z-index: 3; pointer-events: none; position: absolute; left: 0; width: var(--spine); top: -1%; height: 102%; border-radius: 42% / 2%;
+  background: url('./scroll-grain.svg'),linear-gradient(90deg,#97602f,#dbad71 9%,#ffe9b9 32%,#fff2ce 46%,#dfb880 78%,#885127);
+  box-shadow: 9px 6px 13px #53240557, inset 0 3px 4px #fff3c1,inset 0 -5px 5px #8346137a;
+}
+.scroll-roller::before,.scroll-roller::after {
+  content: ''; position: absolute; width: 78%; height: 25px; bottom: 99%; left: 11%;
+  background: radial-gradient(ellipse at 38% 35%,#f9cc83, #915322 35%, #4b240c 67%);
+  clip-path: polygon(50% 0,65% 20%,65% 32%,85% 42%,90% 61%,69% 81%,100% 90%,100% 100%,0 100%,0 90%,31% 81%,10% 61%,15% 42%,35% 32%,35% 20%);
+}
+.scroll-roller::after { bottom: auto; top: 99%; transform: scaleY(-1); }
+.scroll-content {
+  position: relative; margin-left: var(--rail); margin-right: 3%; padding: 18px 0 14px;
+  max-height: min(82dvh,780px); overflow: auto; scrollbar-width: thin; overscroll-behavior: contain;
+}
+.scroll-friend { position: absolute; width: 112px; right: 21px; top: -76px; z-index: 2; pointer-events: none; }
+.scroll-friend .unni-art { transform: scaleX(-1); transform-origin: 50% 65%; animation: none; }
+.unni-panel .plan-close { top: 10px; right: 5px; background: #fffaebad; color: #67361c; border: none; width: 40px; height: 40px; z-index: 4; }
+.unni-panel .unni-welcome { display: block; padding: 0 78px 0 0; text-align: center; }
+.unni-panel #unni-title { font: 700 clamp(30px,5vw,41px)/1.1 var(--font-display); color: #7c3022; }
+.unni-panel .unni-welcome p { margin: 3px 0; font-size: 14px; color: #573e2a; }
+.unni-panel .travel-options {
+  display: flex; align-items: center; justify-content: center; margin: 10px auto 12px; gap: 3px;
+  background: transparent; padding: 0; box-shadow: none; border: none;
+}
+.unni-panel .travel-options button { color: #604021; padding: 7px 13px; font-size: 14px; border-radius: 30px; min-height: 34px; }
+.unni-panel .travel-options button[aria-pressed="true"] { background: #174637; color: #fff5da; }
+.unni-voice {
+  background: #fffbefab; box-shadow: 0 3px 14px #7a4c1819; border-radius: 16px; display: flex; flex-direction: column;
+  gap: 10px; padding: 15px; min-height: clamp(260px,41dvh,385px); font-size: 15px;
+}
+.voice-log { min-height: 65px; max-height: min(32dvh,300px); overflow: auto; scrollbar-width: thin; padding: 4px 5px 7px; margin-bottom: auto; }
+.unni-panel .voice-log p {
+  width: fit-content; max-width: 86%; background: #fffdf5; color: #27392c; padding: 11px 15px;
+  margin: 0 0 10px; box-shadow: 0 2px 6px #673b1021; border-radius: 2px 16px 16px 16px;
+  overflow-wrap: anywhere; white-space: pre-line;
+}
+.voice-log strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.unni-panel .voice-log [data-speaker="You"] { margin-left: auto; border-radius: 16px 2px 16px 16px; color: #fffaf0; background: #174938; }
+.unni-topics { display: flex; flex-wrap: wrap; gap: 7px; width: min(100%,345px); }
+.unni-topics button { font-size: 14px; min-height: 38px; padding: 7px 12px; border-radius: 22px; color: #513419; border: 1px solid #bc955d; background: #fff7e3; }
+.unni-topics button:hover { background: #f6dfaa; }
+.voice-controls, .voice-controls form,.voice-buttons { display: flex; align-items: center; gap: 8px; }
+.voice-controls { flex-direction: row-reverse; }
+.voice-controls form { flex: 1; min-width: 0; background: #fffdf6; border-radius: 16px; box-shadow: 0 1px 7px #68330c26; }
+.voice-controls form:focus-within { outline: 2px solid #ae7a34; }
+.voice-controls input { background: transparent; flex: 1; min-width: 0; border: 0; padding: 12px 0 12px 13px; outline: none; color: #123d30; font-size: 16px; }
+.voice-controls button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #154232; }
+.voice-buttons button { color: #fdd991; background: #143e31; box-shadow: 0 3px 7px #79441942; }
+.voice-buttons .voice-end { color: #fff; background: #85271f; }
+.voice-controls button:disabled { opacity: .52; }
+.unni-voice small,.unni-voice [role=status] { font-size: 12px; line-height: 1.4; color: #644d36; }
+.unni-voice [role=status] { font-size: 14px; color: #744016; }
+.unni-voice [role=status]:empty { display: none; }
+.unni-waveform { display: flex; align-items: center; justify-content: center; gap: 2px; height: 36px; }
+.unni-waveform i { background: #ad751e; width: 1%; max-width: 4px; border-radius: 5px; height: 3px; transition: height .09s; }
+.unni-typing i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin: 0 2px; background: #b78034; }
+.unni-lip,.scroll-stars { display: none; }
+@media (max-width: 660px) {
+  dialog.trip-dialog.unni-panel { --rail: 9%; }
+  .scroll-friend { width: 80px; top: -54px; right: 23px; }
+  .unni-panel .unni-welcome { padding: 0 38px 0 0; }
+  .unni-panel .travel-options button { padding-inline: 8px; font-size: 13px; }
+  .unni-voice { padding: 10px; }
+  .unni-topics button { font-size: 13px; padding-inline: 8px; }
+  .scroll-content { max-height: calc(100dvh - 120px); }
+  .voice-controls,.voice-controls form,.voice-buttons { gap: 3px; }
+}
+@media (max-height: 680px) {
+  .scroll-friend { width: 68px; top: -41px; right: 35px; }
+  .scroll-content { max-height: calc(100dvh - 90px); padding-top: 10px; }
+  .voice-log { max-height: 23dvh; }
+}
+@keyframes parchment { from { clip-path: inset(-8% 0 -8% 95%); } to { clip-path: inset(-8% -6% -8% -6%); } }
+@keyframes spindle { from { left: calc(100% - var(--spine)); transform: rotate(4deg); } to { left: 0; transform: rotate(0); } }
+@keyframes furl { to { clip-path: inset(-8% 0 -8% 95%); } }
+@keyframes return-spindle { to { left: calc(100% - var(--spine)); } }
+@keyframes fade-ink { to { opacity: 0; } }
+@keyframes reveal-ink { from { opacity: 0; translate: 0 7px; } to { opacity: 1; translate: none; } }
+@keyframes gold-dust { 0%,100% { opacity: 0; } 40% { opacity: 1; scale: 1.6; } 100% { translate: 0 -45px; } }
+@keyframes ponder { 50% { translate: 0 -4px; rotate: -5deg; } }
+@keyframes say { 50% { opacity: 1; } }
+@keyframes peek { from { transform: translate(20px,70px) scale(.4); opacity: 0; } 70% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.site-motion-paused) dialog.unni-panel[open] { animation: none; }
+  :root:not(.site-motion-paused) .unni-panel[open] {
+    --unroll: .84s cubic-bezier(.22,.7,.25,1) both;
+    & .scroll-paper { animation: parchment var(--unroll); }
+    & .scroll-roller { animation: spindle var(--unroll); }
+    & .scroll-content, & .plan-close { animation: reveal-ink .4s .49s both; }
+    & .scroll-friend { animation: peek .65s ease-out both; }
+    & .scroll-stars { display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+    & .scroll-stars i { position: absolute; width: 5px; height: 5px; background: #fff8bc; border-radius: 50%; box-shadow: 0 0 6px 2px #ffcc49; animation: gold-dust .56s both; }
+    &[data-rolling] { pointer-events: none; }
+    &[data-rolling] .scroll-paper { animation: furl .31s ease-in both; }
+    &[data-rolling] .scroll-roller { animation: return-spindle .31s ease-in both; }
+    &[data-rolling] :is(.scroll-content,.plan-close,.scroll-friend) { animation: fade-ink .15s both; }
+    & .voice-log p { animation: reveal-ink .32s ease-out both; }
+    & .unni-typing i { animation: ponder .75s ease-in-out infinite; }
+    & .unni-typing i:nth-child(2) { animation-delay: .12s; }
+    & .unni-typing i:nth-child(3) { animation-delay: .24s; }
+    & .unni-topics button, & .voice-controls button { transition: scale .2s,background .2s; }
+    & button:active { scale: .96; }
+    &:has([data-reaction="thinking"]) .scroll-friend .unni-art { animation: ponder 1.7s infinite; }
+    &:has([data-reaction="listening"]) .scroll-friend .unni-art { rotate: 7deg; }
+    &:has([data-reaction="listening"]) .unni-ear { animation-duration: 1.3s; }
+    &:has([data-reaction="speaking"]) .unni-lip { display: block; animation: say .26s infinite; opacity: 0; }
+    &:has([data-reaction="speaking"]) .scroll-friend .unni-art { animation: unni-bow 1s infinite; }
+    &:has([data-reaction="happy"]) .scroll-friend .unni-art { animation: unni-happy .75s ease; }
+  }
+}

@@ -102,6 +102,17 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   const panel = useRef<HTMLDialogElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const [tab, setTab] = useState<'guide' | 'voice' | 'passport'>('guide');
+  function dismiss() {
+    const node = panel.current;
+    if (!node || node.hasAttribute('data-rolling')) return;
+    if (paused || matchMedia('(prefers-reduced-motion: reduce)').matches) return node.close();
+    node.dispatchEvent(new Event('unni-dismiss'));
+    node.setAttribute('data-rolling', '');
+    window.setTimeout(() => {
+      node.close();
+      node.removeAttribute('data-rolling');
+    }, 310);
+  }
   const [earned, setEarned] = useState(loadStamps);
   const [temporary, setTemporary] = useState(false);
   const [mood, setMood] = useState<'awake' | 'happy' | 'sleepy' | 'sailing'>('awake');
@@ -193,11 +204,16 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
       <Unni mood={mood} />
       <span>{mood === 'happy' && !paused ? 'Saved!' : 'Ask Unni'}</span>
     </button>
-    <dialog ref={panel} onClose={() => setTab('guide')} className="trip-dialog unni-panel" aria-labelledby="unni-title" data-lenis-prevent="">
-      <button className="plan-close" type="button" aria-label="Close guide" onClick={() => panel.current?.close()}><X /></button>
+    <dialog ref={panel} onCancel={event => { event.preventDefault(); dismiss(); }} onClose={() => setTab('guide')} className="trip-dialog unni-panel" aria-labelledby="unni-title" data-lenis-prevent="">
+      <div className="scroll-paper" aria-hidden="true" />
+      <div className="scroll-roller" aria-hidden="true" />
+      <div className="scroll-stars" aria-hidden="true">{Array.from({length: 12}, (_, i) => <i key={i} style={{left: (i * 8 + 4) + '%', top: (47 + 33 * Math.sin(i * .55)) + '%', animationDelay: (11-i)*38+'ms'}} />)}</div>
+      <div className="scroll-friend"><Unni mood="happy" /></div>
+      <button className="plan-close" type="button" aria-label="Close guide" onClick={dismiss}><X /></button>
+      <div className="scroll-content">
       <div className="unni-welcome">
-        <Unni mood="happy" />
-        <div><h2 id="unni-title">Namaskaram!</h2><p>{hints[view]}</p></div>
+        <h2 id="unni-title">Namaskaram!</h2>
+        <p>{tab === 'voice' ? "I'm Unni, your ISPAE 2027 AI assistant." : hints[view]}</p>
       </div>
       <div className="travel-options" role="group" aria-label="Unni’s guide">
         <button type="button" aria-pressed={tab === 'voice'} onClick={() => setTab('voice')}>Chat</button>
@@ -214,6 +230,7 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
             <Bookmark /> My plan <ArrowRight />
           </button>
         </div>}
+      </div>
     </dialog>
   </>;
 }

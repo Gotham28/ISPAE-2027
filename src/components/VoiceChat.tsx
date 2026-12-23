@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, PhoneOff, Send } from 'lucide-react';
 
+import { useMotionPaused } from './MotionToggle';
+
 type Line = { id: string; speaker: string; text: string };
 type Call = {
   peer: RTCPeerConnection;
@@ -8,6 +10,8 @@ type Call = {
   abort: AbortController;
   mic?: MediaStream;
   timer?: number;
+  meter?: AudioContext;
+  frame?: number;
 };
 
 export function VoiceChat() {
@@ -21,6 +25,9 @@ export function VoiceChat() {
   const [lines, setLines] = useState<Line[]>([]);
   const [text, setText] = useState('');
 
+  const paused = useMotionPaused();
+  const wave = useRef<HTMLDivElement>(null);
+  const [activity, setActivity] = useState<'listening' | 'thinking' | 'speaking' | 'happy'>('happy');
   const pending = useRef<AbortController | null>(null);
   const [waiting, setWaiting] = useState(false);
 
@@ -68,20 +75,25 @@ export function VoiceChat() {
     call.current = null;
     clearTimeout(current.timer);
     current.abort.abort();
+    if (current.frame) cancelAnimationFrame(current.frame);
+    void current.meter?.close();
     current.mic?.getTracks().forEach(track => track.stop());
     current.events.close();
     current.peer.close();
     if (output.current) output.current.srcObject = null;
   }
   useEffect(() => {
+    const dialog = output.current?.closest('dialog');
+    dialog?.addEventListener('unni-dismiss', disconnect);
     window.addEventListener('pagehide', disconnect);
-    return () => { window.removeEventListener('pagehide', disconnect); disconnect(); };
+    return () => { dialog?.removeEventListener('unni-dismiss', disconnect); window.removeEventListener('pagehide', disconnect); disconnect(); };
   }, []);
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [lines]);
 
   function stop(reason: string) {
     disconnect();
     setPhase('idle');
+    setActivity('happy');
     setBlocked(false);
     setMuted(false);
     setMessage(reason);
@@ -101,6 +113,9 @@ export function VoiceChat() {
     call.current = session;
     const active = () => call.current === session;
     setPhase('connecting');
+    if (!paused && window.AudioContext) {
+      try { session.meter = new AudioContext(); } catch { /* Audio metering is optional. */ }
+    }
     setMessage('Allow microphone access to talk to Unni.');
 
     session.timer = window.setTimeout(() => stop('Connection timed out. Please try again.'), 35000);
@@ -119,17 +134,18 @@ export function VoiceChat() {
       clearTimeout(session.timer);
       session.timer = window.setTimeout(() => stop('Five-minute call finished. You can start another call.'), 300000);
       setPhase('live');
+      setActivity('listening');
       setMessage('Connected. Ask a question.');
     };
     events.onmessage = e => {
       if (!active()) return;
       const event = JSON.parse(e.data);
       switch (event.type) {
-        case 'input_audio_buffer.speech_started': setMessage('Listening…'); break;
-        case 'input_audio_buffer.speech_stopped': setMessage('Thinking…'); break;
-        case 'output_audio_buffer.started': setMessage('Unni is speaking'); break;
+        case 'input_audio_buffer.speech_started': setActivity('listening'); setMessage('Listening…'); break;
+        case 'input_audio_buffer.speech_stopped': setActivity('thinking'); setMessage('Thinking…'); break;
+        case 'output_audio_buffer.started': setActivity('speaking'); setMessage('Unni is speaking'); break;
         case 'output_audio_buffer.stopped':
-        case 'output_audio_buffer.cleared': setMessage('Ready for your next question.'); break;
+        case 'output_audio_buffer.cleared': setActivity('listening'); setMessage('Ready for your next question.'); break;
         case 'conversation.item.input_audio_transcription.completed':
         case 'response.output_audio_transcript.done':
           if (event.transcript) addLine({ id: event.item_id, speaker: event.type.startsWith('response') ? 'Unni' : 'You', text: event.transcript });
@@ -141,6 +157,25 @@ export function VoiceChat() {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       if (!active()) { mic.getTracks().forEach(track => track.stop()); return; }
       session.mic = mic;
+      if (session.meter) {
+        const analyser = session.meter.createAnalyser();
+        analyser.fftSize = 256;
+        session.meter.createMediaStreamSource(mic).connect(analyser);
+        const bins = new Uint8Array(analyser.frequencyBinCount);
+        const draw = () => {
+          if (!active()) return;
+          if (wave.current) {
+            analyser.getByteFrequencyData(bins);
+            const bars = wave.current.children;
+            for (let i = 0; i < bars.length; i++) {
+              const strength = bins[Math.abs(i - 24)] / 255;
+              (bars[i] as HTMLElement).style.height = (3 + 33 * strength) + 'px';
+            }
+          }
+          session.frame = requestAnimationFrame(draw);
+        };
+        draw();
+      }
       const track = mic.getAudioTracks()[0];
       track.onended = () => { if (active()) stop('Microphone disconnected.'); };
       peer.addTrack(track, mic);
@@ -166,22 +201,33 @@ export function VoiceChat() {
     }
   }
 
-  return <section className="unni-voice" aria-label="Chat with Unni">
+  const reaction = waiting || phase === 'connecting' ? 'thinking'
+    : muted && activity === 'listening' ? 'happy' : activity;
+  return <section className="unni-voice" aria-label="Chat with Unni" data-reaction={reaction}>
     <audio ref={output} autoPlay />
-    <p>Type a question or start a voice chat with Unni. OpenAI processes your messages and call audio. Please leave out patient details and private codes.</p>
-    <div className="voice-log" role="log" ref={log}>
-      {lines.map(line => <p key={line.id}><strong>{line.speaker}</strong> {line.text}</p>)}
+    <div className="voice-log" role="log" ref={log} data-lenis-prevent="">
+      <p>Welcome! How may I assist you today?</p>
+      {lines.map(line => <p key={line.id} data-speaker={line.speaker}><strong>{line.speaker}: </strong>{line.text}</p>)}
+      {waiting && <p className="unni-typing" aria-hidden="true"><i /><i /><i /></p>}
     </div>
-    <p role="status">{message || 'Ask about the meeting, travel or abstracts.'}</p>
+    {!lines.length && phase === 'idle' && <div className="unni-topics">
+      {['Conference dates', 'Registration', 'Abstract guidelines', 'Venue & Travel'].map(topic =>
+        <button type="button" key={topic} onClick={() => void sendText(topic)}>{topic}</button>)}
+    </div>}
+    {phase === 'live' && !paused && !muted && <div className="unni-waveform" ref={wave} aria-hidden="true">
+      {Array.from({ length: 49 }, (_, i) => <i key={i} />)}
+    </div>}
+    <span role="status">{muted && activity !== 'speaking' ? 'Microphone muted' : message}</span>
     {blocked && <button onClick={() => void output.current?.play().then(() => setBlocked(false)).catch(() => setBlocked(true))}>Enable sound</button>}
+    <div className="voice-controls">
     <div className="voice-buttons">
-      {phase === 'idle' ? <button type="button" disabled={waiting} className="gold-button" onClick={start}><Mic size={18} /> Start voice chat</button> :
+      {phase === 'idle' ? <button type="button" disabled={waiting} title="Start voice chat" aria-label="Start voice chat" onClick={start}><Mic size={21} /></button> :
         <>
-          {phase === 'live' && <button type="button" aria-pressed={muted} onClick={() => {
+          {phase === 'live' && <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'} aria-pressed={muted} onClick={() => {
             call.current?.mic?.getAudioTracks().forEach(track => { track.enabled = muted; });
             setMuted(!muted);
-          }}>{muted ? <MicOff /> : <Mic />}{muted ? 'Unmute' : 'Mute'}</button>}
-          <button type="button" className="voice-end" onClick={() => stop('Call ended.')}><PhoneOff />{phase === 'connecting' ? 'Cancel' : 'End call'}</button>
+          }}>{muted ? <MicOff /> : <Mic />}</button>}
+          <button type="button" className="voice-end" aria-label={phase === 'connecting' ? 'Cancel' : 'End call'} title="End call" onClick={() => stop('Call ended.')}><PhoneOff size={19} /></button>
         </>}
     </div>
     {phase !== 'connecting' && <form onSubmit={e => {
@@ -195,11 +241,15 @@ export function VoiceChat() {
       if (!text.trim() || channel?.readyState !== 'open') return;
       channel.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: text.trim() }] } }));
       channel.send(JSON.stringify({ type: 'response.create' }));
+      setActivity('thinking');
+      setMessage('Thinking…');
       addLine({ id: String(Date.now()), speaker: 'You', text });
       setText('');
     }}>
-      <input aria-label="Message Unni" placeholder={phase === 'live' ? 'Or type a question' : 'Type your question…'} value={text} maxLength={500} onChange={e => setText(e.target.value)} />
+      <input aria-label="Message Unni" placeholder="Ask Unni anything…" value={text} maxLength={500} onChange={e => setText(e.target.value)} />
       <button type="submit" aria-label="Send message" disabled={waiting || !text.trim()}><Send size={18} /></button>
     </form>}
+    </div>
+    <small>OpenAI processes messages and call audio. Leave out patient details and private codes.</small>
   </section>;
 }

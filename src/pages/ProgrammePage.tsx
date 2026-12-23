@@ -25,8 +25,8 @@ export function ProgrammePage({ onNavigate }: ProgrammePageProps) {
           </div>
           <div>
             <p>
-              The 2027 Keralam scientific programme is being curated by KAPE &amp; IAP TVM.
-              Sessions, timings, and speakers will be published here once confirmed.
+              The scientific schedule is currently being finalized. The organising team is compiling
+              a state-of-the-art agenda for ISPAE 2027. We will be sharing the full schedule very soon. Stay tuned!
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '16px' }}>
               <button

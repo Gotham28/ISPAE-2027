@@ -41,7 +41,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
         <div>
           <p className="eyebrow">Scientific programme</p>
           <h2>Abstracts</h2>
-          <p>Submission opens when the scientific guidelines are published.</p>
+          <p>View submission dates, review criteria and presenter requirements.</p>
           <button onClick={() => onNavigate('abstracts')}>Abstract updates <ArrowRight size={16} /></button>
         </div>
       </section>

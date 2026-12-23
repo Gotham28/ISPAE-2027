@@ -119,7 +119,16 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; o
 
         <section id="deadline" className="abs-sec" aria-labelledby="deadline-title">
           <SectionHead n={2} id="deadline" title="Deadline and registration" />
-          <p className="abs-deadline" data-fly>Submission deadline <strong>{g.deadline || 'To be announced'}</strong></p>
+          <table className="abs-milestones">
+            <caption>Important dates for abstract submission</caption>
+            <tbody>
+              <tr><th scope="row">Submissions open</th><td>{g.opens}</td></tr>
+              <tr><th scope="row">Submission deadline</th><td>{g.deadline}</td></tr>
+              <tr><th scope="row">Notification of selection</th><td>{g.selection}</td></tr>
+              <tr><th scope="row">Registration deadline for presenters</th><td>{g.presenterRegistration}</td></tr>
+            </tbody>
+          </table>
+          <p className="abs-deadline">Submit online by midnight at the end of {g.deadline} (IST, UTC+05:30). Late submissions will not be accepted.</p>
           <Rules items={g.deadlineAndRegistration} />
         </section>
 
@@ -178,11 +187,14 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; o
 
         <section id="review" className="abs-sec" aria-labelledby="review-title">
           <SectionHead n={7} id="review" title="Review and decisions" />
+          <p>Reviewers assess each abstract against five criteria in a blinded peer review.</p>
+          <ul className="abs-criteria">{g.criteria.map(item => <li key={item}>{item}</li>)}</ul>
           <Rules items={g.review} />
         </section>
 
         <section id="changes" className="abs-sec" aria-labelledby="changes-title">
           <SectionHead n={8} id="changes" title="Changes and withdrawals" />
+          <p>To withdraw an abstract, email the secretariat at <a className="abs-withdraw" href={`mailto:${g.withdrawalEmail}`}>{g.withdrawalEmail}</a>.</p>
           <Rules items={g.changes} />
         </section>
 
@@ -399,7 +411,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           <div className="subpage-hero-grid">
             <PageMascot pose="laptop" />
             <h1>Abstract Guidelines</h1>
-            <p role="status">Submissions are closed. The Scientific Committee will announce the opening date and deadline here.</p>
+            <p role="status">Submissions are currently closed. The submission period is scheduled for {ABSTRACT_GUIDELINES.opens} to {ABSTRACT_GUIDELINES.deadline}.</p>
             <button type="button" className="btn-outline" style={{ marginTop: 18 }}
               onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: smooth() })}>
               View abstract categories <ArrowDown size={16} />

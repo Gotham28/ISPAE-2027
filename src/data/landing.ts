@@ -55,21 +55,18 @@ export const BOAT_STOPS = [
   },
 ] as { id: string; name: string; note: string; distance: string; at: number; about: string; image?: string; focus?: string }[];
 
-/** "15–17 October 2027" read as running prose ("15 to 17 October 2027"), so the draft letter keeps its wording. */
-const spoken = (dates: string) => dates.replace('–', ' to ');
-
 export const WELCOME_2027 = {
-  // DRAFT copy for the Organising Committee to approve or replace.
   draft: !EVENT_GATES.welcomePublished,
-  heading: 'Welcome to Keralam',
+  heading: 'Welcome to ISPAE 2027, Kerala!',
+  theme: 'Growing Stronger, Soaring Higher',
   paragraphs: [
-    'Dear Colleagues and friends,',
-    `On behalf of KAPE and IAP Thiruvananthapuram, we warmly invite you to the 10th ISPAE Biennial Meeting, from ${spoken(EVENT_FACTS.meetingDates)} at ${EVENT_FACTS.venueShort}.`,
-    `The meeting is preceded by the residential Pediatric Endocrinology Training (PET) programme at Poovar Island Resort, from ${spoken(EVENT_FACTS.petDates)}, for fellows and trainees building their clinical foundations.`,
-    'Pediatric and adolescent endocrinology keeps moving: in diabetes technology, growth and puberty, thyroid and bone disorders, and differences of sex development. Our aim is a programme that is practical at the bedside, rigorous in its science and generous in its teaching, with room for young researchers to present their work.',
-    'We look forward to welcoming you to Thiruvananthapuram, between the sea and the backwaters.',
+    'On behalf of the Organizing Committee, we are delighted to invite you to the 10th Biennial Meeting of the Indian Society for Pediatric and Adolescent Endocrinology, taking place in Kerala in October 2027.',
+    'Guided by our theme, Growing Stronger, Soaring Higher, and alongside our mascot, Unnikkuttan, we look forward to welcoming you to God\u2019s Own Country for an inspiring blend of cutting-edge pediatric endocrinology, meaningful collaborations, and warm Kerala hospitality. Our committee is busy crafting a comprehensive scientific agenda designed for clinicians, researchers, and global experts alike.',
+    'Mark your calendars and stay tuned for the full program schedule. Meet you in October.',
+    'Warm regards,',
   ],
-  signOff: 'Organising Committee, ISPAE 2027',
+  signOff: 'The Organizing Committee',
+  signature: 'ISPAE 2027, Kerala',
   /** Fill with real names and roles once confirmed; an empty list shows no signatories. */
   signatories: [] as { name: string; role: string; image?: string }[],
 };
@@ -127,8 +124,11 @@ export const ABOUT_CITY = {
  */
 export const ABSTRACT_GUIDELINES = {
   draft: !EVENT_GATES.abstractGuidelinesPublished,
-  /** Set once announced, e.g. '30 June 2027, 11:59 PM IST'. */
-  deadline: '',
+  opens: '1 March 2027',
+  deadline: '15 August 2027',
+  selection: '31 August 2027',
+  presenterRegistration: '15 September 2027',
+  withdrawalEmail: 'abstractispae@gmail.com',
   formats: [
     { title: 'Oral presentation', text: 'Selected high-scoring abstracts are presented from the podium, followed by discussion with the panel.' },
     { title: 'Poster presentation', text: 'The presenting author attends the assigned poster session to present the work and answer questions.' },
@@ -169,14 +169,20 @@ export const ABSTRACT_GUIDELINES = {
     { code: 'B', title: 'Pediatric Diabetes', detail: 'Childhood and adolescent diabetes, including type 1, type 2 and monogenic diabetes, glucose monitoring and diabetes technology.' },
   ],
   categoryNote: 'Choose the category that best fits the main focus of the work. The Scientific Committee may reassign it.',
+  criteria: [
+    'Relevance to the conference theme and scope',
+    'Originality and novelty',
+    'Scientific rigour and methodology',
+    'Clarity of objectives and results',
+    'Impact and applicability',
+  ],
   review: [
-    'Every abstract is peer reviewed, blinded, on originality, method, quality of results and relevance to the care of children and adolescents.',
     'Decisions and reviewer feedback appear when you check status with your private tracking code. If a revision is requested, you can revise from the same place.',
     'The Scientific Committee’s decisions on acceptance, category and format are final.',
     'An abstract may be rejected or withdrawn for plagiarism, duplicate submission, inaccuracy, ethical concerns or failure to follow these guidelines.',
   ],
   changes: [
-    'To withdraw an abstract or change the presenting author, write to the secretariat promptly. Changes need the Scientific Committee’s approval.',
+    'To change the presenting author, write to the secretariat promptly. Changes need the Scientific Committee’s approval.',
     'The presenting author must register and attend the allocated session. An accepted abstract that is not presented may be removed from the programme.',
   ],
 };
