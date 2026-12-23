@@ -84,7 +84,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'registration-abstracts',
     question: 'When can I submit an abstract?',
     answer:
-      'Abstract submission will open when the scientific committee publishes the guidelines and dates. They will be announced on the Abstracts page.',
+      'Submissions open on 1 March 2027 and close on 30 August 2027. Only registered delegates who have paid can submit, up to two abstracts each. See the Abstracts page for the guidelines.',
   },
   {
     id: 'accommodation-guide',

@@ -120,6 +120,9 @@ export const ABOUT_CITY = {
   ],
 };
 
+/** From the organisers, 2026-12-23. The server checks the moments in src/config/event.ts: change both. */
+const ABSTRACT_DATES = { opens: '1 March 2027', closes: '30 August 2027, 11:59 PM (IST)', decisions: '30 September 2027' };
+
 /**
  * Abstract guidelines, adapted for pediatric and adolescent endocrinology from the structure of
  * comparable meetings. Scientific awards and age eligibility are deliberately left out.
@@ -127,8 +130,7 @@ export const ABOUT_CITY = {
  */
 export const ABSTRACT_GUIDELINES = {
   draft: !EVENT_GATES.abstractGuidelinesPublished,
-  /** Shown once submissions open. The moment itself is ABSTRACT_DEADLINE_ISO in src/config/event.ts. */
-  deadline: EVENT_GATES.abstractSubmissionsOpen ? '30 August 2027, 11:59 PM (IST)' : '',
+  deadline: ABSTRACT_DATES.closes,
   formats: [
     { title: 'Oral presentation', text: 'Selected high-scoring abstracts are presented from the podium, followed by discussion with the panel.' },
     { title: 'Poster presentation', text: 'The presenting author attends the assigned poster session to present the work and answer questions.' },
@@ -136,7 +138,8 @@ export const ABSTRACT_GUIDELINES = {
   formatNote: 'The Scientific Committee decides the final format for every accepted abstract.',
   deadlineAndRegistration: [
     'Abstracts must be written in English and submitted through this website. Abstracts sent by email or any other channel are not accepted.',
-    'You may submit before registering. The presenting author of an accepted abstract must register for the meeting to confirm the presentation.',
+    `Submissions open on ${ABSTRACT_DATES.opens} and close on ${ABSTRACT_DATES.closes}. Authors will be told the decision by ${ABSTRACT_DATES.decisions}.`,
+    'Only registered delegates who have paid their registration fee can submit. Each registration can submit up to two abstracts.',
     'After submitting, save your private tracking code. Use it to check decisions and reviewer feedback.',
   ],
   eligibility: [

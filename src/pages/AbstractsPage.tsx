@@ -400,7 +400,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           <div className="subpage-hero-grid">
             <PageMascot pose="laptop" />
             <h1>Abstract Guidelines</h1>
-            <p role="status">Submissions are closed. The Scientific Committee will announce the opening date and deadline here.</p>
+            <p role="status">Submissions open on 1 March 2027 and close on 30 August 2027. They are for registered delegates who have paid.</p>
             <button type="button" className="btn-outline" style={{ marginTop: 18 }}
               onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: smooth() })}>
               View abstract categories <ArrowDown size={16} />
