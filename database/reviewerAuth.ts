@@ -6,6 +6,15 @@ import {
   verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
+import type { ReviewSession, Role } from '../src/data/abstracts.js';
+
+/** The signed-in person, read from the live record on every request. */
+export interface Staff {
+  id: number;
+  name: string;
+  role: Role;
+  origin: string;
+}
 
 export class RequestError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -15,8 +24,8 @@ export class RequestError extends Error {
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 const random = () => randomBytes(32).toString('base64url');
-const denied = () => new RequestError('Sign in again with your reviewer passkey.', 401);
-const invalidInvite = () => new RequestError('This invitation is invalid or expired. Ask the organiser for a new one.', 403);
+const denied = () => new RequestError('Sign in again with your passkey.', 401);
+const invalidInvite = () => new RequestError('This invitation is invalid or expired. Ask a coordinator for a new one.', 403);
 
 function cookies(req: IncomingMessage, res: ServerResponse, secure: boolean) {
   const prefix = secure ? '__Host-ispae-' : 'ispae-local-';
@@ -43,7 +52,7 @@ async function register(pool: Pool, origin: string, challenge: string, inviteHas
   const result = await pool.query(`
     UPDATE ispae_2027.reviewers
     SET credential_id=$3, public_key=$4, counter=$5, invite_hash=NULL, invite_until=NULL
-    WHERE origin=$1 AND invite_hash=$2 AND invite_until>now()
+    WHERE origin=$1 AND invite_hash=$2 AND invite_until>now() AND active
     RETURNING id`, [origin, inviteHash, credential.id, Buffer.from(credential.publicKey), credential.counter]);
   if (!result.rowCount) throw invalidInvite();
   return result.rows[0].id;
@@ -53,7 +62,7 @@ async function authenticate(pool: Pool, origin: string, challenge: string, respo
   if (typeof response?.id !== 'string') throw denied();
   const result = await pool.query(`
     SELECT id, public_key, counter FROM ispae_2027.reviewers
-    WHERE origin=$1 AND credential_id=$2`, [origin, response.id]);
+    WHERE origin=$1 AND credential_id=$2 AND active`, [origin, response.id]);
   const user = result.rows[0];
   if (!user) throw denied();
   const verification = await verifyAuthenticationResponse({
@@ -69,8 +78,10 @@ async function authenticate(pool: Pool, origin: string, challenge: string, respo
   return user.id;
 }
 
-// Return a response for sign-in actions, or null only after verifying a live session.
-export async function reviewerAccess(pool: Pool, req: IncomingMessage, res: ServerResponse, data: Record<string, unknown>) {
+// Return a reply for sign-in actions, or the signed-in person after verifying a live session of an active account.
+export async function reviewerAccess(
+  pool: Pool, req: IncomingMessage, res: ServerResponse, data: Record<string, unknown>,
+): Promise<{ reply: object; staff?: undefined } | { staff: Staff; reply?: undefined }> {
   const origin = process.env.ISPAE_ORIGIN;
   if (!origin) throw new RequestError('Reviewer sign-in has not been configured.', 503);
   const site = new URL(origin);
@@ -84,7 +95,7 @@ export async function reviewerAccess(pool: Pool, req: IncomingMessage, res: Serv
   if (data.action === 'logout') {
     await pool.query('DELETE FROM ispae_2027.review_sessions WHERE token_hash=$1', [sessionHash]);
     jar.write('session', '', 0);
-    return { signedIn: false };
+    return { reply: { signedIn: false } };
   }
 
   if (data.action === 'begin') {
@@ -109,7 +120,7 @@ export async function reviewerAccess(pool: Pool, req: IncomingMessage, res: Serv
       INSERT INTO ispae_2027.review_challenges (token_hash,origin,challenge,invite_hash)
       VALUES ($1,$2,$3,$4)`, [hash(token), origin, options.challenge, inviteHash]);
     jar.write('challenge', token, 180);
-    return options;
+    return { reply: options };
   }
 
   if (data.action === 'finish') {
@@ -127,13 +138,19 @@ export async function reviewerAccess(pool: Pool, req: IncomingMessage, res: Serv
     await pool.query('DELETE FROM ispae_2027.review_sessions WHERE expires_at<=now() OR token_hash=$1', [sessionHash]);
     await pool.query('INSERT INTO ispae_2027.review_sessions (token_hash, reviewer_id) VALUES ($1,$2)', [hash(token), id]);
     jar.write('session', token, 1800);
-    return { signedIn: true };
+    return { reply: { signedIn: true } };
   }
 
-  const session = await pool.query(`
-    SELECT s.expires_at FROM ispae_2027.review_sessions s JOIN ispae_2027.reviewers r ON r.id=s.reviewer_id
-    WHERE s.token_hash=$1 AND s.expires_at>now() AND r.origin=$2`, [sessionHash, origin]);
-  if (data.action === 'session') return { expires: session.rows[0]?.expires_at ?? null };
-  if (!session.rowCount) throw denied();
-  return null;
+  const session = await pool.query<Staff & { expires_at: string }>(`
+    SELECT r.id, coalesce(nullif(r.name, ''), r.email) AS name, r.role, r.origin, s.expires_at
+    FROM ispae_2027.review_sessions s JOIN ispae_2027.reviewers r ON r.id=s.reviewer_id
+    WHERE s.token_hash=$1 AND s.expires_at>now() AND r.origin=$2 AND r.active`, [sessionHash, origin]);
+  const person = session.rows[0];
+  if (data.action === 'session') {
+    const reply: ReviewSession = person
+      ? { expires: person.expires_at, name: person.name, role: person.role } : { expires: null };
+    return { reply };
+  }
+  if (!person) throw denied();
+  return { staff: { id: person.id, name: person.name, role: person.role, origin: person.origin } };
 }

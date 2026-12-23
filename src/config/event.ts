@@ -9,8 +9,10 @@
 export interface EventGates {
   /** Allow delegate registration requests. Fees and payment are separate from this form. */
   readonly registrationOpen: boolean;
-  /** Server accepts abstracts and the portal renders. Needs scientific dates and rules. */
-  readonly abstractsOpen: boolean;
+  /** The abstract portal works: status checks, revisions and staff review. Closed, the server refuses everything. */
+  readonly abstractPortalOpen: boolean;
+  /** New abstracts are accepted, while the portal is open. Needs scientific dates and rules. */
+  readonly abstractSubmissionsOpen: boolean;
   /** Fee amounts, windows and offers are shown. */
   readonly tariffsPublished: boolean;
   /** Terms and conditions text is shown instead of a status line. */
@@ -23,12 +25,19 @@ export interface EventGates {
 
 export const EVENT_GATES: EventGates = {
   registrationOpen: false,
-  abstractsOpen: false,
+  abstractPortalOpen: false,
+  abstractSubmissionsOpen: false,
   tariffsPublished: false,
   termsPublished: false,
   welcomePublished: false,
   abstractGuidelinesPublished: false,
 };
+
+/**
+ * Last moment for new abstracts, checked on the server, e.g. '2027-06-30T23:59:59+05:30'. Empty: no
+ * deadline. Revisions of returned abstracts continue after it. Set the wording in ABSTRACT_GUIDELINES too.
+ */
+export const ABSTRACT_DEADLINE_ISO: string = '';
 
 export const EVENT_FACTS = {
   meetingDates: '15–17 October 2027',

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { maxDocumentBytes } from './data/abstracts';
 
+/** The server did not say whether the change was saved. */
+class Unclear extends Error {}
+
 export async function request<T>(action: string, data: object = {}): Promise<T> {
   const response = await fetch('/api/abstracts', {
     method: 'POST',
@@ -10,17 +13,21 @@ export async function request<T>(action: string, data: object = {}): Promise<T> 
     body: JSON.stringify({ ...data, action }),
   });
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('The abstract service is unavailable. Try again shortly.');
+    throw new Unclear('The abstract service is unavailable. Try again shortly.');
   }
   const result = await response.json();
   if (response.status === 401) window.dispatchEvent(new Event('review-session-ended'));
-  if (!response.ok) throw new Error(result.error || 'Request failed. Try again shortly.');
+  if (!response.ok) {
+    const message = result.error || 'Request failed. Try again shortly.';
+    throw response.status >= 500 ? new Unclear(message) : new Error(message);
+  }
   return result;
 }
 
 export function useRequest() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [unclear, setUnclear] = useState(false);
 
   async function run(task: () => Promise<void>) {
     if (busy) return;
@@ -29,6 +36,7 @@ export function useRequest() {
     try {
       await task();
     } catch (err) {
+      setUnclear(err instanceof TypeError || err instanceof Unclear);
       setError(err instanceof Error && !(err instanceof TypeError)
         ? err.message : 'Connection interrupted. Check your connection and retry.');
     } finally {
@@ -36,8 +44,17 @@ export function useRequest() {
     }
   }
 
-  return { busy, error, run };
+  return { busy, error, unclear, run };
 }
+
+/** For the `ref` of an opened abstract: bring it into view and move the keyboard there. */
+export function showOpened(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  element?.focus({ preventScroll: true });
+}
+
+export const shortDate = (value: string) =>
+  new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function download(name: string, content: BlobPart) {
   const link = document.createElement('a');
