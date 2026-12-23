@@ -200,7 +200,7 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
         <div><h2 id="unni-title">Namaskaram!</h2><p>{hints[view]}</p></div>
       </div>
       <div className="travel-options" role="group" aria-label="Unni’s guide">
-        <button type="button" aria-pressed={tab === 'voice'} onClick={() => setTab('voice')}>Voice</button>
+        <button type="button" aria-pressed={tab === 'voice'} onClick={() => setTab('voice')}>Chat</button>
         <button type="button" aria-pressed={tab === 'guide'} onClick={() => setTab('guide')}>Guide</button>
         <button type="button" aria-pressed={tab === 'passport'} onClick={() => setTab('passport')}>Passport · {earned.length}/6</button>
       </div>
