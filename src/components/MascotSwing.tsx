@@ -58,7 +58,8 @@ const films = new Map<string, Promise<string>>();
 function loadFilm(src: string) {
   let film = films.get(src);
   if (!film) {
-    film = fetch(src).then(async (response) => {
+    // Low: a fetch would otherwise go ahead of the hero's own pictures.
+    film = fetch(src, { priority: 'low' }).then(async (response) => {
       if (!response.ok) throw new Error(`Film: ${response.status}`);
       return URL.createObjectURL(await response.blob());
     });
