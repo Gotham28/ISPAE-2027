@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Tba } from '../components/Tba';
-import { abstractsOpen } from '../data/abstracts';
+import { abstractCategories, abstractPortalOpen, submissionSwitchOpen } from '../data/abstracts';
 import * as conference from '../data/conference';
 import * as landing from '../data/landing';
 import { EVENT_GATES } from './event';
@@ -12,7 +12,29 @@ describe('gate driven public content', () => {
   it('takes its public state from the canonical gates', () => {
     expect(landing.REGISTER_CTA_LABEL).toBe(EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates');
     expect(landing.TARIFFS.published).toBe(EVENT_GATES.tariffsPublished);
-    expect(abstractsOpen).toBe(EVENT_GATES.abstractsOpen);
+    expect(abstractPortalOpen()).toBe(EVENT_GATES.abstractPortalOpen);
+    expect(submissionSwitchOpen()).toBe(EVENT_GATES.abstractPortalOpen && EVENT_GATES.abstractSubmissionsOpen);
+  });
+
+  it('takes no abstracts while the portal is closed, whatever the other switch says', () => {
+    const gates = EVENT_GATES as { abstractPortalOpen: boolean; abstractSubmissionsOpen: boolean };
+    const before = { ...gates };
+    try {
+      Object.assign(gates, { abstractPortalOpen: false, abstractSubmissionsOpen: true });
+      expect(submissionSwitchOpen()).toBe(false);
+      gates.abstractPortalOpen = true;
+      expect(submissionSwitchOpen()).toBe(true);
+    } finally {
+      Object.assign(gates, before);
+    }
+  });
+
+  it('keeps the abstract portal and new submissions closed until the opening step', () => {
+    expect(EVENT_GATES).toMatchObject({ abstractPortalOpen: false, abstractSubmissionsOpen: false });
+  });
+
+  it('offers the same abstract categories as the guidelines', () => {
+    expect(abstractCategories).toEqual(landing.ABSTRACT_GUIDELINES.categories.map(c => `${c.code}. ${c.title}`));
   });
 });
 

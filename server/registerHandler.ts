@@ -60,17 +60,17 @@ const HOURLY_LIMIT = 20;
 /** Lookups allowed for one email address in an hour. */
 const LOOKUP_LIMIT = 10;
 /** Only references made by save(). Imported records have numbered ones, which anyone could guess. */
-const RANDOM_REFERENCE = /^ISPAE27-[0-9A-F]{24}$/;
+export const RANDOM_REFERENCE = /^ISPAE27-[0-9A-F]{24}$/;
 
-function connection(req: IncomingMessage) {
+export function connection(req: IncomingMessage) {
   const forwarded = req.headers['x-forwarded-for']; // Set by Vercel, which overwrites what a visitor sends.
   return String(forwarded || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
 }
 
 /** Count one more use in this hour. Stores a keyed hash, never the connection or email address itself. */
-async function countUse(kind: string, value: string) {
+export async function countUse(kind: string, value: string, db = database()) {
   const client = createHmac('sha256', String(process.env.DATABASE_URL)).update(kind + ' ' + value).digest('hex');
-  const result = await database().query<{ uses: number }>(`
+  const result = await db.query<{ uses: number }>(`
     INSERT INTO ispae_2027.form_use (client, hour) VALUES ($1, date_trunc('hour', now()))
     ON CONFLICT (client, hour) DO UPDATE SET uses=form_use.uses+1 RETURNING uses`, [client]);
   return result.rows[0].uses;

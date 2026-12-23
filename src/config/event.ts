@@ -9,8 +9,10 @@
 export interface EventGates {
   /** Allow delegate registration requests. Fees and payment are separate from this form. */
   readonly registrationOpen: boolean;
-  /** Server accepts abstracts and the portal renders. Needs scientific dates and rules. */
-  readonly abstractsOpen: boolean;
+  /** The abstract portal works: status checks, revisions and staff review. Closed, the server refuses everything. */
+  readonly abstractPortalOpen: boolean;
+  /** New abstracts are accepted, while the portal is open. Needs scientific dates and rules. */
+  readonly abstractSubmissionsOpen: boolean;
   /** Fee amounts, windows and offers are shown. */
   readonly tariffsPublished: boolean;
   /** Terms and conditions text is shown instead of a status line. */
@@ -23,12 +25,30 @@ export interface EventGates {
 
 export const EVENT_GATES: EventGates = {
   registrationOpen: false,
-  abstractsOpen: false,
+  abstractPortalOpen: false,
+  abstractSubmissionsOpen: false,
   tariffsPublished: false,
   termsPublished: false,
   welcomePublished: false,
   abstractGuidelinesPublished: false,
 };
+
+// Abstract dates from the organisers, 2026-12-23, in India time. The switches above close submissions whatever the
+// dates say. An empty value sets no limit. Change the wording in ABSTRACT_GUIDELINES too.
+
+/** First moment for new abstracts, checked on the server. */
+export const ABSTRACT_OPENS_ISO: string = '2027-03-01T00:00:00+05:30';
+/** Last moment for new abstracts, checked on the server. Revisions continue after it. */
+export const ABSTRACT_DEADLINE_ISO: string = '2027-08-30T23:59:59.999+05:30';
+/** Last moment for revisions, checked on the server. OPEN QUESTION: the organisers have not given one. */
+export const ABSTRACT_REVISIONS_UNTIL_ISO: string = '';
+/** Authors should have their decision by then. A reminder for coordinators; it blocks nothing. */
+export const ABSTRACT_NOTIFY_BY_ISO: string = '2027-09-30T23:59:59.999+05:30';
+
+/** Abstracts allowed for one registration. */
+export const ABSTRACTS_PER_REGISTRATION: number = 2;
+/** Whether a rejected abstract still counts towards that number. OPEN QUESTION for the organisers. */
+export const REJECTED_ABSTRACTS_COUNT: boolean = true;
 
 export const EVENT_FACTS = {
   meetingDates: '15–17 October 2027',

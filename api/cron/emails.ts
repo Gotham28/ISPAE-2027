@@ -31,7 +31,7 @@ export default async function emails(req: IncomingMessage, res: ServerResponse) 
   try {
     const sent = await deliver(database(), settings);
     const waiting = await database().query<{ status: string; count: number }>(`
-      SELECT status, count(*)::int AS count FROM ispae_2027.email_outbox WHERE status <> 'sent' GROUP BY status`);
+      SELECT status, count(*)::int AS count FROM ispae_2027.email_outbox WHERE status NOT IN ('sent', 'dropped') GROUP BY status`);
     if (waiting.rowCount) console.error('Emails not sent yet:', JSON.stringify(waiting.rows));
     await clearCounts();
     answer(200, { ok: true, sent, waiting: waiting.rows });

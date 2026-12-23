@@ -4,7 +4,9 @@ import {
 } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { ABSTRACT_GUIDELINES } from '../data/landing';
-import { abstractsOpen, type Submission } from '../data/abstracts';
+import {
+  abstractCategories, abstractPortalOpen, closedMessage, countWords, declarations, presentationFormats, WORD_LIMIT, type Submission, type SubmissionWindow,
+} from '../data/abstracts';
 import { download, readAttachment, request, useRequest } from '../abstractClient';
 import { ReviewQueue } from '../components/ReviewQueue';
 import { Kasavu } from '../components/KeralaScenes';
@@ -15,18 +17,6 @@ import type { PageView } from '../components/Header';
 const { VITE_ABSTRACT_PORTAL_URL, VITE_ABSTRACT_REVIEW_URL } = import.meta.env;
 const tabs = ['Submit abstract', 'Check status', 'Reviewer sign-in'] as const;
 type Tab = typeof tabs[number];
-
-const WORD_LIMIT = 300;
-const FORMATS = ['Oral or poster', 'Oral', 'Poster'] as const;
-const META = /^Category: (.+?) \| Preferred presentation: (.+?)\n\n/;
-
-/** Category and preferred format travel as the first line of the stored abstract text. */
-function splitMeta(text = '') {
-  const match = text.match(META);
-  return match
-    ? { category: match[1], format: match[2], body: text.slice(match[0].length) }
-    : { category: '', format: FORMATS[0] as string, body: text };
-}
 
 const SECTIONS = [
   { id: 'formats', label: 'Presentation formats' },
@@ -124,11 +114,11 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; o
             <tbody>
               <tr><th scope="row">Submissions open</th><td>{g.opens}</td></tr>
               <tr><th scope="row">Submission deadline</th><td>{g.deadline}</td></tr>
-              <tr><th scope="row">Notification of selection</th><td>{g.selection}</td></tr>
-              <tr><th scope="row">Registration deadline for presenters</th><td>{g.presenterRegistration}</td></tr>
+              <tr><th scope="row">Notification of selection by</th><td>{g.selection}</td></tr>
+              <tr><th scope="row">Presenter registration</th><td>{g.presenterRegistration}</td></tr>
             </tbody>
           </table>
-          <p className="abs-deadline">Submit online by midnight at the end of {g.deadline} (IST, UTC+05:30). Late submissions will not be accepted.</p>
+          <p className="abs-deadline">Submit online by {g.deadline}. Late submissions will not be accepted.</p>
           <Rules items={g.deadlineAndRegistration} />
         </section>
 
@@ -222,10 +212,9 @@ function SubmissionForm({ available, revision, onSaved }: {
   const entry = revision?.entry;
   const prefix = revision ? 'revision-' : '';
   const code = useRef(revision?.code);
-  const meta = splitMeta(entry?.body);
-  const [body, setBody] = useState(meta.body);
-  const words = body.match(/\S+/g)?.length ?? 0;
-  const { busy, error, run } = useRequest();
+  const [body, setBody] = useState(entry?.body ?? '');
+  const words = countWords(body);
+  const { busy, error, unclear, run } = useRequest();
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -233,21 +222,22 @@ function SubmissionForm({ available, revision, onSaved }: {
     const fields = new FormData(form);
     if ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'draft') {
       const text = [EVENT_2027.title, fields.get('title'), fields.get('authors'),
-        fields.get('institution'), fields.get('email'),
+        fields.get('institution'),
         `Category: ${fields.get('category') || 'not chosen'}`,
         `Preferred presentation: ${fields.get('format')}`, body].join('\n\n');
       download('ISPAE-2027-abstract-draft.txt', text);
       return;
     }
     if (!available) return;
-    const stored = `Category: ${fields.get('category')} | Preferred presentation: ${fields.get('format')}\n\n${body}`;
     void run(async () => {
       const attachment = await readAttachment(fields.get('attachment') as File);
       code.current ??= crypto.randomUUID();
       const saved = await request<Submission>(revision ? 'revise' : 'submit', {
         code: code.current, version: entry?.version,
         title: fields.get('title'), authors: fields.get('authors'),
-        institution: fields.get('institution'), email: fields.get('email'), body: stored, ...attachment,
+        institution: fields.get('institution'), category: fields.get('category'), preferred_format: fields.get('format'),
+        reference: fields.get('reference'), email: fields.get('email'), body, declarations: fields.getAll('declarations'),
+        ...attachment,
       });
       onSaved(saved, code.current);
     });
@@ -257,12 +247,31 @@ function SubmissionForm({ available, revision, onSaved }: {
     <form className="reg-form-card" onSubmit={submit} aria-busy={busy}>
       <h2 className="section-h2">{revision ? 'Revise abstract' : available ? 'Submit an abstract' : 'Prepare a draft'}</h2>
       {entry && <p className="review-note">Reviewer feedback · {entry.feedback}</p>}
+      {available && (
+        <p className="review-note"><strong>Do not write names, hospitals or anything else that could identify you or your team in the title or text.</strong> The
+          reviewer is not shown the author and institution fields, but reads the title and text as you send them.
+          {revision && ' Your revision goes straight to the reviewer.'}</p>
+      )}
       <fieldset className="abstract-fields" disabled={busy}>
+        {available && !entry && (
+          <div className="desk-pair">
+            <div className="form-field">
+              <label htmlFor="reference">Registration reference</label>
+              <input id="reference" name="reference" maxLength={64} autoComplete="off" spellCheck={false} placeholder="ISPAE27-…" required />
+            </div>
+            <div className="form-field">
+              <label htmlFor="email">Registered email</label>
+              <input id="email" name="email" type="email" maxLength={254} autoComplete="email" aria-describedby="email-note" required />
+              <small id="email-note">The email used for your registration, which must be paid. It becomes the contact for this abstract.</small>
+            </div>
+          </div>
+        )}
+        {entry && <p className="abs-contact">Contact for this abstract: {entry.email}. It comes from the registration and stays the same.</p>}
         <div className="form-field">
           <label htmlFor={prefix + 'title'}>Abstract title</label>
           <input id={prefix + 'title'} name="title" defaultValue={entry?.title} maxLength={300} required />
         </div>
-        <div className="form-grid-3">
+        <div className="desk-pair">
           <div className="form-field">
             <label htmlFor={prefix + 'authors'}>Authors</label>
             <input id={prefix + 'authors'} name="authors" defaultValue={entry?.authors} maxLength={1000} required={available} />
@@ -271,25 +280,19 @@ function SubmissionForm({ available, revision, onSaved }: {
             <label htmlFor={prefix + 'institution'}>Institution</label>
             <input id={prefix + 'institution'} name="institution" defaultValue={entry?.institution} maxLength={500} required={available} />
           </div>
-          <div className="form-field">
-            <label htmlFor={prefix + 'email'}>Corresponding author’s email</label>
-            <input id={prefix + 'email'} name="email" type="email" defaultValue={entry?.email} maxLength={254} required={available} />
-          </div>
         </div>
-        <div className="form-grid-3">
+        <div className="desk-pair">
           <div className="form-field">
             <label htmlFor={prefix + 'category'}>Category</label>
-            <select id={prefix + 'category'} name="category" defaultValue={meta.category} required={available}>
+            <select id={prefix + 'category'} name="category" defaultValue={entry?.category ?? ''} required={available}>
               <option value="" disabled>Choose a category</option>
-              {ABSTRACT_GUIDELINES.categories.map(c => (
-                <option key={c.code} value={`${c.code}. ${c.title}`}>{c.code}. {c.title}</option>
-              ))}
+              {abstractCategories.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div className="form-field">
             <label htmlFor={prefix + 'format'}>Preferred presentation</label>
-            <select id={prefix + 'format'} name="format" defaultValue={meta.format}>
-              {FORMATS.map(f => <option key={f} value={f}>{f}</option>)}
+            <select id={prefix + 'format'} name="format" defaultValue={entry?.preferred_format || presentationFormats[0]}>
+              {presentationFormats.map(f => <option key={f} value={f}>{f}</option>)}
             </select>
           </div>
         </div>
@@ -310,19 +313,16 @@ function SubmissionForm({ available, revision, onSaved }: {
         {available && (
           <fieldset className="form-field abstract-declarations">
             <legend>Declarations</legend>
-            <label><input type="checkbox" required /> This is original work with results, not published as a full paper.</label>
-            <label><input type="checkbox" required /> All co-authors have approved the abstract and the order of authors.</label>
-            <label><input type="checkbox" required /> The abstract contains no information that could identify a patient.</label>
+            {declarations.map(text => (
+              <label key={text}><input type="checkbox" name="declarations" value={text} required /> {text}</label>
+            ))}
           </fieldset>
         )}
-        {error && (
-          <div role="alert">
-            <p>{error}</p>
-            {code.current && (
-              <p>If the connection was interrupted, use this private code to check whether your submission arrived.
-                <code>{code.current}</code>
-              </p>
-            )}
+        {error && <p role="alert">{error}</p>}
+        {unclear && code.current && (
+          <div className="review-note" role="status">
+            <p>Your {revision ? 'revision' : 'abstract'} may have arrived. Save this private code, then use it under Check status to find out.</p>
+            <code>{code.current}</code>
           </div>
         )}
         <div className="reg-success-actions">
@@ -366,7 +366,8 @@ function Tracking({ onRevise }: { onRevise: (entry: Submission, code: string) =>
           <h3>{entry.title}</h3>
           <p>{entry.authors}</p>
           {entry.feedback && <p>Reviewer feedback · {entry.feedback}</p>}
-          {entry.status === 'Revision requested' && (
+          {entry.status === 'Rejected' && <p>This decision is final. The abstract cannot be revised.</p>}
+          {entry.status === 'Returned' && (
             <button className="btn-lime" onClick={() => onRevise(entry, code.trim())}>Revise abstract</button>
           )}
         </div>
@@ -376,20 +377,20 @@ function Tracking({ onRevise }: { onRevise: (entry: Submission, code: string) =>
 }
 
 export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => void }) {
-  const [service, setService] = useState<{ available: boolean; preview: boolean }>();
+  const [service, setService] = useState<{ available: boolean; submissions: boolean; window?: SubmissionWindow; preview: boolean }>();
   const [tab, setTab] = useState<Tab>('Submit abstract');
   const [revision, setRevision] = useState<{ entry: Submission; code: string }>();
   const [receipt, setReceipt] = useState<{ entry: Submission; code: string }>();
   const portal = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (!abstractsOpen) return;
+    if (!abstractPortalOpen()) return;
     const controller = new AbortController();
     fetch('/api/abstracts', { signal: controller.signal })
       .then(response => response.json())
-      .then(data => setService({ available: !!data.available, preview: !!data.preview }))
+      .then(data => setService({ available: !!data.available, submissions: !!data.submissions, window: data.window, preview: !!data.preview }))
       .catch(() => {
-        if (!controller.signal.aborted) setService({ available: false, preview: false });
+        if (!controller.signal.aborted) setService({ available: false, submissions: false, preview: false });
       });
     return () => controller.abort();
   }, []);
@@ -404,14 +405,14 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
   const root = useRef<HTMLDivElement>(null);
   useFlyIn(root, `${service?.available}-${tab}`);
 
-  if (!abstractsOpen) {
+  if (!abstractPortalOpen()) {
     return (
       <div ref={root} className="abs-page">
         <section className="subpage-hero tana-shell">
           <div className="subpage-hero-grid">
             <PageMascot pose="laptop" />
             <h1>Abstract Guidelines</h1>
-            <p role="status">Submissions are currently closed. The submission period is scheduled for {ABSTRACT_GUIDELINES.opens} to {ABSTRACT_GUIDELINES.deadline}.</p>
+            <p role="status">Submissions are currently closed. The submission period runs from {ABSTRACT_GUIDELINES.opens} to {ABSTRACT_GUIDELINES.deadline}. Only registered delegates who have paid may submit.</p>
             <button type="button" className="btn-outline" style={{ marginTop: 18 }}
               onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: smooth() })}>
               View abstract categories <ArrowDown size={16} />
@@ -446,7 +447,9 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           <div className="abs-hero-actions">
             {service?.available ? (
               <>
-                <button type="button" className="gold-button" onClick={() => toPortal('Submit abstract')}>Submit abstract <ArrowDown size={16} aria-hidden="true" /></button>
+                {service.submissions && (
+                  <button type="button" className="gold-button" onClick={() => toPortal('Submit abstract')}>Submit abstract <ArrowDown size={16} aria-hidden="true" /></button>
+                )}
                 <button type="button" className="glass-button" onClick={() => toPortal('Check status')}>Check status</button>
               </>
             ) : VITE_ABSTRACT_PORTAL_URL ? (
@@ -515,8 +518,13 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
                 <button className="btn-outline" onClick={() => setReceipt(undefined)}>Start another abstract</button>
               </div>
             </div>
+          ) : service.available && !service.submissions ? (
+            <div className="reg-form-card" role="status">
+              <h2 className="section-h2">{closedMessage(service.window ?? 'open').replace(/\.$/, '')}</h2>
+              <p>{service.window === 'early' ? 'You need a paid registration to submit.' : 'If you have already submitted, choose Check status to see the decision or send a revision.'}</p>
+            </div>
           ) : (
-            <SubmissionForm available={!!service?.available} onSaved={saved} />
+            <SubmissionForm available={service.available} onSaved={saved} />
           )}
         </div>}
         {tab === 'Check status' && (

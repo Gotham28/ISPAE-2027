@@ -2,7 +2,7 @@
 // Anything marked `pending` or `draft` is awaiting the Organising Committee: the page hides it
 // or labels it until a real value is filled in here. Never replace a pending value with a guess.
 
-import { EVENT_FACTS, EVENT_GATES } from '../config/event.js';
+import { ABSTRACT_OPENS_ISO, ABSTRACT_DEADLINE_ISO, ABSTRACT_NOTIFY_BY_ISO, EVENT_FACTS, EVENT_GATES } from '../config/event.js';
 import { UDS_LANDMARK_DISTANCES } from './conference.js';
 
 /** Opening of the main meeting, in IST. */
@@ -117,6 +117,14 @@ export const ABOUT_CITY = {
   ],
 };
 
+// Render the same dates that the server enforces, regardless of the visitor's time zone.
+const dateInKerala = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Asia/Kolkata' });
+const ABSTRACT_DATES = {
+  opens: dateInKerala.format(new Date(ABSTRACT_OPENS_ISO)),
+  closes: dateInKerala.format(new Date(ABSTRACT_DEADLINE_ISO)) + ', 11:59 PM (IST)',
+  decisions: dateInKerala.format(new Date(ABSTRACT_NOTIFY_BY_ISO)),
+};
+
 /**
  * Abstract guidelines, adapted for pediatric and adolescent endocrinology from the structure of
  * comparable meetings. Scientific awards and age eligibility are deliberately left out.
@@ -124,10 +132,10 @@ export const ABOUT_CITY = {
  */
 export const ABSTRACT_GUIDELINES = {
   draft: !EVENT_GATES.abstractGuidelinesPublished,
-  opens: '1 March 2027',
-  deadline: '15 August 2027',
-  selection: '31 August 2027',
-  presenterRegistration: '15 September 2027',
+  opens: ABSTRACT_DATES.opens,
+  deadline: ABSTRACT_DATES.closes,
+  selection: ABSTRACT_DATES.decisions,
+  presenterRegistration: 'Paid registration required before submission',
   withdrawalEmail: 'abstractispae@gmail.com',
   formats: [
     { title: 'Oral presentation', text: 'Selected high-scoring abstracts are presented from the podium, followed by discussion with the panel.' },
@@ -136,7 +144,8 @@ export const ABSTRACT_GUIDELINES = {
   formatNote: 'The Scientific Committee decides the final format for every accepted abstract.',
   deadlineAndRegistration: [
     'Abstracts must be written in English and submitted through this website. Abstracts sent by email or any other channel are not accepted.',
-    'You may submit before registering. The presenting author of an accepted abstract must register for the meeting to confirm the presentation.',
+    `Submissions open on ${ABSTRACT_DATES.opens} and close on ${ABSTRACT_DATES.closes}. Authors will be told the decision by ${ABSTRACT_DATES.decisions}.`,
+    'Only registered delegates who have paid their registration fee can submit. Each registration can submit up to two abstracts.',
     'After submitting, save your private tracking code. Use it to check decisions and reviewer feedback.',
   ],
   eligibility: [

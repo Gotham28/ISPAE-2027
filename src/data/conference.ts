@@ -84,7 +84,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'registration-abstracts',
     question: 'When can I submit an abstract?',
     answer:
-      'See the Abstracts page for submission dates, guidelines and presenter registration deadlines.',
+      'Only registered delegates who have paid can submit, up to two abstracts each. See the Abstracts page for submission dates, presenter requirements and guidelines.',
   },
   {
     id: 'accommodation-guide',
