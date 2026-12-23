@@ -7,7 +7,7 @@ import { scrollWindowTo } from '../smoothScroll';
 // way. Its first picture is the hero's own beach. A wave then washes it off the page. Times are seconds into it.
 const SEEN_KEY = 'ispae-unni-film-seen';
 const LOAD_LIMIT_MS = 3000; // on a slow connection, go on to the countdown instead of waiting
-const REPLAY_LIMIT_MS = 8000;
+const REPLAY_LIMIT_MS = 20000; // asked for by name, with its first picture and Skip on screen
 const STALL_LIMIT_MS = 4000;
 const FADE_MS = 900;
 const WAVE_IN_MS = 950;
@@ -53,6 +53,21 @@ const place = (f: Frame) => `translate3d(${f.x}px, ${f.y}px, 0) scale(${f.s})`;
 const filmSrc = () => (Math.max(window.innerWidth, window.innerHeight * 0.6) * Math.min(2, window.devicePixelRatio || 1) <= 1500
   ? '/video/unni-film-small.mp4' : '/video/unni-film-large.mp4');
 
+/** The whole film, downloaded before it may start, so that it never runs dry partway. Kept for replays. */
+const films = new Map<string, Promise<string>>();
+function loadFilm(src: string) {
+  let film = films.get(src);
+  if (!film) {
+    film = fetch(src).then(async (response) => {
+      if (!response.ok) throw new Error(`Film: ${response.status}`);
+      return URL.createObjectURL(await response.blob());
+    });
+    film.catch(() => films.delete(src)); // try again next time
+    films.set(src, film);
+  }
+  return film;
+}
+
 /** The film plays once per visit: remembered for the tab, across page changes and reloads. */
 export function unniFilmSeen() {
   try { return window.sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
@@ -79,7 +94,7 @@ export function MascotReveal({ open = true, fromHero = false, onDone }: { open?:
   const video = useRef<HTMLVideoElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLImageElement>(null);
-  const [src] = useState(filmSrc);
+  const [src, setSrc] = useState<string>();
   const [line, setLine] = useState(-1);
   const [started, setStarted] = useState(false);
   const [shot, setShot] = useState<Shot>(fromHero ? 'hero' : 'sail');
@@ -88,6 +103,13 @@ export function MascotReveal({ open = true, fromHero = false, onDone }: { open?:
   const finished = useRef(onDone);
   useEffect(() => { finished.current = onDone; });
   const skip = useCallback(() => setLeaving((was) => was || 'skipped'), []);
+
+  useEffect(() => {
+    let alive = true;
+    // If it fails, the time limit below moves on to the countdown.
+    loadFilm(filmSrc()).then((url) => { if (alive) setSrc(url); }, () => undefined);
+    return () => { alive = false; };
+  }, []);
 
   // Hold the page still and keep the keyboard on the film while it covers the site.
   useLayoutEffect(() => {
