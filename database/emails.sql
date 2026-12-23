@@ -27,7 +27,7 @@ CREATE INDEX IF NOT EXISTS email_outbox_due ON ispae_2027.email_outbox (next_att
   WHERE status IN ('queued', 'sending');
 REVOKE ALL ON ispae_2027.email_outbox FROM PUBLIC;
 
--- Registrations per connection and hour. `client` is a keyed hash. Rows are deleted after about a day.
+-- Registrations and lookups per hour, by connection or email address. `client` is a keyed hash. Rows are deleted after about a day.
 CREATE TABLE IF NOT EXISTS ispae_2027.form_use (
   client text NOT NULL,
   hour timestamptz NOT NULL,

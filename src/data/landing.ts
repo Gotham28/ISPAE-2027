@@ -3,13 +3,14 @@
 // or labels it until a real value is filled in here. Never replace a pending value with a guess.
 
 import { EVENT_FACTS, EVENT_GATES } from '../config/event';
+import { UDS_LANDMARK_DISTANCES } from './conference';
 
 /** Opening of the main meeting, in IST. */
 export const MEETING_START_ISO: string = EVENT_FACTS.meetingStartIso;
 
 /**
  * Label of every button that leads to the registration page. While registration is closed the page is
- * a status page only, so the button says so instead of promising a form. Same destination either way.
+ * a status page with the lookup of an existing registration, so the button says so instead of promising a form. Same destination either way.
  */
 export const REGISTER_CTA_LABEL: string = EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates';
 
@@ -21,38 +22,38 @@ export const EVENT_MESSAGING = {
 
 /** Organising committee members confirmed for ISPAE 2027. */
 export const COMMITTEE_ROLES = [
-  { role: 'Organising Chairperson', name: 'Dr. Vijaykumar', photo: '/images/committee/dr-vijaykumar.jpg' },
-  { role: 'Organising Secretary', name: 'Dr. Veena', photo: '/images/committee/dr-veena.jpg' },
+  { role: 'Organising Chairperson', name: 'Dr M Vijayakumar', photo: '/images/committee/dr-vijaykumar.jpg' },
+  { role: 'Organising Secretary', name: 'Dr Veena V Nair', photo: '/images/committee/dr-veena.jpg' },
 ] as { role: string; name: string; photo?: string }[];
 
 /** The sailing route, in order. `at` is the place along the path (0 to 1). The organisers still have to confirm it. */
 export const BOAT_STOPS = [
   {
-    id: 'poovar', name: 'Poovar Island Resort', note: `PET programme, ${EVENT_FACTS.petDates}`, at: 0,
+    id: 'poovar', name: 'Poovar Island Resort', note: `PET programme, ${EVENT_FACTS.petDates}`, distance: `${UDS_LANDMARK_DISTANCES.poovar} from UDS`, at: 0,
     about: 'Where the Neyyar river meets the sea. Home of the PET programme.', image: '/images/trivandrum/poovar.jpg',
   },
   {
-    id: 'vizhinjam', name: 'Vizhinjam Lighthouse', note: 'Sightseeing', at: 0.2,
+    id: 'vizhinjam', name: 'Vizhinjam Lighthouse', note: 'Sightseeing', distance: `${UDS_LANDMARK_DISTANCES.vizhinjam} from UDS`, at: 0.2,
     about: 'A red-and-white tower above the harbour, with wide views along the Kovalam coast.', image: '/images/trivandrum/kovalam.jpg', focus: '0%',
   },
   {
-    id: 'padmanabhaswamy', name: 'Sree Padmanabhaswamy Temple', note: 'Sightseeing', at: 0.4,
+    id: 'padmanabhaswamy', name: 'Sree Padmanabhaswamy Temple', note: 'Sightseeing', distance: `${UDS_LANDMARK_DISTANCES.temple} from UDS`, at: 0.4,
     about: 'The city’s landmark temple, in Dravidian style, at the heart of the old fort.', image: '/images/trivandrum/padmanabhaswamy.jpg', focus: '35%',
   },
   {
-    id: 'napier', name: 'Napier Museum', note: 'Sightseeing', at: 0.6,
+    id: 'napier', name: 'Napier Museum', note: 'Sightseeing', distance: `${UDS_LANDMARK_DISTANCES.napier} from UDS`, at: 0.6,
     about: 'A 19th-century museum of art and natural history in landscaped grounds.', image: '/images/trivandrum/napier.jpg',
   },
   {
-    id: 'kanakakunnu', name: 'Kanakakunnu Palace', note: 'Sightseeing', at: 0.8,
+    id: 'kanakakunnu', name: 'Kanakakunnu Palace', note: 'Sightseeing', distance: `${UDS_LANDMARK_DISTANCES.kanakakunnu} from UDS`, at: 0.8,
     about: 'A hilltop palace of the Travancore royals, now a venue for the city’s cultural festivals.',
     image: '/images/trivandrum/kanakakunnu.jpg',
   },
   {
-    id: 'udayasamudra', name: 'Hotel Udayasamudra, Kovalam', note: `Biennial Meeting, ${EVENT_FACTS.meetingDates}`, at: 1,
+    id: 'udayasamudra', name: 'Hotel Udayasamudra (UDS), Kovalam', note: `Biennial Meeting, ${EVENT_FACTS.meetingDates}`, distance: UDS_LANDMARK_DISTANCES.uds, at: 1,
     about: 'Journey’s end, by the sea. Home of the Biennial Meeting.', image: '/images/hotel-udayasamudra.jpg',
   },
-] as { id: string; name: string; note: string; at: number; about: string; image?: string; focus?: string }[];
+] as { id: string; name: string; note: string; distance: string; at: number; about: string; image?: string; focus?: string }[];
 
 /** "15–17 October 2027" read as running prose ("15 to 17 October 2027"), so the draft letter keeps its wording. */
 const spoken = (dates: string) => dates.replace('–', ' to ');
@@ -62,6 +63,7 @@ export const WELCOME_2027 = {
   draft: !EVENT_GATES.welcomePublished,
   heading: 'Welcome to Keralam',
   paragraphs: [
+    'Dear Colleagues and friends,',
     `On behalf of KAPE and IAP Thiruvananthapuram, we warmly invite you to the 10th ISPAE Biennial Meeting, from ${spoken(EVENT_FACTS.meetingDates)} at ${EVENT_FACTS.venueShort}.`,
     `The meeting is preceded by the residential Pediatric Endocrinology Training (PET) programme at Poovar Island Resort, from ${spoken(EVENT_FACTS.petDates)}, for fellows and trainees building their clinical foundations.`,
     'Pediatric and adolescent endocrinology keeps moving: in diabetes technology, growth and puberty, thyroid and bone disorders, and differences of sex development. Our aim is a programme that is practical at the bedside, rigorous in its science and generous in its teaching, with room for young researchers to present their work.',

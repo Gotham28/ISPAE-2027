@@ -8,7 +8,7 @@ import {
   type AbstractContent,
 } from '../server/abstractWorkflow.js';
 import { abstractEmailOverview, queueMissingEmails, resendAbstractEmail } from '../server/email.js';
-import { tooMany } from '../server/registerHandler.js';
+import { connection, countUse } from '../server/registerHandler.js';
 import {
   abstractCategories, abstractPortalOpen, acceptsNewAbstracts, acceptsRevisions, closedMessage, countWords, decisions, declarations,
   maxDocumentBytes, needsRemarks, presentationFormats, submissionSwitchOpen, submissionWindow, WORD_LIMIT, type Role,
@@ -88,14 +88,18 @@ function content(data: Fields): AbstractContent {
 
 /** New abstracts from one connection in an hour. Hospitals and mobile networks share addresses. */
 const HOURLY_ABSTRACTS = 20;
+/** Attempts for one registered email address in an hour. */
+const HOURLY_PER_EMAIL = 10;
 
 async function submit(pool: Pool, data: Fields, req: IncomingMessage) {
   if (!acceptsNewAbstracts()) throw new RequestError(closedMessage(submissionSwitchOpen() ? submissionWindow() : 'open'), 403);
   const code = authorCode(data.code);
   const [reference, email] = [field(data.reference, 64), field(data.email, 254)];
   const sent = content(data);
-  if (await tooMany(req, pool, HOURLY_ABSTRACTS, 'abstract ')) {
-    throw new RequestError('Too many abstracts from this connection. Please try again in an hour.', 429);
+  // Without a count nothing is accepted: references must not be open to guessing.
+  if (await countUse('abstract from', connection(req), pool) > HOURLY_ABSTRACTS
+    || await countUse('abstract of', email.toLowerCase(), pool) > HOURLY_PER_EMAIL) {
+    throw new RequestError('Too many attempts to submit. Please try again in an hour.', 429);
   }
   return submitAbstract(pool, code, reference, email, sent);
 }

@@ -79,6 +79,7 @@ A rejection needs remarks and is final for the author. A coordinator can reopen 
 |---|---|---|
 | Abstracts for one registration | 2 | `ABSTRACTS_PER_REGISTRATION` in `src/config/event.ts`. Rejected ones count; `REJECTED_ABSTRACTS_COUNT` changes that |
 | Abstracts in an hour from one connection | 20 | `HOURLY_ABSTRACTS` in `api/abstracts.ts` |
+| Attempts to submit in an hour for one email address | 10 | `HOURLY_PER_EMAIL` in `api/abstracts.ts` |
 | Sign-in attempts in an hour from one connection | 60 | `HOURLY_SIGN_INS` in `reviewerAuth.ts` |
 
 A hospital or conference network can count as one connection. The connection address itself is not stored.
@@ -87,7 +88,9 @@ Keep request bodies, cookies and invitation command output out of logs. Invitati
 
 # Conference email
 
-Emails go out through Resend. A registration adds its "registration received" email to a queue in the same transaction, then the server tries to send it. Two daily runs (`vercel.json`, `/api/cron/emails`) send whatever is still waiting. One connection can register 20 people an hour.
+Emails go out through Resend. A registration adds its "registration received" email to a queue in the same transaction, then the server tries to send it. Two daily runs (`vercel.json`, `/api/cron/emails`) send whatever is still waiting.
+
+One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times: `name+1@` and `na.me@` count as `name@`. Change both limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration: 20 lookups per connection and 10 per email address in a clock hour. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to submitting an abstract. Lookup and new abstracts need the `form_use` table.
 
 ## Set up
 
@@ -95,7 +98,7 @@ Emails go out through Resend. A registration adds its "registration received" em
 2. Set these on the server: `RESEND_API_KEY`, `EMAIL_FROM` (such as `ISPAE 2027 <noreply@mail.ispae2027.com>`), `EMAIL_REPLY_TO` (the secretariat inbox), `CRON_SECRET` (a long random value) and, once the site has its own address, `SITE_URL`.
 3. Until `RESEND_API_KEY` and `EMAIL_FROM` are set, nothing is sent and emails wait in the queue.
 
-To undo the database change, apply `emails-rollback.sql`. Registrations are not affected; only the sending history is lost.
+To undo the database change, apply `emails-rollback.sql`. Registrations are not affected. Lookup and new abstracts stop working until `emails.sql` is applied again. The sending history is lost, and so is every email still waiting: applying `emails.sql` again does not bring them back or email older registrations. Run `npm run email -- status` first and send what is waiting.
 
 ## Abstract emails
 
@@ -132,6 +135,8 @@ npm run email -- retry failed
 `status` and `retry` use the database in `DATABASE_URL`, also when it comes from `.env`, and print its host first. Check that host. A registration made on a local preview that uses the live database is emailed by the next daily run.
 
 `status` lists emails that need attention. `failed` was refused six times, at least 30 minutes apart, for example because of a wrong address or setting. On a busy day that takes hours, on a quiet one about three days. `check` may or may not have arrived: look it up in Resend before using `retry`, which can send a second copy.
+
+Emails tried in an earlier run are sent after all others, so bad addresses do not hold up the rest.
 
 ## Tests
 

@@ -136,8 +136,8 @@ describe.skipIf(!url)('abstract workflow', () => {
     ]) await sql(file);
     await pool.query(`
       INSERT INTO registrations (reference_code, name, email, contact_no, designation, institution, state_city, category, dietary)
-      VALUES ('ISPAE27-AAA', 'Asha Nair', 'asha@example.org', '9', 'Doctor', 'Secret Hospital', 'Kochi', 'ISPAE Member', 'Veg'),
-             ('ISPAE27-BBB', 'Binu Das', 'binu@example.org', '9', 'Doctor', 'Other Hospital', 'Kochi', 'ISPAE Member', 'Veg')`);
+      VALUES ('ISPAE27-AAAAAAAAAAAAAAAAAAAAAAAA', 'Asha Nair', 'asha@example.org', '9', 'Doctor', 'Secret Hospital', 'Kochi', 'ISPAE Member', 'Veg'),
+             ('ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', 'Binu Das', 'binu@example.org', '9', 'Doctor', 'Other Hospital', 'Kochi', 'ISPAE Member', 'Veg')`);
     await pool.query("INSERT INTO ispae_2027.paid_registrations (registration_id, source) SELECT id, 'test' FROM registrations");
   });
 
@@ -156,7 +156,7 @@ describe.skipIf(!url)('abstract workflow', () => {
     title: 'Growth hormone outcomes', authors: 'Asha Nair, Ravi Menon', institution: 'Secret Hospital',
     category: abstractCategories[1], preferred_format: 'Oral', body: 'Background Methods Results Conclusion', declarations,
   };
-  const entry = { ...content, reference: 'ispae27-aaa', email: 'ASHA@example.org' };
+  const entry = { ...content, reference: 'ispae27-aaaaaaaaaaaaaaaaaaaaaaaa', email: 'ASHA@example.org' };
   async function submit(extra: object = {}) {
     const code = randomUUID();
     const reply = await call('submit', { ...entry, code, ...extra });
@@ -189,11 +189,27 @@ describe.skipIf(!url)('abstract workflow', () => {
 
   describe('submission', () => {
     it('needs a registration reference together with its own email', async () => {
-      for (const wrong of [{ reference: 'ISPAE27-ZZZ' }, { email: 'binu@example.org' }, { email: 'new@example.org' }]) {
+      for (const wrong of [{ reference: 'ISPAE27-000000000000000000000000' }, { email: 'binu@example.org' }, { email: 'new@example.org' }]) {
         expect((await call('submit', { ...entry, code: randomUUID(), ...wrong })).status).toBe(403);
       }
       expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(0);
       expect(await rows('SELECT 1 FROM ispae_2027.abstract_history')).toHaveLength(0);
+    });
+
+    it('refuses the numbered references of imported registrations, which anyone could guess', async () => {
+      await pool.query("UPDATE registrations SET reference_code='ISPAE27-0001' WHERE email='asha@example.org'");
+      const reply = await call('submit', { ...entry, code: randomUUID(), reference: 'ISPAE27-0001' });
+      expect([reply.status, reply.body.error]).toEqual([403, expect.stringMatching(/^No registration matches/)]);
+    });
+
+    it('accepts nothing when attempts cannot be counted', async () => {
+      await pool.query('ALTER TABLE ispae_2027.form_use RENAME TO form_use_away');
+      try {
+        expect((await call('submit', { ...entry, code: randomUUID() })).status).toBe(503);
+      } finally {
+        await pool.query('ALTER TABLE ispae_2027.form_use_away RENAME TO form_use');
+      }
+      expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(0);
     });
 
     it('works while registration is closed and stores the registered email', async () => {
@@ -231,7 +247,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       const again = await call('submit', { ...entry, code: codes[first] });
       expect([again.status, again.body.id]).toEqual([200, replies[first].body.id]);
       expect((await call('submit', { ...entry, code: codes[first], title: 'Other' })).status).toBe(409);
-      await submit({ reference: 'ISPAE27-BBB', email: 'binu@example.org' });
+      await submit({ reference: 'ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', email: 'binu@example.org' });
       expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(3);
     });
 
@@ -255,7 +271,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       const refused = await call('submit', { ...entry, code: randomUUID() });
       expect([refused.status, refused.body.error]).toEqual(
         [403, 'Your registration was found, but its payment is not confirmed yet. You can submit once it is.']);
-      for (const wrong of [{ email: 'binu@example.org' }, { reference: 'ISPAE27-ZZZ' }]) {
+      for (const wrong of [{ email: 'binu@example.org' }, { reference: 'ISPAE27-000000000000000000000000' }]) {
         const reply = await call('submit', { ...entry, code: randomUUID(), ...wrong });
         expect([reply.status, reply.body.error]).toEqual([403, expect.stringMatching(/^No registration matches/)]);
       }
@@ -265,9 +281,9 @@ describe.skipIf(!url)('abstract workflow', () => {
       await call('decide', { id, version: 2, decision: 'Returned', feedback: 'Fix' }, a.token);
       expect((await call('status', { code })).status).toBe(200);
       expect((await call('revise', { ...content, code, version: 3 })).status).toBe(200);
-      await pool.query("INSERT INTO ispae_2027.paid_registrations (registration_id, source) SELECT id, 'test' FROM registrations WHERE reference_code='ISPAE27-AAA'");
+      await pool.query("INSERT INTO ispae_2027.paid_registrations (registration_id, source) SELECT id, 'test' FROM registrations WHERE reference_code='ISPAE27-AAAAAAAAAAAAAAAAAAAAAAAA'");
       await submit();
-      expect((await call('submit', { ...entry, code: randomUUID(), reference: 'ISPAE27-BBB', email: 'binu@example.org' })).status).toBe(403);
+      expect((await call('submit', { ...entry, code: randomUUID(), reference: 'ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', email: 'binu@example.org' })).status).toBe(403);
     });
 
     describe('dates in India', () => {
@@ -312,9 +328,13 @@ describe.skipIf(!url)('abstract workflow', () => {
     });
 
     it('accepts twenty abstracts and sixty sign-ins an hour from one connection, each with its own count', async () => {
-      for (let i = 0; i < 20; i++) await submit();
-      const refused = await call('submit', { ...entry, code: randomUUID() });
-      expect([refused.status, refused.body.error]).toEqual([429, 'Too many abstracts from this connection. Please try again in an hour.']);
+      const other = { reference: 'ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', email: 'binu@example.org' };
+      for (let i = 0; i < 10; i++) await submit();
+      // Ten for one email address, whatever the reference.
+      const refused = await call('submit', { ...entry, code: randomUUID(), reference: 'ISPAE27-000000000000000000000000' });
+      expect([refused.status, refused.body.error]).toEqual([429, 'Too many attempts to submit. Please try again in an hour.']);
+      for (let i = 0; i < 9; i++) await submit(other);
+      expect((await call('submit', { ...entry, ...other, code: randomUUID() })).status).toBe(429);
       expect((await call('begin')).status).toBe(200);
       await pool.query('UPDATE ispae_2027.form_use SET uses=60 WHERE uses=1');
       expect((await call('begin')).status).toBe(429);
@@ -657,7 +677,8 @@ describe.skipIf(!url)('abstract workflow', () => {
       }
       expect((await call('open', { id }, a.token)).status).toBe(404);
       for (let i = 0; i < 10; i++) {
-        const next = await submit();
+        // Two delegates, because one email address has ten attempts an hour.
+        const next = await submit(i % 2 ? { reference: 'ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', email: 'binu@example.org' } : {});
         await call('assign', { ...next, faculty: a.id }, c.token);
         const replies = await Promise.all([
           call('decide', { id: next.id, version: 2, decision: 'Accepted (oral)' }, a.token),
@@ -1119,8 +1140,8 @@ describe.skipIf(!url)('abstract workflow', () => {
       sendingOn();
       vi.stubGlobal('fetch', () => Promise.reject(new Error('down')));
       const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const journey = async () => {
-        const { code, id } = await submit();
+      const journey = async (submitted?: Awaited<ReturnType<typeof submit>>) => {
+        const { code, id } = submitted ?? await submit();
         expect((await call('assign', { id, version: 1, faculty: a.id }, c.token)).status).toBe(200);
         expect((await call('decide', { id, version: 2, decision: 'Returned', feedback: 'x' }, a.token)).status).toBe(200);
         expect((await call('revise', { ...content, code, version: 3 })).status).toBe(200);
@@ -1134,8 +1155,11 @@ describe.skipIf(!url)('abstract workflow', () => {
       await sql('database/abstract-emails-rollback.sql'); // The new server before the migration.
       await journey();
       expect((await emailList(c.token)).problems).toEqual([]);
+      const waitingOne = await submit();
       await sql('database/emails-rollback.sql');
-      await journey();
+      // This also removes the count of attempts, so nothing new is accepted. Every later step still works.
+      expect((await call('submit', { ...entry, code: randomUUID() })).status).toBe(503);
+      await journey(waitingOne);
       expect(quiet.mock.calls.flat().join()).not.toMatch(/asha|growth|@/i);
       quiet.mockRestore();
       await Promise.all(background);

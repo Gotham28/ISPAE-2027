@@ -5,7 +5,7 @@ import { EVENT_FACTS } from '../config/event';
 import { abbreviated, withoutYear } from '../data/conference';
 import { REGISTER_CTA_LABEL } from '../data/landing';
 
-export type PageView = 'home' | 'programme' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'contact' | 'terms';
+export type PageView = 'home' | 'programme' | 'pet' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'contact' | 'terms';
 
 interface HeaderProps {
   currentView: PageView;
@@ -16,7 +16,8 @@ const NAV_ITEMS: { view: PageView; label: string }[] = [
   { view: 'home', label: 'Home' },
   { view: 'about', label: 'About' },
   { view: 'programme', label: 'Programme' },
-  { view: 'workshops', label: 'PET & Workshops' },
+  { view: 'pet', label: 'PET' },
+  { view: 'workshops', label: 'Workshops' },
   { view: 'faculty', label: 'Faculty' },
   { view: 'abstracts', label: 'Abstracts' },
   { view: 'venue', label: 'Venue & Travel' },

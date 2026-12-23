@@ -24,7 +24,8 @@ const hints: Record<PageView, string> = {
   programme: 'Choose a day to save it or add it to Google Calendar.',
   abstracts: 'Check the guidelines before preparing your abstract.',
   contact: 'Keep your registration reference handy for your next visit.',
-  workshops: 'The residential PET programme is at Poovar Island Resort.',
+  pet: 'The residential PET programme is at Poovar Island Resort.',
+  workshops: 'Workshop details will be announced shortly.',
   terms: 'Find the meeting details and registration information here.',
 };
 
@@ -33,7 +34,7 @@ const stamps = [
   { id: 'kovalam', title: 'Kovalam', icon: Waves, hint: 'View the Kovalam map' },
   { id: 'poovar', title: 'Poovar', icon: Sailboat, hint: 'View the Poovar map' },
   { id: 'science', title: 'Science', icon: Microscope, hint: 'Explore the scientific programme' },
-  { id: 'learning', title: 'Learning', icon: BookOpen, hint: 'Explore PET & workshops' },
+  { id: 'learning', title: 'Learning', icon: BookOpen, hint: 'Visit PET or Workshops' },
   { id: 'delegate', title: 'Delegate', icon: GraduationCap, hint: 'Complete or retrieve a registration' },
 ] as const;
 type Stamp = typeof stamps[number]['id'];
@@ -146,7 +147,7 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   useEffect(() => {
     if (view === 'home') earnStamp('welcome');
     if (view === 'programme') earnStamp('science');
-    if (view === 'workshops') earnStamp('learning');
+    if (view === 'pet' || view === 'workshops') earnStamp('learning');
     if (view === 'venue') earnStamp('kovalam');
   }, [view]);
   useEffect(() => {

@@ -7,7 +7,7 @@ import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { queueAccountEmail, sendAbstractEmails, transaction } from '../server/email.js';
-import { tooMany } from '../server/registerHandler.js';
+import { connection, countUse } from '../server/registerHandler.js';
 import type { AccountEvent, ReviewSession, Role } from '../src/data/abstracts.js';
 
 /** The signed-in person, read from the live record on every request. */
@@ -127,7 +127,7 @@ export async function reviewerAccess(
   }
 
   if (data.action === 'begin') {
-    if (await tooMany(req, pool, HOURLY_SIGN_INS, 'sign-in ')) {
+    if (await countUse('sign-in from', connection(req), pool) > HOURLY_SIGN_INS) {
       throw new RequestError('Too many sign-ins from this connection. Please try again in an hour.', 429);
     }
     const inviteHash = typeof data.invite === 'string' ? hash(data.invite.trim()) : null;

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -10,9 +11,10 @@ import { registrationReceived } from './emailTemplates';
 const background = vi.hoisted(() => [] as Promise<unknown>[]);
 vi.mock('@vercel/functions', () => ({ waitUntil: (work: Promise<unknown>) => { background.push(work); } }));
 
+const gate = vi.hoisted(() => ({ open: true }));
 vi.mock('../src/config/event.js', async original => {
   const event = await original<typeof import('../src/config/event')>();
-  return { ...event, EVENT_GATES: { ...event.EVENT_GATES, registrationOpen: true } };
+  return { ...event, EVENT_GATES: { ...event.EVENT_GATES, get registrationOpen() { return gate.open; } } };
 });
 
 const sample = { name: 'Asha Nair', email: 'asha@example.org', category: 'ISPAE Member', referenceCode: 'ISPAE27-ABC', createdAt: '' };
@@ -107,20 +109,22 @@ describe.skipIf(!url)('email queue', () => {
     await pool.query(readFileSync('database/emails-rollback.sql', 'utf8'));
     await pool.query(readFileSync('database/emails.sql', 'utf8'));
     await pool.query(readFileSync('database/emails.sql', 'utf8'));
+    gate.open = true;
     calls = [];
     background.length = 0;
     reply = n => [200, { id: 'provider-' + n }];
   });
 
   /** Register through the real handler, with sending off unless the settings are in the environment. */
-  async function register(email: string, address = '192.0.2.1') {
+  const register = (email: string, address?: string) => post({
+    action: 'register', name: 'Asha Nair', email, contactNo: '9999999999', designation: 'Doctor',
+    institution: 'Hospital', stateCity: 'Kochi', category: 'ISPAE Member', dietary: 'Veg',
+  }, address);
+
+  async function post(body: Record<string, string>, address = '192.0.2.1') {
     const { register: handler } = await import('./registerHandler');
     let text = '';
     const res = { statusCode: 0, setHeader() {}, end(body: string) { text = body; } };
-    const body = {
-      action: 'register', name: 'Asha Nair', email, contactNo: '9999999999', designation: 'Doctor',
-      institution: 'Hospital', stateCity: 'Kochi', category: 'ISPAE Member', dietary: 'Veg',
-    };
     const req = { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': address }, body };
     await handler(req as unknown as IncomingMessage, res as unknown as ServerResponse);
     return { status: res.statusCode, ...JSON.parse(text) };
@@ -186,6 +190,46 @@ describe.skipIf(!url)('email queue', () => {
     expect(JSON.stringify((await pool.query('SELECT * FROM ispae_2027.form_use')).rows)).not.toContain('192.0.2');
   });
 
+  it('limits versions of one mailbox, also when they arrive together', async () => {
+    const versions = ['a.sha', 'asha', 'asha+1', 'asha+2', 'as.ha+3', 'asha+4', 'ash.a', 'asha+5'];
+    const answers = await Promise.all(versions.map((name, i) => register(name + '@example.org', '192.0.2.' + i)));
+    expect(answers.map(answer => answer.status).sort()).toEqual([201, 201, 201, 201, 201, 429, 429, 429]);
+    expect(await rows()).toHaveLength(5);
+    expect((await register('asha@mail.example.org')).status).toBe(201);
+    expect((await register('ashab@example.org')).status).toBe(201);
+    expect((await register('+a@example.org')).status).toBe(201);
+    expect((await register('+b@example.org')).status).toBe(201);
+  });
+
+  it('finds a registration while registration is closed, but takes no new one', async () => {
+    const { registration } = await register('one@example.org');
+    gate.open = false;
+    const found = await post({ action: 'lookup', email: 'One@example.org', ref: registration.referenceCode.toLowerCase() });
+    expect(found).toMatchObject({ status: 200, registration: { referenceCode: registration.referenceCode } });
+    expect((await post({ action: 'lookup', email: 'two@example.org', ref: registration.referenceCode })).status).toBe(404);
+    expect((await register('two@example.org')).status).toBe(503);
+    expect((await post({})).status).toBe(503);
+    expect((await pool.query('SELECT 1 FROM registrations')).rowCount).toBe(1);
+  });
+
+  it('does not find imported records, whose references can be guessed', async () => {
+    await register('one@example.org');
+    await pool.query("UPDATE registrations SET reference_code='ISPAE27-PDF001'");
+    expect((await post({ action: 'lookup', email: 'one@example.org', ref: 'ISPAE27-PDF001' })).status).toBe(404);
+  });
+
+  it('stops guessing at references, by email address and by connection', async () => {
+    const { registration } = await register('one@example.org');
+    const look = (email: string, ref: string, address?: string) => post({ action: 'lookup', email, ref }, address);
+    for (let i = 0; i < 10; i++) expect((await look('one@example.org', 'ISPAE27-P0000' + i, '192.0.2.' + i)).status).toBe(404);
+    expect((await look('one@example.org', registration.referenceCode, '192.0.2.99')).status).toBe(429);
+    for (let i = 0; i < 20; i++) expect((await look(`d${i}@example.org`, 'ISPAE27-P00001', '192.0.2.50')).status).toBe(404);
+    expect((await look('d20@example.org', 'ISPAE27-P00001', '192.0.2.50')).status).toBe(429);
+    expect((await register('two@example.org', '192.0.2.50')).status).toBe(201);
+    await pool.query('DROP TABLE ispae_2027.form_use');
+    expect((await look('one@example.org', registration.referenceCode)).status).toBe(503);
+  });
+
   it('saves the registration when the queue is missing', async () => {
     await pool.query(readFileSync('database/emails-rollback.sql', 'utf8'));
     expect((await register('one@example.org')).status).toBe(201);
@@ -226,6 +270,30 @@ describe.skipIf(!url)('email queue', () => {
     expect(await deliver(pool, settings)).toBe(0);
     expect(await rows()).toMatchObject([{ status: 'check' }]);
     expect(calls).toHaveLength(2);
+  });
+
+  it('never gives up on, or repeats, an unclear email that is refused afterwards', async () => {
+    await register('one@example.org');
+    reply = n => n === 1 ? 'hang up' : [422, { name: 'validation_error' }];
+    expect(await deliver(pool, settings, fast)).toBe(0);
+    expect(await rows()).toMatchObject([{ status: 'sending', last_error: '422 validation_error' }]);
+    await later('24 hours');
+    expect(await deliver(pool, settings, fast)).toBe(0);
+    expect(await rows()).toMatchObject([{ status: 'check' }]);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('goes on when an unclear email is refused, now and in the next run', async () => {
+    await register('bad@example.org');
+    await register('one@example.org');
+    reply = n => n === 1 ? 'hang up' : calls.at(-1)?.body.to[0] === 'bad@example.org' ? [422, { name: 'validation_error' }] : [200, { id: 'x' }];
+    expect(await deliver(pool, settings, fast)).toBe(1);
+    await later('12 hours');
+    await register('two@example.org');
+    calls = [];
+    reply = () => [200, { id: 'x' }];
+    await deliver(pool, settings, fast);
+    expect(calls.map(call => call.body.to[0])).toEqual(['two@example.org', 'bad@example.org']);
   });
 
   it('tries an unclear email again in a later run, with the same key', async () => {
@@ -292,6 +360,18 @@ describe.skipIf(!url)('email queue', () => {
     expect((await pool.query('SELECT 1 FROM ispae_2027.form_use')).rowCount).toBe(0);
   });
 
+  it('sends the emails even when old counts cannot be cleared', async () => {
+    await register('one@example.org');
+    await pool.query('DROP TABLE ispae_2027.form_use');
+    sendingOn();
+    vi.stubEnv('CRON_SECRET', 'right');
+    const { default: cron } = await import('../api/cron/emails');
+    const res = { statusCode: 0, setHeader() {}, end() {} };
+    await cron({ headers: { authorization: 'Bearer right' } } as unknown as IncomingMessage, res as unknown as ServerResponse);
+    expect(res.statusCode).toBe(200);
+    expect(await rows()).toMatchObject([{ status: 'sent' }]);
+  });
+
   it('waits when the quota is full, then sends', async () => {
     await register('one@example.org');
     await register('two@example.org');
@@ -303,6 +383,29 @@ describe.skipIf(!url)('email queue', () => {
     reply = () => [200, { id: 'x' }];
     expect(await deliver(pool, settings)).toBe(2);
   });
+
+  it('sends other emails before those refused earlier', async () => {
+    for (let i = 0; i < 4; i++) await register(`bad${i}@example.org`);
+    reply = () => [422, { name: 'validation_error' }];
+    for (let i = 0; i < 2; i++) { await deliver(pool, settings, fast); await later('12 hours'); }
+    for (let i = 0; i < 3; i++) await register(`good${i}@example.org`);
+    calls = [];
+    reply = () => calls.at(-1)?.body.to[0].startsWith('bad') ? [422, { name: 'validation_error' }] : [200, { id: 'x' }];
+    expect(await deliver(pool, settings, fast)).toBe(3);
+    expect(calls.slice(0, 3).every(call => call.body.to[0].startsWith('good'))).toBe(true);
+  });
+
+  it('sends refused emails again on request, and leaves the others alone', async () => {
+    for (const name of ['failed', 'check', 'sent']) await register(name + '@example.org');
+    await pool.query(`UPDATE ispae_2027.email_outbox o SET status=split_part(r.email, '@', 1), attempts=6, first_attempt_at=now()
+      FROM registrations r WHERE r.id=o.registration_id`);
+    // The address is given here, so a .env file on this computer is not used.
+    execFileSync(process.execPath, ['node_modules/vite-node/vite-node.mjs', '--config', 'vitest.config.ts', 'scripts/email.ts', '--', 'retry', 'failed'],
+      { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' });
+    expect((await rows()).map(row => [row.status, row.attempts])).toEqual([['queued', 0], ['check', 6], ['sent', 6]]);
+    expect(await deliver(pool, settings, fast)).toBe(1);
+    expect(calls.map(call => call.body.to[0])).toEqual(['failed@example.org']);
+  }, 30_000);
 
   it('goes on after a refused address, and gives up on it after six runs', async () => {
     await register('one@example.org');

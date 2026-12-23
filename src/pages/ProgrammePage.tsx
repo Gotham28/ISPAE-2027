@@ -32,9 +32,12 @@ export function ProgrammePage({ onNavigate }: ProgrammePageProps) {
               <button
                 type="button"
                 className="btn-lime"
-                onClick={() => onNavigate('workshops')}
+                onClick={() => onNavigate('pet')}
               >
-                PET &amp; Workshops <ArrowRight size={16} aria-hidden="true" />
+                PET programme <ArrowRight size={16} aria-hidden="true" />
+              </button>
+              <button type="button" className="btn-lime" onClick={() => onNavigate('workshops')}>
+                Clinical Workshops <ArrowRight size={16} aria-hidden="true" />
               </button>
             </div>
           </div>

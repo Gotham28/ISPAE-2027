@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { recordAccountEvent, RequestError, type Staff } from '../database/reviewerAuth.js';
 import { queueAbstractEmails, sendAbstractEmails, transaction } from './email.js';
+import { RANDOM_REFERENCE } from './registerHandler.js';
 import { ABSTRACTS_PER_REGISTRATION, REJECTED_ABSTRACTS_COUNT } from '../src/config/event.js';
 import type {
   AbstractEvent, AccountLogEntry, CoordinatorAbstract, CoordinatorRow, Decision, FacultyAbstract, FacultyMember, FacultyOverview, FacultyRow,
@@ -84,7 +85,8 @@ async function eligibleRegistration(client: PoolClient, reference: string, email
     SELECT r.id, r.email, EXISTS (SELECT 1 FROM ispae_2027.paid_registrations p WHERE p.registration_id=r.id) AS paid
     FROM public.registrations r WHERE r.reference_code=$1 AND lower(r.email)=$2 FOR NO KEY UPDATE OF r`,
     [reference.toUpperCase(), email.toLowerCase()]);
-  if (!result.rowCount) {
+  // Imported registrations have numbered references that anyone could guess, so they need a new one first.
+  if (!result.rowCount || !RANDOM_REFERENCE.test(reference.toUpperCase())) {
     throw new RequestError('No registration matches this reference and email. Use both exactly as in your registration.', 403);
   }
   if (!result.rows[0].paid) {
