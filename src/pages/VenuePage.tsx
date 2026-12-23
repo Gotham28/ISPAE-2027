@@ -2,11 +2,32 @@ import { useEffect, useRef, useState } from 'react';
 import { earnStamp } from '../components/UnniGuide';
 import { SaveButton } from '../components/Planner';
 import { useMotionPaused } from '../components/MotionToggle';
-import { ArrowUpRight, BedDouble, MapPin, Navigation, Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BedDouble,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Expand,
+  Info,
+  Mail,
+  MapPin,
+  Navigation,
+  Phone,
+  Plane,
+  Play,
+  Sailboat,
+  Flower2,
+  UtensilsCrossed,
+  Waves,
+  X,
+} from 'lucide-react';
 import { PageMascot } from '../components/PageMascot';
 import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
 import { excursionGroups, outings, stays, venues } from '../data/travel';
+import { VENUE_DOSSIERS, type VenueDossier, type VenueFact, type VenueKey } from '../data/venueDetails';
 import '../styles/travel.css';
 
 const directions = (place: string) =>
@@ -23,6 +44,16 @@ const films: Record<string, string> = {
   'vellayani-lake.jpg': '/video/travel-vellayani-lake.mp4',
   'kovalam.jpg': '/video/hero-kovalam-shore.mp4',
 };
+
+const factIcons: Record<VenueFact['icon'], typeof BedDouble> = {
+  bed: BedDouble,
+  building: Building2,
+  waves: Waves,
+  plane: Plane,
+  sailboat: Sailboat,
+};
+
+const venueKeyFor = (area: string): VenueKey => (area.toLowerCase() === 'poovar' ? 'poovar' : 'kovalam');
 
 function TravelFilm({ image }: { image: string }) {
   const paused = useMotionPaused();
@@ -44,19 +75,388 @@ function TravelFilm({ image }: { image: string }) {
   return <video className="trip-film" ref={video} src={src} muted loop playsInline poster={image} preload="none" aria-hidden="true" />;
 }
 
-function VenueMap() {
-  const [selected, setSelected] = useState(0);
-  const venue = venues[selected];
-  useEffect(() => { earnStamp(venue.area === 'Poovar' ? 'poovar' : 'kovalam'); }, [venue]);
+function VenueSwitcher({ selected, onSelect }: { selected: number; onSelect: (index: number) => void }) {
   return (
-    <section className="travel-block" aria-label="Venue maps">
-      <div className="travel-options" role="group" aria-label="Choose a conference venue">
-        {venues.map((item, i) => (
-          <button key={item.area} type="button" aria-pressed={selected === i} onClick={() => setSelected(i)}>
-            <MapPin size={16} aria-hidden="true" /> {item.area}
+    <div className="venue-switcher" role="group" aria-label="Choose a conference venue">
+      {venues.map((item, i) => {
+        const dossier = VENUE_DOSSIERS[venueKeyFor(item.area)];
+        const active = selected === i;
+        return (
+          <button
+            key={item.area}
+            type="button"
+            className={`venue-switch-card${active ? ' is-selected' : ''}`}
+            aria-pressed={active}
+            onClick={() => onSelect(i)}
+          >
+            <span className="venue-switch-thumb">
+              <img
+                src={dossier.cardImage}
+                alt=""
+                style={dossier.cardFocus ? { objectPosition: dossier.cardFocus } : undefined}
+              />
+            </span>
+            <span className="venue-switch-body">
+              <span className="venue-switch-meta">{dossier.programme} · {item.dates}</span>
+              <strong>{dossier.shortName}</strong>
+              <span className="venue-switch-place">
+                <MapPin size={14} aria-hidden="true" /> {item.area} · {dossier.badge}
+              </span>
+            </span>
           </button>
-        ))}
+        );
+      })}
+    </div>
+  );
+}
+
+function VenueLightbox({
+  dossier,
+  initial,
+  close,
+}: {
+  dossier: VenueDossier;
+  initial: number;
+  close: () => void;
+}) {
+  const [index, setIndex] = useState(initial);
+  const photo = dossier.photos[index];
+  const dialog = useRef<HTMLDialogElement>(null);
+  const touch = useRef(0);
+  const move = (delta: number) => setIndex((i) => (i + delta + dossier.photos.length) % dossier.photos.length);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="trip-dialog venue-lightbox"
+      data-lenis-prevent=""
+      aria-label={`${dossier.shortName} photo gallery`}
+      onClose={close}
+      onClick={(e) => {
+        if (e.target === dialog.current) dialog.current?.close();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') move(1);
+        if (e.key === 'ArrowLeft') move(-1);
+      }}
+      onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => {
+        const dx = e.changedTouches[0].clientX - touch.current;
+        if (Math.abs(dx) > 68) move(dx > 0 ? -1 : 1);
+      }}
+    >
+      <button className="plan-close" type="button" aria-label="Close photo" onClick={() => dialog.current?.close()}>
+        <X />
+      </button>
+      <div className="venue-lightbox-stage">
+        <img
+          key={photo.src}
+          src={photo.src}
+          alt={photo.alt}
+          style={photo.focus ? { objectPosition: photo.focus } : undefined}
+        />
       </div>
+      <div className="venue-lightbox-bar">
+        <div className="venue-lightbox-text" aria-live="polite">
+          <span>{dossier.shortName} · {photo.credit}</span>
+          <h2>{photo.title}</h2>
+          <p>{photo.caption}</p>
+        </div>
+        <div className="postcard-nav venue-lightbox-nav">
+          <button type="button" aria-label="Previous photo" onClick={() => move(-1)}>
+            <ChevronLeft />
+          </button>
+          <span>{index + 1} / {dossier.photos.length}</span>
+          <button type="button" aria-label="Next photo" onClick={() => move(1)}>
+            <ChevronRight />
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function VenueDossierView({ dossier, query }: { dossier: VenueDossier; query: string }) {
+  const [lightbox, setLightbox] = useState<number>();
+
+  useEffect(() => {
+    setLightbox(undefined);
+  }, [dossier.key]);
+
+  const widePhotos = dossier.photos.filter((p) => p.aspect === 'wide');
+  const portraitPhotos = dossier.photos.filter((p) => p.aspect === 'portrait');
+
+  return (
+    <div className="venue-dossier" key={dossier.key}>
+      {/* At-a-glance facts */}
+      <div className="venue-facts-strip" aria-label={`${dossier.shortName} quick facts`}>
+        {dossier.facts.map((fact) => {
+          const Icon = factIcons[fact.icon];
+          return (
+            <div className="venue-fact-card" key={fact.label}>
+              <span className="venue-fact-icon" aria-hidden="true">
+                <Icon size={20} />
+              </span>
+              <strong>{fact.value}</strong>
+              <span className="venue-fact-label">{fact.label}</span>
+              <p>{fact.detail}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Curated photo gallery */}
+      <section className="venue-section" aria-labelledby={`gallery-${dossier.key}`}>
+        <div className="travel-intro venue-section-head">
+          <p className="ks-script venue-kicker">{dossier.galleryKicker}</p>
+          <h2 className="section-h2" id={`gallery-${dossier.key}`}>{dossier.galleryHeading}</h2>
+          <p>{dossier.gallerySubtitle}</p>
+        </div>
+
+        {dossier.galleryLayout === 'bento' ? (
+          <div className="venue-bento">
+            {dossier.photos.map((photo, i) => (
+              <button
+                key={photo.src}
+                type="button"
+                className={`venue-photo-tile venue-bento-item-${i + 1}`}
+                onClick={() => setLightbox(i)}
+                aria-label={`View larger photo: ${photo.title}`}
+              >
+                <img
+                  src={photo.src}
+                  loading="lazy"
+                  alt={photo.alt}
+                  style={photo.focus ? { objectPosition: photo.focus } : undefined}
+                />
+                <span className="venue-photo-scrim" aria-hidden="true" />
+                <span className="venue-photo-expand" aria-hidden="true">
+                  <Expand size={16} />
+                </span>
+                <span className="venue-photo-caption">
+                  <strong>{photo.title}</strong>
+                  <span>{photo.caption}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="venue-editorial-gallery">
+            <div className="venue-wide-duo">
+              {widePhotos.map((photo) => {
+                const idx = dossier.photos.indexOf(photo);
+                return (
+                  <button
+                    key={photo.src}
+                    type="button"
+                    className="venue-photo-tile is-wide"
+                    onClick={() => setLightbox(idx)}
+                    aria-label={`View larger photo: ${photo.title}`}
+                  >
+                    <img
+                      src={photo.src}
+                      loading="lazy"
+                      alt={photo.alt}
+                      style={photo.focus ? { objectPosition: photo.focus } : undefined}
+                    />
+                    <span className="venue-photo-scrim" aria-hidden="true" />
+                    <span className="venue-photo-expand" aria-hidden="true">
+                      <Expand size={16} />
+                    </span>
+                    <span className="venue-photo-caption">
+                      <strong>{photo.title}</strong>
+                      <span>{photo.caption}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="venue-portrait-grid">
+              {portraitPhotos.map((photo) => {
+                const idx = dossier.photos.indexOf(photo);
+                return (
+                  <button
+                    key={photo.src}
+                    type="button"
+                    className="venue-photo-tile is-portrait"
+                    onClick={() => setLightbox(idx)}
+                    aria-label={`View larger photo: ${photo.title}`}
+                  >
+                    <img src={photo.src} loading="lazy" alt={photo.alt} />
+                    <span className="venue-photo-scrim" aria-hidden="true" />
+                    <span className="venue-photo-expand" aria-hidden="true">
+                      <Expand size={16} />
+                    </span>
+                    <span className="venue-photo-caption">
+                      <strong>{photo.title}</strong>
+                      <span>{photo.caption}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <p className="venue-credit-inline">{dossier.creditNote}</p>
+        {lightbox !== undefined && (
+          <VenueLightbox dossier={dossier} initial={lightbox} close={() => setLightbox(undefined)} />
+        )}
+      </section>
+
+      {/* About the property & conference spaces */}
+      <section className="venue-section venue-overview-grid" aria-labelledby={`about-${dossier.key}`}>
+        <article className="venue-about-card">
+          <p className="ks-script venue-kicker">About the venue</p>
+          <h2 className="section-h2" id={`about-${dossier.key}`}>{dossier.name}</h2>
+          <p className="venue-tagline">{dossier.tagline}</p>
+          {dossier.overview.map((paragraph) => (
+            <p className="venue-body" key={paragraph}>{paragraph}</p>
+          ))}
+          <div className="venue-allocation-note">
+            <Info size={18} aria-hidden="true" />
+            <p>{dossier.allocationNote}</p>
+          </div>
+        </article>
+
+        <div className="venue-spaces-card">
+          <h3 className="venue-panel-heading">
+            <Building2 size={20} aria-hidden="true" /> {dossier.spacesHeading}
+          </h3>
+          <p className="venue-panel-intro">{dossier.spacesIntro}</p>
+          <ul className="venue-spaces-list">
+            {dossier.spaces.map((space) => (
+              <li key={space.name}>
+                <div className="venue-space-head">
+                  <strong>{space.name}</strong>
+                  {space.area && <span className="venue-space-area">{space.area}</span>}
+                </div>
+                {(space.theatre || space.floating || space.cluster || space.classroom || space.boardroom) && (
+                  <div className="venue-space-caps">
+                    {space.theatre && <span><b>Theatre</b> {space.theatre}</span>}
+                    {space.floating && <span><b>Floating</b> {space.floating}</span>}
+                    {space.cluster && <span><b>Cluster</b> {space.cluster}</span>}
+                    {space.classroom && <span><b>Classroom</b> {space.classroom}</span>}
+                    {space.boardroom && <span><b>Boardroom</b> {space.boardroom}</span>}
+                  </div>
+                )}
+                {space.note && <p className="venue-space-note">{space.note}</p>}
+              </li>
+            ))}
+          </ul>
+          <div className="venue-av-row" aria-label="Event support and amenities">
+            {dossier.avHighlights.map((item) => (
+              <span key={item}>{item}</span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Accommodation, Dining & Wellness trio */}
+      <section className="venue-section venue-trio" aria-label="Accommodation, dining and wellness">
+        <article className="venue-trio-card">
+          <span className="venue-trio-icon" aria-hidden="true"><BedDouble size={22} /></span>
+          <h3>Stay &amp; rooms</h3>
+          <p className="venue-trio-lead">{dossier.accommodationSummary}</p>
+          <ul className="venue-detail-list">
+            {dossier.roomCategories.map((room) => (
+              <li key={room.name}>
+                <strong>{room.name}</strong>
+                <span>{room.detail}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="venue-checkin"><Clock size={15} aria-hidden="true" /> {dossier.checkInOut}</p>
+        </article>
+
+        <article className="venue-trio-card">
+          <span className="venue-trio-icon" aria-hidden="true"><UtensilsCrossed size={22} /></span>
+          <h3>Dining &amp; lounges</h3>
+          <ul className="venue-detail-list">
+            {dossier.dining.map((spot) => (
+              <li key={spot.name}>
+                <strong>{spot.name} <small>{spot.style}</small></strong>
+                <span>{spot.description}</span>
+              </li>
+            ))}
+          </ul>
+        </article>
+
+        <article className="venue-trio-card">
+          <span className="venue-trio-icon" aria-hidden="true"><Flower2 size={22} /></span>
+          <h3>Wellness &amp; leisure</h3>
+          <ul className="venue-bullet-list">
+            {dossier.wellness.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </article>
+      </section>
+
+      {/* Getting there & direct hotel contact */}
+      <section className="venue-section venue-logistics-grid" aria-label="Travel distances and hotel contact">
+        <article className="venue-distances-card">
+          <h3>Getting there</h3>
+          <dl className="venue-distances">
+            {dossier.distances.map((row) => (
+              <div key={row.place}>
+                <dt>{row.place}</dt>
+                <dd>
+                  <strong>{row.distance}</strong>
+                  {row.note && <span>{row.note}</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </article>
+
+        <article className="venue-contact-card">
+          <span className="venue-contact-badge">{dossier.badge}</span>
+          <h3>Direct hotel details</h3>
+          <p className="venue-contact-address">
+            <MapPin size={17} aria-hidden="true" /> {dossier.address}
+          </p>
+          <div className="venue-contact-lines">
+            <a href={`tel:${dossier.phones[0].replace(/\s+/g, '')}`}>
+              <Phone size={16} aria-hidden="true" /> {dossier.phones.join(' · ')}
+            </a>
+            <a href={`mailto:${dossier.email}`}>
+              <Mail size={16} aria-hidden="true" /> {dossier.email}
+            </a>
+          </div>
+          <div className="venue-official-links">
+            {dossier.officialLinks.map((link) => (
+              <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
+                {link.label} <ArrowUpRight size={15} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+          <a
+            className="venue-contact-cta"
+            href={directions(query)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Navigation size={16} aria-hidden="true" /> Open in Google Maps
+          </a>
+        </article>
+      </section>
+    </div>
+  );
+}
+
+function VenueMap({ selected, onSelect }: { selected: number; onSelect: (index: number) => void }) {
+  const venue = venues[selected];
+  const dossier = VENUE_DOSSIERS[venueKeyFor(venue.area)];
+  useEffect(() => { earnStamp(venue.area === 'Poovar' ? 'poovar' : 'kovalam'); }, [venue]);
+
+  return (
+    <section className="travel-block" aria-label="Venue maps and hotel guide">
+      <VenueSwitcher selected={selected} onSelect={onSelect} />
       <div className="travel-map">
         <div className="travel-scene">
           {venues.map((item, i) => (
@@ -65,6 +465,7 @@ function VenueMap() {
           <TravelFilm key={venue.area} image={venue.image} />
           <div aria-live="polite" aria-atomic="true">
             <div key={venue.area} className="travel-caption">
+              <span className="venue-scene-badge">{dossier.badge}</span>
               <span>{venue.programme} · {venue.dates}</span>
               <h2>{venue.name}</h2>
               <p>{venue.arrival}</p>
@@ -82,6 +483,7 @@ function VenueMap() {
           referrerPolicy="no-referrer-when-downgrade"
           src={`https://www.google.com/maps?q=${encodeURIComponent(venue.query)}&z=16&output=embed`} />
       </div>
+      <VenueDossierView dossier={dossier} query={venue.query} />
     </section>
   );
 }
@@ -204,6 +606,7 @@ function Outings() {
       {postcard !== undefined && <Postcards initial={postcard} close={() => setPostcard(undefined)} />}
       <details className="travel-credits">
         <summary>Photo &amp; film credits</summary>
+        <p>Hotel Udayasamudra photographs courtesy of <a href="https://www.udshotels.com/uday-samudra-leisure-beach-hotel-spa/gallery.html" target="_blank" rel="noopener noreferrer">UDS Group of Hotels</a>. Poovar Island Resort photographs courtesy of <a href="https://www.poovarislandresorts.com/" target="_blank" rel="noopener noreferrer">Poovar Island Resort</a>.</p>
         <p>Venue and destination loops use animated photographs. The Kovalam shore video is an illustration.</p>
         <p><a href="https://commons.wikimedia.org/wiki/File:Kovalam_Samodra_Beach.JPG">Samudra Beach</a> by P.K.Niyogi, public domain.</p>
         <p><a href="https://commons.wikimedia.org/wiki/File:Vellayani_Lake.JPG">Vellayani Lake</a> by Sugeesh, Malayalam Wikipedia, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</p>
@@ -214,11 +617,16 @@ function Outings() {
 }
 
 export function VenuePage({ section }: { section?: string }) {
+  const [selected, setSelected] = useState(section === 'poovar' ? 1 : 0);
+
   useEffect(() => {
+    if (section === 'poovar') setSelected(1);
+    else if (section === 'kovalam') setSelected(0);
     if (section !== 'stays') return;
     const frame = requestAnimationFrame(() => document.getElementById('stay-title')?.scrollIntoView({ block: 'center' }));
     return () => cancelAnimationFrame(frame);
   }, [section]);
+
   return (
     <div className="tana-shell travel-page">
       <section className="subpage-hero">
@@ -231,7 +639,7 @@ export function VenuePage({ section }: { section?: string }) {
           </div>
         </div>
       </section>
-      <VenueMap />
+      <VenueMap selected={selected} onSelect={setSelected} />
       <NearbyStays />
       <Outings />
     </div>
