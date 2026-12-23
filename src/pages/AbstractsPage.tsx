@@ -115,7 +115,7 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; o
               <tr><th scope="row">Submissions open</th><td>{g.opens}</td></tr>
               <tr><th scope="row">Submission deadline</th><td>{g.deadline}</td></tr>
               <tr><th scope="row">Notification of selection by</th><td>{g.selection}</td></tr>
-              <tr><th scope="row">Presenter registration</th><td>{g.presenterRegistration}</td></tr>
+              <tr><th scope="row">Presenter registration deadline</th><td>{g.presenterRegistration}</td></tr>
             </tbody>
           </table>
           <p className="abs-deadline">Submit online by {g.deadline}. Late submissions will not be accepted.</p>

@@ -39,11 +39,11 @@ export const EVENT_GATES: EventGates = {
 /** First moment for new abstracts, checked on the server. */
 export const ABSTRACT_OPENS_ISO: string = '2027-03-01T00:00:00+05:30';
 /** Last moment for new abstracts, checked on the server. Revisions continue after it. */
-export const ABSTRACT_DEADLINE_ISO: string = '2027-08-30T23:59:59.999+05:30';
+export const ABSTRACT_DEADLINE_ISO: string = '2027-08-15T23:59:59.999+05:30';
 /** Last moment for revisions, checked on the server. OPEN QUESTION: the organisers have not given one. */
 export const ABSTRACT_REVISIONS_UNTIL_ISO: string = '';
 /** Authors should have their decision by then. A reminder for coordinators; it blocks nothing. */
-export const ABSTRACT_NOTIFY_BY_ISO: string = '2027-09-30T23:59:59.999+05:30';
+export const ABSTRACT_NOTIFY_BY_ISO: string = '2027-08-31T23:59:59.999+05:30';
 
 /** Abstracts allowed for one registration. */
 export const ABSTRACTS_PER_REGISTRATION: number = 2;

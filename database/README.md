@@ -65,8 +65,8 @@ Only a registration listed in `ispae_2027.paid_registrations` (registration, tim
 | Date, in India | Value | Setting in `src/config/event.ts` |
 |---|---|---|
 | Opens | 1 March 2027, 00:00 | `ABSTRACT_OPENS_ISO` |
-| Closes | 30 August 2027, 23:59:59 | `ABSTRACT_DEADLINE_ISO` |
-| Authors told by | 30 September 2027 | `ABSTRACT_NOTIFY_BY_ISO`: a reminder for coordinators, blocks nothing |
+| Closes | 15 August 2027, 23:59:59 | `ABSTRACT_DEADLINE_ISO` |
+| Authors told by | 31 August 2027 | `ABSTRACT_NOTIFY_BY_ISO`: a reminder for coordinators, blocks nothing |
 | Last revisions | Not decided | `ABSTRACT_REVISIONS_UNTIL_ISO`: empty, no limit |
 
 The server checks the dates. A closed switch wins over them.

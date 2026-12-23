@@ -86,11 +86,11 @@ describe('abstract dates', () => {
     expect(acceptsRevisions(now, 'June')).toBe(false);
   });
 
-  it('count the days to 30 September in India, and see the day after as late', () => {
-    expect(daysToNotify(Date.parse('2027-09-01T00:00:00+05:30'))).toBe(29);
-    expect(daysToNotify(Date.parse('2027-09-30T00:00:00+05:30'))).toBe(0);
-    expect(daysToNotify(Date.parse('2027-09-30T23:59:59+05:30'))).toBe(0);
-    expect(daysToNotify(Date.parse('2027-10-01T00:00:00+05:30'))).toBe(-1);
+  it('count the days to 31 August in India, and see the day after as late', () => {
+    expect(daysToNotify(Date.parse('2027-08-02T00:00:00+05:30'))).toBe(29);
+    expect(daysToNotify(Date.parse('2027-08-31T00:00:00+05:30'))).toBe(0);
+    expect(daysToNotify(Date.parse('2027-08-31T23:59:59+05:30'))).toBe(0);
+    expect(daysToNotify(Date.parse('2027-09-01T00:00:00+05:30'))).toBe(-1);
     expect(daysToNotify(0, '')).toBeNull();
   });
 });
@@ -302,7 +302,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       const at = (time: string) => vi.setSystemTime(Date.parse(time));
       afterEach(() => { vi.useRealTimers(); });
 
-      it('opens on 1 March 2027 at 00:00 and closes after 30 August 2027, 23:59:59', async () => {
+      it('opens on 1 March 2027 at 00:00 and closes after 15 August 2027, 23:59:59', async () => {
         Object.assign(dates, dates.real);
         const attempt = async (time: string) => {
           at(time);
@@ -311,13 +311,13 @@ describe.skipIf(!url)('abstract workflow', () => {
           return [reply.status, reply.body.error, submissions, window];
         };
         const early = [403, 'Abstract submission opens on 1 March 2027.', false, 'early'];
-        const over = [403, 'Abstract submission closed on 30 August 2027.', false, 'over'];
+        const over = [403, 'Abstract submission closed on 15 August 2027.', false, 'over'];
         const open = [200, undefined, true, 'open'];
         expect(await attempt('2027-02-28T23:59:59.999+05:30')).toEqual(early);
         expect(await attempt('2027-02-28T18:30:00Z')).toEqual(open); // 1 March 00:00 in India.
-        expect(await attempt('2027-08-30T23:59:59+05:30')).toEqual(open);
-        expect(await attempt('2027-08-30T18:29:59.999Z')).toEqual(open);
-        expect(await attempt('2027-08-31T00:00:00+05:30')).toEqual(over);
+        expect(await attempt('2027-08-15T23:59:59+05:30')).toEqual(open);
+        expect(await attempt('2027-08-15T18:29:59.999Z')).toEqual(open);
+        expect(await attempt('2027-08-16T00:00:00+05:30')).toEqual(over);
         at('2027-06-01T00:00:00Z');
         gates.abstractSubmissionsOpen = false; // A closed switch wins over the dates.
         expect((await call('submit', { ...entry, code: randomUUID() })).body.error).toBe('New abstracts are not being accepted.');

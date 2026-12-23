@@ -135,7 +135,7 @@ export const ABSTRACT_GUIDELINES = {
   opens: ABSTRACT_DATES.opens,
   deadline: ABSTRACT_DATES.closes,
   selection: ABSTRACT_DATES.decisions,
-  presenterRegistration: 'Paid registration required before submission',
+  presenterRegistration: '15 September 2027',
   withdrawalEmail: 'abstractispae@gmail.com',
   formats: [
     { title: 'Oral presentation', text: 'Selected high-scoring abstracts are presented from the podium, followed by discussion with the panel.' },
