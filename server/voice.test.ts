@@ -1,16 +1,21 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import voice from '../api/voice.js';
+import { EVENT_GATES } from '../src/config/event.js';
 
+const switches = { ...EVENT_GATES };
 afterEach(() => {
+  Object.assign(EVENT_GATES, switches);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
+// A new address each time, so the per-visitor limit never carries over from one test to the next.
+let visitor = 0;
 async function request(origin = 'https://example.org', body: unknown = { sdp: 'v=0\r\nm=audio' }) {
   const req = {
-    method: 'POST', socket: { remoteAddress: '127.0.0.1' },
+    method: 'POST', socket: { remoteAddress: '10.0.0.' + ++visitor },
     headers: { host: 'example.org', origin, 'content-type': 'application/json' },
     body,
   } as unknown as IncomingMessage;
@@ -46,11 +51,15 @@ it('keeps the secret in the upstream header and suppresses provider errors', asy
 });
 
 it.each([
-  ['2026-12-24T12:00:00+05:30', 'Thursday 24 December 2026', 'have not opened yet. They open on 1 March 2027.'],
-  // Still 14 August in UTC; submissions stay switched off in event.ts, so an open window is not "open".
-  ['2027-08-15T01:00:00+05:30', 'Sunday 15 August 2027', 'are not being accepted at the moment.'],
-  ['2027-08-16T00:00:00+05:30', 'Monday 16 August 2027', 'have ended.'],
-])('tells Unni the date in India and the submission status at %s', async (now, day, status) => {
+  ['2026-12-24T12:00:00+05:30', false, 'Thursday 24 December 2026', 'have not opened yet. They open on 1 March 2027.'],
+  ['2027-02-28T23:59:59+05:30', true, 'Sunday 28 February 2027', 'have not opened yet. They open on 1 March 2027.'],
+  ['2027-03-01T00:00:00+05:30', true, 'Monday 1 March 2027', 'are open now.'],
+  // Still 14 August in UTC.
+  ['2027-08-15T01:00:00+05:30', true, 'Sunday 15 August 2027', 'are open now.'],
+  ['2027-08-15T01:00:00+05:30', false, 'Sunday 15 August 2027', 'are not being accepted at the moment.'],
+  ['2027-08-16T00:00:00+05:30', true, 'Monday 16 August 2027', 'have ended.'],
+])('tells Unni the date in India and the submission status at %s, switched on: %s', async (now, on, day, status) => {
+  Object.assign(EVENT_GATES, { abstractPortalOpen: on, abstractSubmissionsOpen: on });
   vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
   vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
   const send = vi.fn().mockResolvedValue(new Response('{"output":[]}'));
