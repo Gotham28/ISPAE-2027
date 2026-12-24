@@ -59,7 +59,7 @@ it.each([
   ['2027-08-15T01:00:00+05:30', false, 'Sunday 15 August 2027', 'are not being accepted at the moment.'],
   ['2027-08-16T00:00:00+05:30', true, 'Monday 16 August 2027', 'have ended.'],
 ])('tells Unni the date in India and the submission status at %s, switched on: %s', async (now, on, day, status) => {
-  Object.assign(EVENT_GATES, { abstractPortalOpen: on, abstractSubmissionsOpen: on });
+  Object.assign(EVENT_GATES, { abstractGuidelinesPublished: true, abstractPortalOpen: on, abstractSubmissionsOpen: on });
   vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
   vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
   const send = vi.fn().mockResolvedValue(new Response('{"output":[]}'));
@@ -69,6 +69,22 @@ it.each([
   expect(instructions.replaceAll(',', '')).toContain(`Today is ${day} in India`);
   expect(instructions).toContain(`Abstract submissions ${status}`);
   expect(instructions).toContain('without Markdown');
+});
+
+it('keeps unpublished eligibility and PET dates provisional and distinguishes meeting venue from hosts', async () => {
+  Object.assign(EVENT_GATES, { abstractGuidelinesPublished: false });
+  vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
+  const send = vi.fn().mockResolvedValue(new Response('{"output":[]}'));
+  vi.stubGlobal('fetch', send);
+  await request(undefined, { messages: [{ role: 'user', content: 'What are the eligibility rules?' }] });
+  const instructions = JSON.parse(send.mock.calls[0][1].body).instructions as string;
+  expect(instructions).toContain('dates and requirements await approval');
+  expect(instructions).toContain('pending Scientific Committee approval');
+  expect(instructions).not.toContain('Only paid delegates may submit');
+  expect(instructions).toContain('dates are provisional');
+  expect(instructions).toContain('Venue: Hotel Udayasamudra, Kovalam, Thiruvananthapuram, Keralam, India');
+  expect(instructions).toContain('Hosts: KAPE & IAP TVM');
+  expect(instructions).toContain('hosts are not the venue');
 });
 
 it('handles typed questions without SDP and rejects privileged roles', async () => {

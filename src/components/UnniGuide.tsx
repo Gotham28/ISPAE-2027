@@ -25,7 +25,7 @@ const hints: Record<PageView, string> = {
   programme: 'Choose a day to save it or add it to Google Calendar.',
   abstracts: 'Check the guidelines before preparing your abstract.',
   contact: 'Keep your registration reference handy for your next visit.',
-  pet: 'The residential PET programme is at Poovar Island Resort.',
+  pet: 'ISPAE will confirm the PET School dates and venue.',
   workshops: 'Workshop details will be announced shortly.',
   terms: 'Find the meeting details and registration information here.',
 };
@@ -213,7 +213,7 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
       <div className="scroll-content">
       <div className="unni-welcome">
         <h2 id="unni-title">Namaskaram!</h2>
-        <p>{tab === 'voice' ? "I'm Unni, your ISPAE 2027 AI assistant." : hints[view]}</p>
+        <p>{tab === 'voice' ? "I'm Unni, your AI guide to ISPAE 2027." : hints[view]}</p>
       </div>
       <div className="travel-options" role="group" aria-label="Unni’s guide">
         <button type="button" aria-pressed={tab === 'voice'} onClick={() => setTab('voice')}>Chat</button>

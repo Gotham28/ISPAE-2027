@@ -128,6 +128,11 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
         {receipt.refundedMinor > 0 && (
           <p>Processed refunds recorded for this payment total <strong>{money(receipt.refundedMinor, receipt.currency)}</strong>.</p>
         )}
+        {receipt.extraCapture && (
+          <p>Multiple payments were captured for this registration. Captures in {receipt.currency} total{' '}
+            <strong>{money(receipt.capturedMinor, receipt.currency)}</strong>. Processed refunds total{' '}
+            <strong>{money(receipt.totalRefundedMinor, receipt.currency)}</strong>.</p>
+        )}
         {payment?.status === 'paid' && <p>Keep your reference private. You can retrieve this receipt using your registration email and reference ID.</p>}
         </>
       )}

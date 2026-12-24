@@ -31,6 +31,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS payment_orders_one_active
   WHERE status IN ('creating', 'open');
 CREATE INDEX IF NOT EXISTS payment_orders_registration
   ON public.payment_orders (registration_id, created_at DESC);
+ALTER TABLE public.payment_orders
+  ADD COLUMN IF NOT EXISTS reconcile_after timestamptz;
+CREATE INDEX IF NOT EXISTS payment_orders_reconcile
+  ON public.payment_orders (mode, reconcile_after NULLS FIRST, created_at, id)
+  WHERE status IN ('open', 'paid');
 
 -- Keep each payment attempt, including failed attempts and any extra captures.
 CREATE TABLE IF NOT EXISTS public.payment_transactions (
@@ -52,7 +57,10 @@ CREATE INDEX IF NOT EXISTS payment_transactions_order
 ALTER TABLE public.payment_transactions
   ADD COLUMN IF NOT EXISTS receipt_sent_at timestamptz,
   ADD COLUMN IF NOT EXISTS receipt_attempts integer NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS receipt_retry_at timestamptz;
+  ADD COLUMN IF NOT EXISTS receipt_retry_at timestamptz,
+  ADD COLUMN IF NOT EXISTS receipt_first_attempt_at timestamptz,
+  ADD COLUMN IF NOT EXISTS refunded_minor bigint NOT NULL DEFAULT 0
+    CHECK (refunded_minor BETWEEN 0 AND amount_minor);
 
 -- Insert the event ID and apply its effects in the same transaction.
 CREATE TABLE IF NOT EXISTS public.payment_webhook_events (
@@ -74,7 +82,25 @@ CREATE TABLE IF NOT EXISTS public.payment_refunds (
 CREATE INDEX IF NOT EXISTS payment_refunds_payment
   ON public.payment_refunds (razorpay_payment_id);
 
+-- Recover the totals retained by earlier versions. API-only partial refunds
+-- without signed refund rows are recovered by reconciliation.
+WITH recorded AS (
+  SELECT p.razorpay_payment_id, greatest(p.refunded_minor,
+    CASE WHEN p.status='refunded' THEN p.amount_minor ELSE 0 END,
+    coalesce(sum(f.amount_minor) FILTER (WHERE f.status='processed'), 0)) AS total
+  FROM public.payment_transactions p
+  LEFT JOIN public.payment_refunds f USING (razorpay_payment_id)
+  GROUP BY p.razorpay_payment_id
+)
+UPDATE public.payment_transactions p SET refunded_minor=recorded.total
+FROM recorded WHERE p.razorpay_payment_id=recorded.razorpay_payment_id AND p.refunded_minor < recorded.total;
+
+CREATE TABLE IF NOT EXISTS public.payment_access_sync (
+  registration_id bigint PRIMARY KEY REFERENCES public.registrations(id),
+  retry_at timestamptz NOT NULL DEFAULT now()
+);
+
 REVOKE ALL ON public.payment_orders, public.payment_transactions,
-  public.payment_webhook_events, public.payment_refunds FROM PUBLIC;
+  public.payment_webhook_events, public.payment_refunds, public.payment_access_sync FROM PUBLIC;
 
 COMMIT;

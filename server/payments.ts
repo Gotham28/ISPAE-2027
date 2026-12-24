@@ -40,8 +40,6 @@ interface Registration {
   name: string;
   email: string;
   category: string;
-  payment_status: string;
-  paid_at: Date | null;
 }
 
 interface Order {
@@ -53,6 +51,7 @@ interface Order {
   status: string;
   tariff_period: string;
   category: string;
+  reconcile_after: Date | null;
 }
 
 async function activeOrder(client: PoolClient, registrationId: string) {
@@ -76,69 +75,134 @@ async function recordPayment(client: PoolClient, order: Order, payment: GatewayP
   const captured = payment.status === 'captured' || payment.status === 'refunded';
   if (captured && payment.captured !== true) throw new PaymentError('Capture is still pending.', 409);
 
+  const refunded = payment.status === 'refunded' ? payment.amount : payment.amount_refunded;
   const saved = await client.query(`
     INSERT INTO payment_transactions AS previous
-      (razorpay_payment_id, order_id, amount_minor, currency, status, method, error_code, captured_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7, CASE WHEN $8 THEN now() END)
+      (razorpay_payment_id, order_id, amount_minor, currency, status, method, error_code, captured_at, refunded_minor)
+    VALUES ($1,$2,$3,$4,CASE WHEN $9::bigint=$3::bigint THEN 'refunded' ELSE $5 END,$6,$7,CASE WHEN $8 THEN now() END,$9)
     ON CONFLICT (razorpay_payment_id) DO UPDATE
     SET status = CASE
-          WHEN previous.status='refunded' THEN previous.status
+          WHEN greatest(previous.refunded_minor, excluded.refunded_minor)=previous.amount_minor THEN 'refunded'
           WHEN previous.status='captured' AND NOT $8 THEN previous.status
           WHEN previous.status='failed' AND NOT $8 THEN previous.status
           WHEN previous.status='authorized' AND excluded.status='created' THEN previous.status
           ELSE excluded.status END,
+        refunded_minor=greatest(previous.refunded_minor, excluded.refunded_minor),
         captured_at=coalesce(previous.captured_at, excluded.captured_at),
         method=coalesce(excluded.method,previous.method), error_code=excluded.error_code, updated_at=now()
     WHERE previous.order_id=excluded.order_id`,
-    [payment.id, order.id, payment.amount, payment.currency, payment.status, payment.method, payment.error_code, captured]);
+    [payment.id, order.id, payment.amount, payment.currency, payment.status, payment.method, payment.error_code,
+      captured, captured ? refunded : 0]);
   if (!saved.rowCount) throw new PaymentError('Payment is already linked to a different order.', 409);
-  if (!captured) return;
-
-  let status = 'paid';
-  if (payment.amount_refunded === payment.amount || payment.status === 'refunded') status = 'refunded';
-  else if (payment.amount_refunded > 0) status = 'partially_refunded';
-
-  await client.query("UPDATE payment_orders SET status='paid' WHERE id=$1", [order.id]);
-  await client.query(`
-    UPDATE registrations SET paid_at=coalesce(paid_at, now()),
-      payment_status=CASE
-        WHEN payment_status='refunded' THEN payment_status
-        WHEN payment_status='partially_refunded' AND $2='paid' THEN payment_status
-        ELSE $2 END
-    WHERE id=$1`, [order.registration_id, status]);
-  await syncAbstractAccess(client, order.registration_id);
 }
 
-// Only live captures grant abstract access. Leave manual confirmations alone.
+async function refreshSettlement(client: PoolClient, order: Order) {
+  await client.query(`
+    UPDATE payment_orders SET status='paid', reconcile_after=now() + interval '10 hours'
+    WHERE id=$1 AND status <> 'paid' AND EXISTS (
+      SELECT 1 FROM payment_transactions WHERE order_id=$1 AND captured_at IS NOT NULL)`, [order.id]);
+  const result = await client.query<{ changed: boolean }>(`
+    WITH totals AS (
+      SELECT min(p.captured_at) AS first_capture,
+        CASE WHEN bool_and(p.refunded_minor=p.amount_minor) THEN 'refunded'
+             WHEN bool_or(p.refunded_minor>0) THEN 'partially_refunded'
+             ELSE 'paid' END AS status
+      FROM payment_orders o JOIN payment_transactions p ON p.order_id=o.id
+      WHERE o.registration_id=$1 AND o.mode=$2 AND p.captured_at IS NOT NULL
+    ), changed AS (
+      SELECT r.payment_status IS DISTINCT FROM totals.status AS changed, totals.*
+      FROM registrations r CROSS JOIN totals WHERE r.id=$1 AND totals.first_capture IS NOT NULL
+    )
+    UPDATE registrations r SET paid_at=coalesce(r.paid_at, changed.first_capture), payment_status=changed.status
+    FROM changed WHERE r.id=$1 RETURNING changed.changed`, [order.registration_id, paymentMode()]);
+  if (!result.rowCount || paymentMode() !== 'live') return;
+
+  const queued = await client.query(`
+    INSERT INTO payment_access_sync (registration_id) VALUES ($1)
+    ON CONFLICT (registration_id) DO UPDATE SET retry_at=now()
+    WHERE $2 OR payment_access_sync.retry_at <= now()
+    RETURNING registration_id`, [order.registration_id, result.rows[0].changed]);
+  if (queued.rowCount) await syncAbstractAccess(client, order.registration_id);
+}
+
+// The registration row is locked by the caller. Optional abstract tables can
+// fail independently and the durable queue retains the latest desired state.
 async function syncAbstractAccess(client: PoolClient, registrationId: string) {
+  await client.query('SAVEPOINT payment_abstract_access');
+  try {
+    const { rows: [{ previous }] } = await client.query<{ previous: string }>(
+      "SELECT current_setting('lock_timeout') AS previous");
+    await client.query("SELECT set_config('lock_timeout', '500ms', true)");
+    await client.query(`
+      INSERT INTO ispae_2027.paid_registrations (registration_id, paid_at, source)
+      SELECT id, paid_at, 'razorpay' FROM registrations WHERE id=$1 AND payment_status IN ('paid','partially_refunded')
+      ON CONFLICT (registration_id) DO NOTHING`, [registrationId]);
+    await client.query(`
+      DELETE FROM ispae_2027.paid_registrations p USING registrations r
+      WHERE p.registration_id=r.id AND r.id=$1 AND p.source='razorpay'
+        AND r.payment_status='refunded'`, [registrationId]);
+    await client.query("SELECT set_config('lock_timeout', $1, true)", [previous]);
+    await client.query('DELETE FROM payment_access_sync WHERE registration_id=$1', [registrationId]);
+  } catch {
+    await client.query('ROLLBACK TO SAVEPOINT payment_abstract_access');
+    await client.query(`
+      UPDATE payment_access_sync SET retry_at=now() + interval '5 minutes' WHERE registration_id=$1`, [registrationId]);
+    console.error('Abstract access update deferred for a settled payment.');
+  }
+  await client.query('RELEASE SAVEPOINT payment_abstract_access');
+}
+
+export async function retryPaymentAccess() {
   if (paymentMode() !== 'live') return;
-  await client.query(`
-    INSERT INTO ispae_2027.paid_registrations (registration_id, paid_at, source)
-    SELECT id, paid_at, 'razorpay' FROM registrations WHERE id=$1 AND payment_status='paid'
-    ON CONFLICT (registration_id) DO NOTHING`, [registrationId]);
-  await client.query(`
-    DELETE FROM ispae_2027.paid_registrations p USING registrations r
-    WHERE p.registration_id=r.id AND r.id=$1 AND p.source='razorpay'
-      AND r.payment_status='refunded'`, [registrationId]);
+  await transaction(async client => {
+    const due = await client.query<{ registration_id: string }>(`
+      SELECT q.registration_id FROM payment_access_sync q JOIN registrations r ON r.id=q.registration_id
+      WHERE q.retry_at <= now() ORDER BY q.retry_at, q.registration_id LIMIT 20 FOR UPDATE OF r SKIP LOCKED`);
+    for (const row of due.rows) await syncAbstractAccess(client, row.registration_id);
+  });
 }
 
 async function reconcile(client: PoolClient, order: Order) {
+  if (!order.razorpay_order_id) return;
   const payments = await orderPayments(order.razorpay_order_id);
   for (const payment of payments) await recordPayment(client, order, payment);
+  await refreshSettlement(client, order);
+  await client.query(`
+    UPDATE payment_orders SET reconcile_after=now() +
+      CASE status WHEN 'paid' THEN interval '10 hours' ELSE interval '1 minute' END WHERE id=$1`, [order.id]);
+}
+
+export async function reconcileScheduledOrder(orderId: string) {
+  await transaction(async client => {
+    const result = await client.query<Order>(`
+      SELECT o.* FROM payment_orders o JOIN registrations r ON r.id=o.registration_id
+      WHERE o.id=$1 AND o.mode=$2 AND o.status IN ('open','paid')
+        AND (o.reconcile_after IS NULL OR o.reconcile_after <= now())
+      FOR UPDATE OF r SKIP LOCKED`, [orderId, paymentMode()]);
+    const order = result.rows[0];
+    if (order) await reconcile(client, order);
+  });
 }
 
 // Return only the local receipt for the configured environment.
 async function snapshot(client: PoolClient, registration: Registration) {
   const { rows } = await client.query(`
     SELECT r.payment_status, r.paid_at, p.razorpay_payment_id, p.method, p.status AS attempt,
-      p.amount_minor, p.currency, o.status AS order_status,
-      (SELECT coalesce(sum(amount_minor), 0) FROM payment_refunds
-        WHERE razorpay_payment_id=p.razorpay_payment_id AND status='processed') AS refunded
+      p.amount_minor, p.currency, o.status AS order_status, p.refunded_minor,
+      totals.captures, totals.captured_minor, totals.refunded_minor AS total_refunded_minor
     FROM registrations r
     LEFT JOIN payment_orders o ON o.registration_id=r.id AND o.mode=$2
     LEFT JOIN payment_transactions p ON p.order_id=o.id
+    LEFT JOIN LATERAL (
+      SELECT count(*) AS captures,
+        sum(settled.amount_minor) FILTER (WHERE settled.currency=p.currency) AS captured_minor,
+        sum(settled.refunded_minor) FILTER (WHERE settled.currency=p.currency) AS refunded_minor
+      FROM payment_orders own JOIN payment_transactions settled ON settled.order_id=own.id
+      WHERE own.registration_id=r.id AND own.mode=$2 AND settled.captured_at IS NOT NULL
+    ) totals ON p.captured_at IS NOT NULL
     WHERE r.id=$1
-    ORDER BY p.captured_at ASC NULLS LAST, (p.status='authorized') DESC NULLS LAST,
+    ORDER BY p.captured_at ASC NULLS LAST, CASE WHEN p.captured_at IS NOT NULL THEN p.razorpay_payment_id END,
+             (p.status='authorized') DESC NULLS LAST,
              p.updated_at DESC NULLS LAST, o.created_at DESC LIMIT 1`, [registration.id, paymentMode()]);
   const row = rows[0];
   const verified = row.order_status === 'paid' && ['captured','refunded'].includes(row.attempt);
@@ -151,7 +215,9 @@ async function snapshot(client: PoolClient, registration: Registration) {
     quote: pending ? registrationQuote(registration.category) : undefined,
     receipt: verified ? {
       id: row.razorpay_payment_id, method: row.method, paidAt: row.paid_at,
-      amountMinor: Number(row.amount_minor), currency: row.currency, refundedMinor: Number(row.refunded),
+      amountMinor: Number(row.amount_minor), currency: row.currency, refundedMinor: Number(row.refunded_minor),
+      extraCapture: Number(row.captures) > 1,
+      capturedMinor: Number(row.captured_minor), totalRefundedMinor: Number(row.total_refunded_minor),
     } : undefined,
   };
 }
@@ -196,19 +262,33 @@ export async function paymentAction(action: string, fields: Fields) {
       SELECT * FROM registrations WHERE reference_code=$1 AND lower(email)=$2 FOR UPDATE`, [ref, email]);
     const registration = result.rows[0];
     if (!registration) throw new PaymentError('No matching registration found.', 404);
-    const order = await activeOrder(client, registration.id);
     if (action === 'verify') {
       requireCheckout();
-      if (!order || order.razorpay_order_id !== fields.razorpay_order_id) {
-        throw new PaymentError('This order does not match your registration.', 409);
-      }
+      const { rows: [order] } = await client.query<Order>(`
+        SELECT * FROM payment_orders WHERE registration_id=$1 AND mode=$2 AND razorpay_order_id=$3
+          AND status IN ('open','paid','closed')`,
+      [registration.id, paymentMode(), String(fields.razorpay_order_id ?? '')]);
+      if (!order) throw new PaymentError('This order does not match your registration.', 409);
       const id = paymentId(fields.razorpay_payment_id);
       verifySignature(order.razorpay_order_id + '|' + id, fields.razorpay_signature, process.env.RAZORPAY_KEY_SECRET);
       await recordPayment(client, order, await fetchPayment(id));
-    } else if (order?.status === 'open' && checkoutEnabled()) {
-      await reconcile(client, order);
+      await refreshSettlement(client, order);
+    } else {
+      const order = await activeOrder(client, registration.id);
+      if (order && checkoutEnabled()) {
+        if (order.status === 'open') await reconcile(client, order);
+        if (action === 'status' && order.status === 'paid' &&
+          order.reconcile_after && order.reconcile_after.getTime() <= Date.now()) {
+          try {
+            await reconcile(client, order);
+          } catch (error) {
+            // A provider outage does not hide a receipt already verified locally.
+            if (!(error instanceof PaymentError) || error.status !== 502) throw error;
+          }
+        }
+      }
+      if (action === 'create-order') return checkout(client, registration, order, fields);
     }
-    if (action === 'create-order') return checkout(client, registration, order, fields);
     return { payment: await snapshot(client, registration) };
   });
 }
@@ -255,7 +335,8 @@ export async function webhook(raw: Buffer, signature: unknown, eventId: string |
         INSERT INTO payment_refunds AS prior (razorpay_refund_id,razorpay_payment_id,amount_minor,status)
         VALUES ($1,$2,$3,$4)
         ON CONFLICT (razorpay_refund_id) DO UPDATE SET
-          status=CASE WHEN prior.status='pending' THEN excluded.status ELSE prior.status END, updated_at=now()
+          status=CASE WHEN excluded.status='processed' OR prior.status='pending'
+            THEN excluded.status ELSE prior.status END, updated_at=now()
         WHERE prior.razorpay_payment_id=excluded.razorpay_payment_id AND prior.amount_minor=excluded.amount_minor`,
         [refund.id, id, refund.amount, refund.status]);
       if (!saved.rowCount) throw new PaymentError('Refund identifier already used.', 409);
@@ -265,13 +346,11 @@ export async function webhook(raw: Buffer, signature: unknown, eventId: string |
       const processed = Number(totals.rows[0].total);
       if (processed > payment.amount) throw new PaymentError('Refund total exceeds payment.', 409);
       // A signed refund may arrive before the payment API reflects the new total.
-      if (processed > 0) {
-        await client.query(`
-          UPDATE registrations SET payment_status=CASE
-            WHEN payment_status='refunded' OR $2 THEN 'refunded' ELSE 'partially_refunded' END
-          WHERE id=$1`, [order.registration_id, processed === payment.amount]);
-        await syncAbstractAccess(client, order.registration_id);
-      }
+      await client.query(`
+        UPDATE payment_transactions SET refunded_minor=greatest(refunded_minor,$2),
+          status=CASE WHEN $2=amount_minor THEN 'refunded' ELSE status END
+        WHERE razorpay_payment_id=$1`, [id, processed]);
     }
+    await refreshSettlement(client, order);
   });
 }

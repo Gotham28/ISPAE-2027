@@ -12,7 +12,17 @@ export interface Payment {
   status: 'unverified' | 'pending' | 'paid' | 'partially_refunded' | 'refunded';
   attempt?: string;
   quote?: Quote;
-  receipt?: { id: string; amountMinor: number; refundedMinor: number; currency: string; method: string; paidAt: string };
+  receipt?: {
+    id: string;
+    amountMinor: number;
+    refundedMinor: number;
+    currency: string;
+    method: string | null;
+    paidAt: string;
+    extraCapture: boolean;
+    capturedMinor: number;
+    totalRefundedMinor: number;
+  };
 }
 
 interface Checkout {

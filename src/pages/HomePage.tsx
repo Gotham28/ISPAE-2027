@@ -27,9 +27,9 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
       <StatsBand />
       <section className="meeting-intro tana-shell" aria-label="Conference dates">
         <div>
-          <p className="eyebrow">{EVENT_2027.petDates}</p>
-          <h2>PET programme</h2>
-          <p>Pediatric Endocrinology Training at {EVENT_2027.petVenue}</p>
+          <p className="eyebrow">Three-day residential training</p>
+          <h2>PET School</h2>
+          <p>{EVENT_2027.petDetails}</p>
           <button onClick={() => onNavigate('pet')}>Explore training <ArrowRight size={16} /></button>
         </div>
         <div>

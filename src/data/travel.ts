@@ -13,12 +13,12 @@ export const venues = [
   },
   {
     area: 'Poovar',
-    name: EVENT_2027.petVenue,
-    programme: EVENT_2027.petTitle,
-    dates: EVENT_2027.petDates,
+    name: 'Poovar Island Resort',
+    programme: 'Nearby destination',
+    dates: 'Visitor information',
     image: '/images/trivandrum/poovar.jpg',
     query: 'Poovar Island Resort, Poovar, Kerala, India',
-    arrival: 'The residential PET programme takes place on the backwaters. Confirm the boat pickup point with the resort before setting out.',
+    arrival: 'Confirm the boat pickup point with the resort before setting out.',
     url: 'https://www.poovarislandresorts.com/location.php',
   },
 ];

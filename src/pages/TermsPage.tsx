@@ -51,7 +51,7 @@ export function TermsPage() {
             <h1>Terms and conditions</h1>
           </div>
           <div>
-            <p>These terms apply to registration for the {EVENT_2027.title} and the PET programme.</p>
+            <p>These terms apply to registration for the {EVENT_2027.title}. PET School registration details will be announced separately.</p>
           </div>
         </div>
       </section>

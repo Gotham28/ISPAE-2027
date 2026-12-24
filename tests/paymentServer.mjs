@@ -7,20 +7,25 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Client } from 'pg';
+import { requireIspaePaymentTestDatabase } from './paymentTestDatabase.mjs';
+
+const testDatabaseUrl = requireIspaePaymentTestDatabase();
 
 test('hosted configuration and recovery from a signed webhook alone', async () => {
-  const url = new URL(process.env.ISPAE_TEST_DATABASE_URL);
-  assert.equal(url.hostname, '127.0.0.1', 'Use a local PostgreSQL test database');
-  const schema = 'hosted_' + randomUUID().replaceAll('-', '');
-  url.searchParams.set('options', '-c search_path=' + schema);
+  const url = new URL(testDatabaseUrl.href);
+  const databaseName = 'ispae_payment_hosted_' + randomUUID().replaceAll('-', '');
+  const admin = new Client({ connectionString: url.href });
+  await admin.connect();
+  await admin.query(`CREATE DATABASE ${databaseName}`);
+  await admin.end();
+  url.pathname = '/' + databaseName;
   const db = new Client({ connectionString: url.href });
   await db.connect();
   let server;
   try {
-    await db.query('CREATE SCHEMA ' + schema);
-    for (const file of ['schema.sql', 'payments.sql', 'payments.sql']) {
-      const sql = await readFile(new URL('../db/' + file, import.meta.url), 'utf8');
-      await db.query(sql.replaceAll('public.', schema + '.'));
+    for (const file of ['db/schema.sql', 'db/payments.sql', 'db/payments.sql', 'database/emails.sql']) {
+      const sql = await readFile(new URL('../' + file, import.meta.url), 'utf8');
+      await db.query(sql);
     }
     const env = {
       PORT: '0', HOST: '127.0.0.1', ISPAE_ORIGIN: 'https://conference.example.org',
@@ -104,8 +109,10 @@ test('hosted configuration and recovery from a signed webhook alone', async () =
       const stopped = once(server, 'exit');
       if (server.kill()) await stopped;
     }
-    await db.query('ROLLBACK');
-    await db.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
     await db.end();
+    const cleanup = new Client({ connectionString: testDatabaseUrl.href });
+    await cleanup.connect();
+    await cleanup.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+    await cleanup.end();
   }
 });

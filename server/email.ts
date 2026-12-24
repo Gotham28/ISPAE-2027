@@ -178,8 +178,33 @@ async function claim(pool: Pool, only: string | null): Promise<Due | undefined> 
  * yesterday's emails still counted.
  */
 export const ABSTRACT_DAILY_LIMIT = 60;
-/** Abstract emails also stop here, counting every email of 24 hours and the registrations still waiting. */
+/** Abstract emails and payment receipts share this limit with the registration queue. */
 export const SHARED_DAILY_LIMIT = 80;
+
+export async function lockEmailQuota(client: PoolClient) {
+  await client.query('SELECT pg_advisory_xact_lock(2027, 1)');
+}
+
+/** Include waiting registration emails and reservations whose provider reply is unknown. */
+export async function emailQuotaUse(client: PoolClient) {
+  const { rows: [usage] } = await client.query<{ abstracts: number; everything: number }>(`
+    SELECT count(*) FILTER (WHERE kind <> 'registration_received' AND used_at > now() - interval '23 hours')::int AS abstracts,
+      count(*) FILTER (WHERE used_at > now() - interval '24 hours'
+        OR kind='registration_received' AND status IN ('queued', 'sending'))::int AS everything
+    FROM (SELECT kind, status, greatest(first_attempt_at, sent_at) AS used_at FROM ispae_2027.email_outbox) all_emails`);
+  // Registration-only databases can run the email queue before installing payments.
+  const { rows: [table] } = await client.query<{ present: boolean }>(
+    "SELECT to_regclass('payment_transactions') IS NOT NULL AS present");
+  if (table.present) {
+    const { rows: [receipts] } = await client.query<{ count: number }>(`
+      SELECT count(*)::int FROM payment_transactions p
+      WHERE greatest((to_jsonb(p)->>'receipt_sent_at')::timestamptz,
+        (to_jsonb(p)->>'receipt_first_attempt_at')::timestamptz,
+        CASE WHEN (to_jsonb(p)->>'receipt_attempts')::int>0 THEN p.captured_at END) > now() - interval '24 hours'`);
+    usage.everything += receipts.count;
+  }
+  return usage;
+}
 
 /** What an abstract or account email is about. For queries on `email_outbox o`. */
 const subject = `LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id
@@ -206,6 +231,8 @@ interface DueAbstract extends AbstractNews {
   resends: number;
   email: string;
   origin: string | null;
+  recipientActive: boolean;
+  recipientRole: string | null;
   /** Together with the kind and address, the same for every attempt and for nothing else. */
   about: string;
   upToDate: boolean;
@@ -219,26 +246,23 @@ interface DueAbstract extends AbstractNews {
  */
 async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract | 'busy' | undefined> {
   return transaction(pool, async client => {
-    await client.query('SELECT pg_advisory_xact_lock(2027, 1)'); // One claim at a time, or two could pass the limits together.
+    await lockEmailQuota(client);
     // due_at is five minutes after the claim, until the email is due again.
     const busy = await client.query(`
       SELECT 1 FROM ispae_2027.email_outbox lane
-      WHERE lane.kind <> 'registration_received' AND lane.due_at - interval '5 minutes' > now() -
-          CASE lane.status WHEN 'sending' THEN interval '15 seconds' WHEN 'sent' THEN $1 * interval '1 millisecond' END
+      WHERE lane.kind <> 'registration_received'
+        AND ((lane.status='sending' AND lane.due_at - interval '5 minutes' > now() - interval '15 seconds')
+          OR (lane.status='sent' AND lane.sent_at > now() - $1 * interval '1 millisecond'))
         AND EXISTS (SELECT 1 FROM ispae_2027.email_outbox
           WHERE kind <> 'registration_received' AND status IN ('queued', 'sending') AND due_at <= now()) LIMIT 1`, [pauseMs]);
     if (busy.rowCount) return 'busy';
+    const usage = await emailQuotaUse(client);
     const claimed = await client.query<{ id: string; maybeSent: boolean }>(`
-      WITH used AS (
-        SELECT count(*) FILTER (WHERE kind <> 'registration_received' AND used_at > now() - interval '23 hours') AS abstracts,
-          count(*) FILTER (WHERE used_at > now() - interval '24 hours'
-            OR kind='registration_received' AND status IN ('queued', 'sending')) AS everything
-        FROM (SELECT kind, status, greatest(first_attempt_at, sent_at) AS used_at FROM ispae_2027.email_outbox) all_emails
-      ), due AS (
-        SELECT id, first_attempt_at IS NOT NULL AS maybe_sent FROM ispae_2027.email_outbox, used
+      WITH due AS (
+        SELECT id, first_attempt_at IS NOT NULL AS maybe_sent FROM ispae_2027.email_outbox
         WHERE kind <> 'registration_received' AND status IN ('queued', 'sending') AND due_at <= now()
           -- An email that may have been sent is already counted.
-          AND (first_attempt_at IS NOT NULL OR used.abstracts < $1 AND used.everything < $2)
+          AND (first_attempt_at IS NOT NULL OR $1)
         -- Emails tried before come last here too.
         ORDER BY attempts > 0, array_position(ARRAY['account_enrolled', 'abstract_author', 'account_invited', 'abstract_faculty', 'abstract_coordinator'], kind), id
         LIMIT 1 FOR UPDATE OF email_outbox SKIP LOCKED
@@ -247,10 +271,11 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
       SET status='sending', attempts=o.attempts+1, first_attempt_at=coalesce(o.first_attempt_at, now()),
           next_attempt_at=now() + interval '5 minutes'
       FROM due WHERE o.id=due.id RETURNING o.id, due.maybe_sent AS "maybeSent"`,
-      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT]);
+      [usage.abstracts < ABSTRACT_DAILY_LIMIT && usage.everything < SHARED_DAILY_LIMIT]);
     if (!claimed.rowCount) return undefined;
     const details = await client.query<Omit<DueAbstract, 'maybeSent'>>(`
-      SELECT o.id, o.attempts, o.resends, o.kind, a.id AS number, h.event, h.status, coalesce(r.email, a.email) AS email, r.origin,
+      SELECT o.id, o.attempts, o.resends, o.kind, a.id AS number, h.event, h.status, coalesce(r.email, a.email) AS email,
+        r.origin, r.active AS "recipientActive", r.role AS "recipientRole",
         coalesce(a.code_hash || ' ' || h.version, e.id || ' ' || extract(epoch FROM e.created_at)) AS about, ${upToDate} AS "upToDate"
       FROM ispae_2027.email_outbox o ${subject} WHERE o.id=$1`, [claimed.rows[0].id]);
     return { ...details.rows[0], maybeSent: claimed.rows[0].maybeSent };
@@ -276,6 +301,22 @@ async function setAsideUnclearAbstracts(pool: Pool) {
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 32);
 
+/** Staff notices stay on the origin to which the active staff account belongs. */
+export function currentStaffRecipient(kind: string, active: boolean, role: string | null, origin: string | null, site: string) {
+  if (!['abstract_faculty', 'abstract_coordinator', 'account_invited', 'account_enrolled'].includes(kind)) return true;
+  const roleMatches = kind === 'abstract_faculty' ? role === 'faculty'
+    : kind === 'abstract_coordinator' ? role === 'coordinator' : role === 'faculty' || role === 'coordinator';
+  return Boolean(site) && active && roleMatches && origin === site;
+}
+const isStaffNotice = (kind: string) => ['abstract_faculty', 'abstract_coordinator', 'account_invited', 'account_enrolled'].includes(kind);
+async function staffNoticeIsCurrent(pool: Pool, id: string, site: string) {
+  const result = await pool.query<{ kind: string; active: boolean; role: string | null; origin: string | null }>(`
+    SELECT o.kind, r.active, r.role, r.origin FROM ispae_2027.email_outbox o
+    LEFT JOIN ispae_2027.reviewers r ON r.id=o.reviewer_id WHERE o.id=$1`, [id]);
+  const recipient = result.rows[0];
+  return Boolean(recipient && currentStaffRecipient(recipient.kind, recipient.active, recipient.role, recipient.origin, site));
+}
+
 interface Ready {
   id: string;
   attempts: number;
@@ -283,6 +324,7 @@ interface Ready {
   to: string;
   message: EmailMessage;
   key: string;
+  staffNotice: boolean;
 }
 
 interface Run {
@@ -298,7 +340,7 @@ async function next(pool: Pool, settings: EmailSettings, { only, abstractsOnly, 
   const registration = abstractsOnly ? undefined : await claim(pool, only);
   if (registration) {
     return {
-      ...registration, to: registration.email,
+      ...registration, to: registration.email, staffNotice: false,
       message: registrationReceived(registration, settings.site, canReply),
       // Made from the reference, not the row number, which starts again if the table is recreated.
       key: 'ispae-2027-received-' + digest(registration.referenceCode),
@@ -307,9 +349,9 @@ async function next(pool: Pool, settings: EmailSettings, { only, abstractsOnly, 
   while (abstracts) {
     const due = await claimAbstract(pool, pauseMs);
     if (!due || due === 'busy') return due;
-    if (due.upToDate) {
+    if (due.upToDate && currentStaffRecipient(due.kind, due.recipientActive, due.recipientRole, due.origin, process.env.ISPAE_ORIGIN || '')) {
       return {
-        ...due, to: due.email,
+        ...due, to: due.email, staffNotice: isStaffNotice(due.kind),
         message: abstractEmail(due, settings.site, due.origin ?? settings.site, canReply),
         // A resend by a coordinator is meant to go out, so it gets a key of its own.
         key: 'ispae-2027-abstract-' + digest([due.about, due.kind, due.email, due.resends].join(' ')),
@@ -350,11 +392,19 @@ export async function deliver(pool: Pool, settings: EmailSettings, {
       await wait(50 + pauseMs / 4);
       continue;
     }
+    if (email.staffNotice && !await staffNoticeIsCurrent(pool, email.id, process.env.ISPAE_ORIGIN || '')) {
+      await pool.query("UPDATE ispae_2027.email_outbox SET status='dropped', last_error=NULL WHERE id=$1", [email.id]);
+      continue;
+    }
     let outcome = await send(settings, email.to, email.message, email.key);
     let maybeSent = email.maybeSent;
     if (outcome.result === 'unclear' || (outcome.result === 'refused' && outcome.reason.endsWith('rate_limit_exceeded'))) {
       if (outcome.result === 'unclear') maybeSent = true;
       await wait(pauseMs);
+      if (email.staffNotice && !await staffNoticeIsCurrent(pool, email.id, process.env.ISPAE_ORIGIN || '')) {
+        await pool.query("UPDATE ispae_2027.email_outbox SET status='dropped', last_error=NULL WHERE id=$1", [email.id]);
+        continue;
+      }
       outcome = await send(settings, email.to, email.message, email.key);
     }
 

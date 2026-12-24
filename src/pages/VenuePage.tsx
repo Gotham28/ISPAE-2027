@@ -634,8 +634,7 @@ export function VenuePage({ section }: { section?: string }) {
           <PageMascot pose="explore" />
           <div>
             <h1>Venues, Stay &amp; Travel</h1>
-            <p>Join us for the <strong>PET programme in Poovar</strong> on {EVENT_2027.petDates} and the{' '}
-              <strong>10th Biennial Meeting in Kovalam</strong> on {EVENT_2027.mainDates}.</p>
+            <p>Join us for the <strong>10th Biennial Meeting in Kovalam</strong> on {EVENT_2027.mainDates}. The PET School dates and venue will be announced separately.</p>
           </div>
         </div>
       </section>

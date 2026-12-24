@@ -29,8 +29,8 @@ export const COMMITTEE_ROLES = [
 /** The sailing route, in order. `at` is the place along the path (0 to 1). The organisers still have to confirm it. */
 export const BOAT_STOPS = [
   {
-    id: 'poovar', name: 'Poovar Island Resort', note: `PET programme, ${EVENT_FACTS.petDates}`, distance: `${UDS_LANDMARK_DISTANCES.poovar} from UDS`, at: 0,
-    about: 'Where the Neyyar river meets the sea. Home of the PET programme.', image: '/images/trivandrum/poovar.jpg',
+    id: 'poovar', name: 'Poovar Island Resort', note: 'Backwater resort', distance: `${UDS_LANDMARK_DISTANCES.poovar} from UDS`, at: 0,
+    about: 'Where the Neyyar river meets the sea.', image: '/images/trivandrum/poovar.jpg',
   },
   {
     id: 'vizhinjam', name: 'Vizhinjam Lighthouse', note: 'Sightseeing', distance: `${UDS_LANDMARK_DISTANCES.vizhinjam} from UDS`, at: 0.2,
@@ -81,7 +81,7 @@ export interface Stat {
 export const STATS: Stat[] = [
   { value: '10th', label: 'Biennial Meeting of ISPAE', confirmed: true },
   { value: '3', label: 'Days of scientific sessions in Kovalam', confirmed: true },
-  { value: '4', label: 'Days of residential PET training at Poovar', confirmed: true },
+  { value: '3', label: 'Days of residential PET School training', confirmed: true },
   // Waiting on the Organising Committee: expected delegates and participating countries.
   { value: '', label: 'Delegates expected', confirmed: false },
   { value: '', label: 'Countries represented', confirmed: false },
@@ -96,7 +96,7 @@ export const ABOUT_CITY = {
     { name: 'Sree Padmanabhaswamy Temple', note: 'The city’s landmark temple, in Dravidian style, at the heart of the old fort.', image: '/images/trivandrum/padmanabhaswamy.jpg' },
     { name: 'Napier Museum', note: 'A 19th-century museum of art and natural history in landscaped grounds.', image: '/images/trivandrum/napier.jpg' },
     { name: 'Kovalam', note: 'Crescent beaches and the lighthouse, beside the meeting venue.', image: '/images/trivandrum/kovalam.jpg' },
-    { name: 'Poovar', note: 'Where the Neyyar river meets the sea, and home to the PET programme.', image: '/images/trivandrum/poovar.jpg' },
+    { name: 'Poovar', note: 'Where the Neyyar river meets the sea.', image: '/images/trivandrum/poovar.jpg' },
   ],
   culture: [
     { label: 'Kathakali', text: 'Classical dance-drama with elaborate make-up and costume, performed through gesture and expression.' },
@@ -119,10 +119,11 @@ export const ABOUT_CITY = {
 
 // Render the same dates that the server enforces, regardless of the visitor's time zone.
 const dateInKerala = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Asia/Kolkata' });
+const formatKeralaDate = (value: string) => value ? dateInKerala.format(new Date(value)) : 'To be confirmed';
 const ABSTRACT_DATES = {
-  opens: dateInKerala.format(new Date(ABSTRACT_OPENS_ISO)),
-  closes: dateInKerala.format(new Date(ABSTRACT_DEADLINE_ISO)) + ', 11:59 PM (IST)',
-  decisions: dateInKerala.format(new Date(ABSTRACT_NOTIFY_BY_ISO)),
+  opens: ABSTRACT_OPENS_ISO ? formatKeralaDate(ABSTRACT_OPENS_ISO) : 'No opening restriction',
+  closes: ABSTRACT_DEADLINE_ISO ? formatKeralaDate(ABSTRACT_DEADLINE_ISO) + ', 11:59 PM (IST)' : 'No deadline',
+  decisions: formatKeralaDate(ABSTRACT_NOTIFY_BY_ISO),
 };
 
 /**
@@ -144,7 +145,7 @@ export const ABSTRACT_GUIDELINES = {
   formatNote: 'The Scientific Committee decides the final format for every accepted abstract.',
   deadlineAndRegistration: [
     'Abstracts must be written in English and submitted through this website. Abstracts sent by email or any other channel are not accepted.',
-    `Submissions open on ${ABSTRACT_DATES.opens} and close on ${ABSTRACT_DATES.closes}. Authors will be told the decision by ${ABSTRACT_DATES.decisions}.`,
+    `${ABSTRACT_OPENS_ISO ? `Submissions open on ${ABSTRACT_DATES.opens}` : 'Submissions have no opening restriction'} and ${ABSTRACT_DEADLINE_ISO ? `close on ${ABSTRACT_DATES.closes}` : 'have no deadline'}. Authors will be told the decision by ${ABSTRACT_DATES.decisions}.`,
     'Only registered delegates who have paid their registration fee can submit. Each registration can submit up to two abstracts.',
     'After submitting, save your private tracking code. Use it to check decisions and reviewer feedback.',
   ],
@@ -235,7 +236,7 @@ export const TARIFFS = {
   ] as TariffRow[],
   spot: { amount: 15000, gst: 'plus' } as Fee,
   notes: [
-    'GST applies only where it is shown against a fee.',
+    'GST applies where marked against a fee. Tax treatment for unmarked fees has not been confirmed.',
     'Fees marked “to be announced” will be published by the Organising Committee.',
   ],
 };
@@ -266,7 +267,7 @@ export const TERMS = {
     {
       heading: 'Fees and payment',
       items: [
-        'All fees are in Indian rupees, except international delegate fees in US dollars, and are subject to 18% GST.',
+        'GST applies where marked against a fee. Tax treatment for unmarked fees has not been confirmed.',
         'Bank and transaction charges are paid by the delegate.',
         'The fee in force on the date the payment is received applies.',
       ],
@@ -281,7 +282,9 @@ export const TERMS = {
     {
       heading: 'Abstracts and presentations',
       items: [
-        'Submitting an abstract does not register you for the meeting. The presenting author of an accepted abstract must register.',
+        EVENT_GATES.abstractGuidelinesPublished
+          ? 'Submitting an abstract does not register you for the meeting. The presenting author of an accepted abstract must register.'
+          : 'Abstract submission and presenter registration requirements are pending Scientific Committee confirmation.',
         'Presenters must attend their assigned session. Abstracts whose presenter does not register or attend may be withdrawn from the programme.',
       ],
     },

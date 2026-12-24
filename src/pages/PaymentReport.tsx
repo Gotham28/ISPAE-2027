@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { download } from '../abstractClient';
 import { message, type Mode } from '../paymentClient';
+import { createPaymentReportSession } from './paymentReportSession';
 
 interface Entry {
   reference: string;
@@ -21,6 +22,7 @@ interface Entry {
   refunded: number;
   refundState: string | null;
   receiptStatus: string | null;
+  extraCapture: boolean;
 }
 
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
@@ -34,14 +36,16 @@ function exportEntries(rows: Entry[]) {
   }
   const header = ['Reference', 'Delegate', 'Email', 'Category', 'Registered (UTC)', 'Status', 'Order',
     'Payment', 'Method', 'Attempt', 'Error', 'Capture recorded (UTC)', 'Currency', 'Order amount',
-    'Captured', 'Processed refunds', 'Refund states', 'Receipt email'];
+    'Captured', 'Processed refunds', 'Refund states', 'Receipt email', 'Extra capture'];
   const entries = rows.map(row => [row.reference, row.name, row.email, row.category, row.registeredAt, row.status,
     row.orderId, row.paymentId, row.method, row.attempt, row.errorCode, row.capturedAt, row.currency,
-    row.orderAmount == null ? '' : row.orderAmount / 100, row.captured / 100, row.refunded / 100, row.refundState, row.receiptStatus]);
+    row.orderAmount == null ? '' : row.orderAmount / 100, row.captured / 100, row.refunded / 100, row.refundState,
+    row.receiptStatus, row.extraCapture ? 'Yes' : '']);
   download('ISPAE-payments.csv', '\uFEFF' + [header, ...entries].map(row => row.map(cell).join(',')).join('\r\n'));
 }
 
 export default function PaymentReport() {
+  const session = useRef(createPaymentReportSession()).current;
   const [key, setKey] = useState('');
   const [report, setReport] = useState<{ mode: Mode; emailEnabled: boolean; rows: Entry[] }>();
   const [error, setError] = useState('');
@@ -50,21 +54,25 @@ export default function PaymentReport() {
   const [filter, setFilter] = useState('');
   const [date, setDate] = useState('');
 
-  function signOut() {
+  const signOut = useCallback(() => {
+    session.invalidate();
     setKey('');
     setReport(undefined);
+    setBusy(false);
+    setError('');
     setFilter('');
     setDate('');
     setSearch('');
-  }
+  }, [session]);
 
   useEffect(() => {
     if (!report) return;
     const timer = window.setTimeout(signOut, 15 * 60 * 1000);
     return () => window.clearTimeout(timer);
-  }, [report]);
+  }, [report, signOut]);
 
   async function load() {
+    const request = session.begin();
     setBusy(true);
     setError('');
     try {
@@ -72,22 +80,25 @@ export default function PaymentReport() {
         method: 'POST', headers: { Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(20000),
       });
       const data = await response.json();
+      if (!session.isCurrent(request)) return;
       if (!response.ok) {
         signOut();
-        throw new Error(data.error || 'Report unavailable.');
+        setError(data.error || 'Report unavailable.');
+        return;
       }
       setReport(data);
     } catch (err) {
-      setError(message(err));
+      if (session.isCurrent(request)) setError(message(err));
     } finally {
-      setBusy(false);
+      if (session.isCurrent(request)) setBusy(false);
     }
   }
 
   const rows = (report?.rows ?? []).filter(row =>
     (!filter || row.status === filter || row.attempt === filter)
     && (!date || rowDay(row) === date)
-    && [row.reference, row.name, row.email, row.category, row.orderId, row.paymentId, row.method, row.receiptStatus]
+    && [row.reference, row.name, row.email, row.category, row.orderId, row.paymentId, row.method, row.receiptStatus,
+      row.extraCapture && 'extra capture']
       .join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const count = new Set(rows.map(row => row.reference)).size;
   const captured = rows.reduce((sum, row) => sum + row.captured, 0);
@@ -113,7 +124,7 @@ export default function PaymentReport() {
           <div className="reg-success-actions">
             <button className="btn-outline" disabled={busy} onClick={load}>{busy ? 'Refreshing…' : 'Refresh'}</button>
             <button className="btn-lime" disabled={!rows.length} onClick={() => exportEntries(rows)}>Export filtered CSV</button>
-            <button className="btn-outline" disabled={busy} onClick={signOut}>Sign out</button>
+            <button className="btn-outline" onClick={signOut}>Sign out</button>
           </div>
           <div className="form-grid-3">
             <label className="form-field">Search
@@ -148,7 +159,8 @@ export default function PaymentReport() {
                     <th scope="row">{row.name}<small>{row.email}</small><small>{row.category}</small></th>
                     <td>{row.status.replaceAll('_', ' ')}<small>{row.reference}</small><small>{rowDay(row)}</small></td>
                     <td>{row.attempt ?? '—'} {row.method}<small>{row.paymentId}</small><small>{row.orderId}</small><small>{row.errorCode}</small></td>
-                    <td>{money(row.captured)}{row.receiptStatus && <small>Email · {row.receiptStatus}</small>}</td>
+                    <td>{money(row.captured)}{row.extraCapture && <small>Extra capture</small>}
+                      {row.receiptStatus && <small>Email · {row.receiptStatus}</small>}</td>
                     <td>{money(row.refunded)}<small>{row.refundState}</small></td>
                   </tr>
                 ))}

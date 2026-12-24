@@ -15,7 +15,7 @@ export async function paymentReport(authorization?: string) {
   const emailEnabled = mode === 'live' && process.env.PAYMENT_EMAILS_ENABLED === 'true';
   const receiptStatus = emailEnabled ? `CASE
     WHEN p.receipt_sent_at IS NOT NULL THEN 'accepted'
-    WHEN p.status IS DISTINCT FROM 'captured' OR r.payment_status <> 'paid' THEN NULL
+    WHEN p.status IS DISTINCT FROM 'captured' OR r.payment_status <> 'paid' OR extra.capture THEN NULL
     WHEN p.receipt_attempts >= 6 OR p.captured_at <= now() - interval '23 hours' THEN 'needs review'
     WHEN p.receipt_attempts > 0 THEN 'retry pending'
     ELSE 'queued' END` : 'NULL::text';
@@ -27,15 +27,24 @@ export async function paymentReport(authorization?: string) {
       p.razorpay_payment_id AS "paymentId", p.method, p.status AS attempt,
       p.captured_at AS "capturedAt", p.error_code AS "errorCode",
       CASE WHEN p.captured_at IS NULL THEN 0 ELSE p.amount_minor::int END AS captured,
-      coalesce(f.total, 0)::int AS refunded, f.state AS "refundState",
+      coalesce(p.refunded_minor, 0)::int AS refunded, f.state AS "refundState",
+      extra.capture AS "extraCapture",
       ${receiptStatus} AS "receiptStatus"
     FROM registrations r
     LEFT JOIN payment_orders o ON o.registration_id=r.id AND o.mode=$1
     LEFT JOIN payment_transactions p ON p.order_id=o.id
     LEFT JOIN LATERAL (
-      SELECT sum(amount_minor) FILTER (WHERE status='processed') AS total,
-             string_agg(DISTINCT status, ', ') AS state
-      FROM payment_refunds WHERE razorpay_payment_id=p.razorpay_payment_id
+      SELECT p.captured_at IS NOT NULL AND EXISTS (
+        SELECT 1 FROM payment_orders prior_order JOIN payment_transactions prior ON prior.order_id=prior_order.id
+        WHERE prior_order.registration_id=r.id AND prior_order.mode=$1
+          AND (prior.captured_at, prior.razorpay_payment_id) < (p.captured_at, p.razorpay_payment_id)
+      ) AS capture
+    ) extra ON true
+    LEFT JOIN LATERAL (
+      SELECT string_agg(status, ', ' ORDER BY status) AS state FROM (
+        SELECT status FROM payment_refunds WHERE razorpay_payment_id=p.razorpay_payment_id
+        UNION SELECT 'processed' WHERE p.refunded_minor>0
+      ) refund_states
     ) f ON true
     WHERE o.id IS NOT NULL OR NOT EXISTS (
       SELECT 1 FROM payment_orders other WHERE other.registration_id=r.id
