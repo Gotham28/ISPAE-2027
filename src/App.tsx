@@ -147,7 +147,7 @@ export function App() {
 
       <main key={hotel ? 'hotel' : view} className={view === 'home' || hotel ? undefined : 'view-enter'}>
         {view === 'home' && (
-          <HomePage onNavigate={navigate} onOpenPoster={openPoster} />
+          <HomePage onNavigate={navigate} onOpenPoster={openPoster} onOpenHotel={HotelPage ? openHotel : undefined} />
         )}
         {view === 'programme' && (
           <ProgrammePage onNavigate={navigate} initialQuery={routeFilter} />
