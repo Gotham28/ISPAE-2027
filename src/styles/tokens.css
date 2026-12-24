@@ -12,6 +12,13 @@
   font-display: block;
 }
 
+@font-face {
+  font-family: 'Eczar';
+  src: url('/fonts/eczar-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
 :root {
   --background: #fff9ec;
   --surface: #fffdf6;
@@ -32,6 +39,7 @@
   --charcoal-btn: #133e31;
   --ring: #922f1e;
   --font-display: 'EB Garamond', Georgia, serif;
+  --font-kerala: 'Eczar', var(--font-display);
   --font-script: 'Great Vibes', cursive;
   --font-body: 'Roboto', system-ui, sans-serif;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);

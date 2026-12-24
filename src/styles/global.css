@@ -382,9 +382,10 @@ html:has(dialog[open]) { overflow: hidden; }
   border: none;
   padding: 15px 0;
   text-align: left;
-  font-family: var(--font-display);
-  font-size: 24px;
-  letter-spacing: 0.02em;
+  font-family: var(--font-kerala);
+  font-weight: 500;
+  font-size: 25px;
+  letter-spacing: 0.01em;
   cursor: pointer;
 }
 
