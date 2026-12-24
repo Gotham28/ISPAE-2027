@@ -39,12 +39,13 @@
 /* ---------- Landing screen ---------- */
 html.intro-lock, html.intro-lock body { overflow: hidden; }
 .landing-intro { position: fixed; inset: 0; z-index: 100; touch-action: pinch-zoom; }
-.li-sheet { position: absolute; inset: 0; display: block; will-change: transform, opacity; backface-visibility: hidden; transform: translateZ(0); }
+.li-dive { position: absolute; inset: 0; will-change: transform, opacity; }
+.li-sheet { position: absolute; inset: 0; display: block; will-change: transform; }
 .li-measure { fill: transparent; }
 .li-mask-sheet { fill: var(--ks-mask-on); }
 .li-paper { fill: var(--background); }
 .li-hole { fill: var(--ks-mask); opacity: 0; }
-.li-ink-layer { opacity: 1; transition: opacity 0.28s ease-out; }
+.li-ink-layer { position: absolute; inset: 0; display: block; overflow: visible; will-change: opacity; transition: opacity 0.28s ease-out; }
 .li-ink { fill: var(--foreground); opacity: 0; }
 .landing-intro.is-ready .li-ink { animation: li-rise 1.05s calc(0.2s + var(--i) * 0.085s) var(--ease-out) both, li-open 1.1s 2s ease-in-out forwards; }
 .landing-intro.is-ready .li-hole { animation: li-show 0.01s 1.98s forwards; }
@@ -63,25 +64,8 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .li-cue:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
 .li-cue:hover { color: var(--foreground); }
 
-/* Smooth exponential optical zoom (scale = 40^(t^1.95)) with a separate late dissolve so perceived speed never kinks. */
-.landing-intro.is-flying .li-sheet {
-  animation:
-    li-dive-scale var(--fly-duration) linear both,
-    li-dive-fade calc(var(--fly-duration) * 0.28) calc(var(--fly-duration) * 0.72) ease-in-out both;
-}
-@keyframes li-dive-scale {
-  0% { transform: translateZ(0) scale(1); }
-  10% { transform: translateZ(0) scale(1.04); }
-  20% { transform: translateZ(0) scale(1.17); }
-  30% { transform: translateZ(0) scale(1.42); }
-  40% { transform: translateZ(0) scale(1.86); }
-  50% { transform: translateZ(0) scale(2.6); }
-  60% { transform: translateZ(0) scale(3.91); }
-  70% { transform: translateZ(0) scale(6.3); }
-  80% { transform: translateZ(0) scale(10.88); }
-  90% { transform: translateZ(0) scale(20.16); }
-  100% { transform: translateZ(0) scale(40); }
-}
+/* LandingIntro scales .li-dive along one continuous curve; the box dissolves near the end. */
+.landing-intro.is-flying .li-dive { animation: li-dive-fade calc(var(--fly-duration) * 0.28) calc(var(--fly-duration) * 0.72) ease-in-out both; }
 @keyframes li-dive-fade {
   from { opacity: 1; }
   to { opacity: 0; }
@@ -89,7 +73,9 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .landing-intro.is-flying .li-head { opacity: 0; }
 .landing-intro.is-flying .li-cue { animation: none; }
 .landing-intro.is-flying .li-ink-layer { opacity: 0; }
-.landing-intro.is-flying .li-hole { animation: none; opacity: 1; }
+/* Scrolled before the letters opened: open them now and let the ink fade where it stands. */
+.landing-intro.is-early .li-hole { animation: none; opacity: 1; }
+.landing-intro.is-early .li-ink { animation-play-state: paused; }
 
 @keyframes hi-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes hi-rule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -104,7 +90,7 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
 .beach-hero.has-intro:not(.is-entering) .beach-stage { transform: translateZ(0) scale(1.12); }
 
 /* The hero holds still under the intro, then its lines glide in as the sheet clears (no blur pass over the video). */
-.beach-hero.has-intro:not(.is-entering) .tana-shell { opacity: 0; }
+.beach-hero.has-intro:not(.is-entering) .tana-shell > * { opacity: 0; will-change: opacity, transform; } /* drawn ahead, so the flight starts without a pause */
 .beach-hero.is-arriving.is-entering .tana-shell > *,
 .beach-hero.is-arriving:not(.has-intro):not(.is-entering) .tana-shell > * { animation: ks-arrive 0.9s var(--ease-out) both; }
 .beach-hero.is-arriving.is-entering .tana-shell > :nth-child(1) { animation-delay: 0.78s; }

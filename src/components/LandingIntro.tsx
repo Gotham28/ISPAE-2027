@@ -8,12 +8,23 @@ import { Kasavu } from './KeralaScenes';
  * visitor scrolls, swipes, presses a key or the cue; then the sheet scales up around the stem of the
  * "I" and the view flies through the letter into the hero.
  *
- * The sheet is one SVG scaled as a single composited layer, so the fly-through stays smooth.
+ * The sheet and the ink letters are separate layers inside one scaled box, and nothing in them is redrawn
+ * during the flight, so the browser only has to scale finished pictures.
  * Shown once per page load; never under reduced motion (Hero decides).
  */
 
 const ROWS = ['ISPAE', '2027'];
 const FLY_MS = 1600;
+const OPEN_MS = 1980; // when li-show opens the letters; an earlier scroll has to open them itself
+const FLY_SCALE = 40;
+const SPEED_UP = 0.6; // the zoom gathers speed over this share of the flight, then holds it
+
+/** Even steps would pulse, so the zoom is exponential, with enough stops that its speed never visibly jumps. */
+const DIVE: Keyframe[] = Array.from({ length: 121 }, (_, i) => {
+  const t = i / 120;
+  const travelled = (t < SPEED_UP ? t * t / (2 * SPEED_UP) : t - SPEED_UP / 2) / (1 - SPEED_UP / 2);
+  return { transform: `scale(${(FLY_SCALE ** travelled).toFixed(5)})` };
+});
 
 type Glyph = { ch: string; x: number; y: number; i: number };
 
@@ -29,7 +40,9 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
   const [view, setView] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   const [glyphs, setGlyphs] = useState<Glyph[]>([]);
   const [origin, setOrigin] = useState({ x: view.w / 2, y: view.h / 2 });
-  const [flying, setFlying] = useState(false);
+  const [flying, setFlying] = useState<'' | 'is-flying' | 'is-flying is-early'>('');
+  const box = useRef<HTMLDivElement>(null);
+  const readyAt = useRef(0);
   const measure = useRef<(SVGTextElement | null)[]>([]);
   const fired = useRef(false);
   const enterRef = useRef<() => void>(() => {});
@@ -54,6 +67,7 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
         setOrigin({ x: box.x + box.width / 2, y: box.y + box.height * 0.55 });
       }
       setGlyphs(out);
+      readyAt.current ||= performance.now();
     };
     void document.fonts.load(`${Math.round(size)}px Anton`).then(place, place);
     return () => { alive = false; };
@@ -75,7 +89,9 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
     const go = () => {
       if (fired.current) return;
       fired.current = true;
-      setFlying(true);
+      const opened = readyAt.current > 0 && performance.now() - readyAt.current > OPEN_MS + 100;
+      setFlying(opened ? 'is-flying' : 'is-flying is-early');
+      box.current?.animate(DIVE, { duration: FLY_MS, fill: 'both' });
       onFly();
       exitTimer = window.setTimeout(() => { root.classList.remove('intro-lock'); onDone(); }, FLY_MS);
     };
@@ -103,7 +119,8 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
   const font = { fontFamily: 'Anton, var(--font-display)', fontSize: size } as CSSProperties;
 
   return createPortal(
-    <div style={{ '--fly-duration': `${FLY_MS}ms` } as CSSProperties} className={`landing-intro ${ready ? 'is-ready' : ''} ${flying ? 'is-flying' : ''}`}>
+    <div style={{ '--fly-duration': `${FLY_MS}ms` } as CSSProperties} className={`landing-intro ${ready ? 'is-ready' : ''} ${flying}`}>
+      <div className="li-dive" ref={box} style={{ transformOrigin: `${origin.x}px ${origin.y}px` }}>
       <svg
         className="li-sheet"
         width={view.w}
@@ -111,7 +128,6 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
         viewBox={`0 0 ${view.w} ${view.h}`}
         aria-hidden="true"
         focusable="false"
-        style={{ transformOrigin: `${origin.x}px ${origin.y}px` }}
       >
         <defs>
           <mask id="li-window" maskUnits="userSpaceOnUse" x="0" y="0" width={view.w} height={view.h}>
@@ -136,12 +152,13 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
           </text>
         ))}
         <rect width={view.w} height={view.h} mask="url(#li-window)" className="li-paper" />
-        <g className="li-ink-layer">
-          {glyphs.map((g) => (
-            <text key={g.i} x={g.x} y={g.y} style={{ ...font, '--i': g.i } as CSSProperties} className="li-ink">{g.ch}</text>
-          ))}
-        </g>
       </svg>
+      <svg className="li-ink-layer" width={view.w} height={view.h} viewBox={`0 0 ${view.w} ${view.h}`} aria-hidden="true" focusable="false">
+        {glyphs.map((g) => (
+          <text key={g.i} x={g.x} y={g.y} style={{ ...font, '--i': g.i } as CSSProperties} className="li-ink">{g.ch}</text>
+        ))}
+      </svg>
+      </div>
 
       <div className="li-head" style={{ top: Math.max(84, top - size * 0.42) }}>
         <p className="li-script">Welcome to Keralam</p>
