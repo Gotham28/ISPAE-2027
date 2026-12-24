@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/roboto/400.css';
 import '@fontsource/roboto/500.css';
@@ -15,10 +15,14 @@ import './styles/abstracts.css';
 import App from './App.tsx';
 import { startSmoothScroll } from './smoothScroll';
 
-startSmoothScroll();
+const report = window.location.pathname.replace(/\/+$/, '') === '/payments-admin';
+const PaymentReport = lazy(() => import('./pages/PaymentReport'));
+if (!report) startSmoothScroll();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {report
+      ? <Suspense fallback={<p>Loading payment report…</p>}><PaymentReport /></Suspense>
+      : <App />}
   </StrictMode>,
 );
