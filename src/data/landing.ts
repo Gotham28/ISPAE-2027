@@ -119,10 +119,16 @@ export const ABOUT_CITY = {
 
 // Render the same dates that the server enforces, regardless of the visitor's time zone.
 const dateInKerala = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Asia/Kolkata' });
+// An unset date must not prevent the registration and payment handlers from loading.
+function abstractDate(iso: string, suffix = '') {
+  const time = Date.parse(iso);
+  return Number.isFinite(time) ? dateInKerala.format(time) + suffix : 'To be announced';
+}
+
 const ABSTRACT_DATES = {
-  opens: dateInKerala.format(new Date(ABSTRACT_OPENS_ISO)),
-  closes: dateInKerala.format(new Date(ABSTRACT_DEADLINE_ISO)) + ', 11:59 PM (IST)',
-  decisions: dateInKerala.format(new Date(ABSTRACT_NOTIFY_BY_ISO)),
+  opens: abstractDate(ABSTRACT_OPENS_ISO),
+  closes: abstractDate(ABSTRACT_DEADLINE_ISO, ', 11:59 PM (IST)'),
+  decisions: abstractDate(ABSTRACT_NOTIFY_BY_ISO),
 };
 
 /**
