@@ -49,7 +49,7 @@ function Lamp() {
   );
 }
 
-/** Fades the hotel's own film in over the photograph at four of the stops. */
+/** Fades the hotel's own film in over the photograph at three of the stops. */
 function runFilmShots(box: HTMLElement, position: () => number, near: () => boolean) {
   let shot: typeof FILM_SHOTS[number] | null = null;
   let since = 0;
@@ -60,7 +60,7 @@ function runFilmShots(box: HTMLElement, position: () => number, near: () => bool
     const now = Date.now();
     if (now < busy) return;
     const at = position();
-    const next = near() ? FILM_SHOTS.find(([from, to]) => at > from - .06 && at < to) ?? null : null;
+    const next = near() ? FILM_SHOTS.find(([from, to]) => at > from - .08 && at < to) ?? null : null;
     const t = film.time();
     const shown = box.classList.contains('hp-on');
     // Count from when it is really playing, so a slow connection never shows the icons
@@ -90,7 +90,7 @@ function runFilmShots(box: HTMLElement, position: () => number, near: () => bool
 
 const WATER = ['hp-far', 'hp-near', 'hp-crest', 'hp-glow', 'hp-wake'] as const;
 
-/** Unni's boat, the water and the nine lamps. */
+/** Unni's boat, the water and the lamps. */
 function createBackwater(path: HTMLElement) {
   const [far, near, crest, glow, wake] = WATER.map(name => path.querySelector(`path.${name}`)!);
   const lamps = [...path.querySelectorAll('button')];
@@ -104,7 +104,7 @@ function createBackwater(path: HTMLElement) {
     const edge = phone ? 42 : Math.max(96, w * .065);
     const gap = (w - edge * 2) / LAST;
     const base = h - (phone ? 82 : 92);
-    lively += (Math.min(1, speed * 4500) - lively) * (1 - Math.exp(-dt / 300));
+    lively += (Math.min(1, speed * 3400) - lively) * (1 - Math.exp(-dt / 300));
     phase += dt / 1000 * (1.1 + lively * 2.4);
     const a = (phone ? 4 : 6) * (1 + lively * .7);
     const y = (x: number) => base + a * Math.sin(x * .0105 - phase) + a * .45 * Math.sin(x * .023 + phase * .8);
@@ -145,7 +145,7 @@ function createBackwater(path: HTMLElement) {
   };
 }
 
-/** Nine stops around the hotel. The scroll position moves the camera. */
+/** Seven stops around the hotel. The scroll position moves the camera. */
 export function BoatTour({ onRooms }: { onRooms: () => void }) {
   const flight = useRef<HTMLElement>(null);
   const scroll = useRef<TourScroll | null>(null);
@@ -187,7 +187,7 @@ export function BoatTour({ onRooms }: { onRooms: () => void }) {
       // While a stop is held, the camera keeps creeping forward
       const held = !control.isMoving() && position === target && HOTEL_STOPS.some(stop => Math.abs(stop.rest - position) < .004);
       rest = held ? rest + dt : 0;
-      drift += ((held ? .022 * (1 - Math.exp(-rest / 5000)) : 0) - drift) * (1 - Math.exp(-dt / 260));
+      drift += ((held ? .029 * (1 - Math.exp(-rest / 5000)) : 0) - drift) * (1 - Math.exp(-dt / 260));
       current = Math.min(1, position + drift);
       if (camera) camera.draw(current, now);
       else canvas.style.backgroundImage = `url(/images/hotel/tour/${nearestPicture(current)}-m.webp)`;
@@ -216,7 +216,7 @@ export function BoatTour({ onRooms }: { onRooms: () => void }) {
       canvas = document.createElement('canvas');
       canvas.setAttribute('aria-hidden', 'true');
       stage.prepend(canvas);
-      camera = rebuilds > 3 ? null : createTourCamera(canvas, small, tick, start => control.isMoving() && start > current + .1);
+      camera = rebuilds > 3 ? null : createTourCamera(canvas, small, tick, start => control.isMoving() && start > current + .13);
       if (camera) loading = window.setTimeout(camera.load, delay);
       canvas.addEventListener('webglcontextlost', () => {
         if (signal.aborted) return;

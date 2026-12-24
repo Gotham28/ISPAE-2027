@@ -18,13 +18,13 @@ describe('publish switch', () => {
 });
 
 describe('boat tour', () => {
-  it('has nine stops in order, each resting while its own words show', () => {
+  it('has seven stops in order, each resting while its own words show', () => {
     expect(HOTEL_STOPS.map(stop => stop.name)).toEqual(
-      ['Welcome', 'Beach', 'Rooms', 'Suites', 'Pools', 'Spa', 'Dining', 'Sunset', 'Breakfast']);
+      ['Welcome', 'Beach', 'Rooms', 'Pools', 'Dining', 'Sunset', 'Breakfast']);
     HOTEL_STOPS.forEach((stop, i) => {
       expect(stop.rest).toBeGreaterThanOrEqual(stop.from);
-      // The camera creeps up to .022 past the stop while it is held.
-      expect(Math.min(1, stop.rest + .022)).toBeLessThan(stop.to);
+      // The camera creeps up to .029 past the stop while it is held.
+      expect(Math.min(1, stop.rest + .029)).toBeLessThan(stop.to);
       if (i) expect(stop.from).toBeGreaterThan(HOTEL_STOPS[i - 1].to);
     });
   });
