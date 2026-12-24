@@ -426,7 +426,8 @@ const TERRACE_LIGHTS = [
   [380, 343, 0.52], [465, 312, 0.55], [526, 270, 0.58], [704, 135, 0.62],
 ];
 
-export function VenueScene({ onNavigate }: { onNavigate: (view: PageView, query?: string) => void }) {
+/** Without `onOpenHotel` the hotel page is not published, and the button opens the Venue page. */
+export function VenueScene({ onNavigate, onOpenHotel }: { onNavigate: (view: PageView, query?: string) => void; onOpenHotel?: () => void }) {
   const section = useRef<HTMLElement>(null);
   const [info, setInfo] = useState(false);
   usePin(section);
@@ -458,7 +459,7 @@ export function VenueScene({ onNavigate }: { onNavigate: (view: PageView, query?
           <h2 id="ks-venue-title">Hotel Udayasamudra</h2>
           <p className="vs-place">Kovalam, {EVENT_2027.mainCity}</p>
           <p className="vs-dates">{EVENT_2027.mainDates}</p>
-          <button type="button" className="gold-button" onClick={() => onNavigate('venue')}>Explore venue &amp; gallery <ArrowRight size={18} aria-hidden="true" /></button>
+          <button type="button" className="gold-button" onClick={() => (onOpenHotel ? onOpenHotel() : onNavigate('venue'))}>Explore venue &amp; gallery <ArrowRight size={18} aria-hidden="true" /></button>
         </div>
       </div>
     </section>
