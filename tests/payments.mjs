@@ -6,28 +6,35 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Client } from 'pg';
 import { createServer } from 'vite';
+import { requireIspaePaymentTestDatabase } from './paymentTestDatabase.mjs';
 
 const keySecret = randomUUID();
 const webhookSecret = randomUUID();
 const sign = (secret, value) => createHmac('sha256', secret).update(value).digest('hex');
 
+const testDatabaseUrl = requireIspaePaymentTestDatabase();
+
 test('delegate checkout, recovery, signed events and receipts', async context => {
   context.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-19T12:00:00Z') });
-  const url = new URL(process.env.ISPAE_TEST_DATABASE_URL);
-  assert.equal(url.hostname, '127.0.0.1', 'Use a local PostgreSQL test database');
-  const schema = 'payments_' + randomUUID().replaceAll('-', '');
-  url.searchParams.set('options', '-c search_path=' + schema);
+  const url = new URL(testDatabaseUrl.href);
+  const databaseName = 'ispae_payments_test_' + randomUUID().replaceAll('-', '');
+  const admin = new Client({ connectionString: url.href });
+  await admin.connect();
+  await admin.query(`CREATE DATABASE ${databaseName}`);
+  await admin.end();
+  url.pathname = '/' + databaseName;
   const db = new Client({ connectionString: url.href });
   await db.connect();
-  await db.query('CREATE SCHEMA ' + schema);
   context.after(async () => {
-    await db.query('ROLLBACK');
-    await db.query('DROP SCHEMA ' + schema + ' CASCADE');
     await db.end();
+    const cleanup = new Client({ connectionString: testDatabaseUrl.href });
+    await cleanup.connect();
+    await cleanup.query(`DROP DATABASE ${databaseName} WITH (FORCE)`);
+    await cleanup.end();
   });
-  for (const file of ['schema.sql', 'payments.sql']) {
-    const sql = await readFile(new URL('../db/' + file, import.meta.url), 'utf8');
-    await db.query(sql.replaceAll('public.', schema + '.'));
+  for (const file of ['db/schema.sql', 'db/payments.sql', 'database/emails.sql']) {
+    const sql = await readFile(new URL('../' + file, import.meta.url), 'utf8');
+    await db.query(sql);
   }
   const adminKey = randomUUID();
   Object.assign(process.env, {

@@ -157,15 +157,15 @@ function validateHtml(html: string) {
   const description = [...html.matchAll(/<meta\b[^>]*>/gi)]
     .find(([tag]) => /\bname=["']description["']/i.test(tag))?.[0].match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? '';
   const year = EVENT_FACTS.meetingDates.slice(-4);
-  const expectedDates = new Set<string>([EVENT_FACTS.meetingDates, EVENT_FACTS.petDates]);
   const explicitDate = /\b(?:\d{1,2}(?:[–—-]\d{1,2})?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+20\d{2}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:[–—-]\d{1,2})?,?\s+20\d{2})\b/gi;
   const titleDates = title.match(explicitDate) ?? [];
-  const ranges = description.match(/\b\d{1,2}–\d{1,2} [A-Za-z]+ \d{4}\b/g) ?? [];
+  const ranges = description.match(explicitDate) ?? [];
   if ((title.match(/\b20\d{2}\b/g) ?? []).join() !== year
-    || titleDates.some(value => !expectedDates.has(value))
+    || titleDates.some(value => value !== EVENT_FACTS.meetingDates)
+    || /\bPoovar\b/i.test(title + ' ' + description)
     || (description.match(/\b20\d{2}\b/g) ?? []).some(value => value !== year)
-    || ranges.sort().join() !== [EVENT_FACTS.meetingDates, EVENT_FACTS.petDates].sort().join()) {
-    issues.push('index.html: title or description dates do not match EVENT_FACTS');
+    || ranges.join() !== EVENT_FACTS.meetingDates) {
+    issues.push('index.html: use only the confirmed meeting dates and venue');
   }
   for (const [, attribute, value] of html.matchAll(/\b(href|src)=["']([^"']+)["']/gi)) {
     recordLink(value, 'index.html', attribute.toLowerCase() === 'href');

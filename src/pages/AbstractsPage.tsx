@@ -450,7 +450,9 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           <div className="subpage-hero-grid">
             <PageMascot pose="laptop" />
             <h1>Abstract Guidelines</h1>
-            <p role="status">Submissions are currently closed. The submission period runs from {ABSTRACT_GUIDELINES.opens} to {ABSTRACT_GUIDELINES.deadline}. Only registered delegates who have paid may submit.</p>
+            <p role="status">{ABSTRACT_GUIDELINES.draft
+              ? 'Submissions are currently closed. The Scientific Committee has not confirmed submission dates or eligibility requirements yet.'
+              : `Submissions are currently closed. The submission period runs from ${ABSTRACT_GUIDELINES.opens} to ${ABSTRACT_GUIDELINES.deadline}. Only registered delegates who have paid may submit.`}</p>
             <button type="button" className="btn-outline" style={{ marginTop: 18 }}
               onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: smooth() })}>
               View abstract categories <ArrowDown size={16} />
@@ -558,7 +560,11 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           ) : service.available && !service.submissions ? (
             <div className="reg-form-card" role="status">
               <h2 className="section-h2">{closedMessage(service.window ?? 'open').replace(/\.$/, '')}</h2>
-              <p>{service.window === 'early' ? 'You need a paid registration to submit.' : 'If you have already submitted, choose Check status to see the decision or send a revision.'}</p>
+              <p>{service.window === 'early' && !ABSTRACT_GUIDELINES.draft
+                ? 'You need a paid registration to submit.'
+                : ABSTRACT_GUIDELINES.draft
+                  ? 'Submission dates and eligibility requirements are pending Scientific Committee approval. Check this page for updates.'
+                  : 'If you have already submitted, choose Check status to see the decision or send a revision.'}</p>
             </div>
           ) : (
             <SubmissionForm available={service.available} onSaved={saved} />

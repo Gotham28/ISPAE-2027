@@ -23,9 +23,9 @@ export async function checkPayments(hosted: boolean, verbose = true, launch = fa
     !!env.RAZORPAY_KEY_SECRET?.trim(), 'Razorpay key pair present for this mode (format only).');
   check(publicOrigin(), 'Public HTTPS origin without a trailing slash.', live || hosted);
   check(webhookConfigured(), 'Separate Razorpay webhook secret.', live || hosted);
-  check(organiserConfigured(), 'Separate organiser report key (optional).', !!env.PAYMENT_ADMIN_TOKEN);
+  check(organiserConfigured(), 'Separate organiser report key (optional).', launch && !!env.PAYMENT_ADMIN_TOKEN);
   check(!email || (live && !!env.RESEND_API_KEY?.trim() && !!env.PAYMENT_RECEIPTS_FROM?.trim()),
-    'If email is enabled, use live mode, a Resend key and a verified sender.');
+    'If email is enabled, use live mode, a Resend key and a verified sender.', launch);
   if (verbose && !email) console.log('NOTE  Automatic receipt emails are off.');
   check(!!env.DATABASE_URL, 'Database connection string present.');
   if (env.DATABASE_URL && deploymentMatchesMode()) {
@@ -33,10 +33,11 @@ export async function checkPayments(hosted: boolean, verbose = true, launch = fa
       const db = database();
       await db.query(`
         SELECT reference_code, email, paid_at, payment_status FROM registrations LIMIT 0;
-        SELECT id, mode, registration_id, razorpay_order_id, tariff_period, amount_minor, currency, status FROM payment_orders LIMIT 0;
-        SELECT razorpay_payment_id, order_id, amount_minor, captured_at, status FROM payment_transactions LIMIT 0;
+        SELECT id, mode, registration_id, razorpay_order_id, tariff_period, amount_minor, currency, status, reconcile_after FROM payment_orders LIMIT 0;
+        SELECT razorpay_payment_id, order_id, amount_minor, captured_at, status, refunded_minor FROM payment_transactions LIMIT 0;
         SELECT mode, event_id, event_type, processed_at FROM payment_webhook_events LIMIT 0;
-        SELECT razorpay_refund_id, razorpay_payment_id, status, amount_minor FROM payment_refunds LIMIT 0;`);
+        SELECT razorpay_refund_id, razorpay_payment_id, status, amount_minor FROM payment_refunds LIMIT 0;
+        SELECT registration_id, retry_at FROM payment_access_sync LIMIT 0;`);
       check(true, 'Registration and payment tables accessible.');
       const { rows: [row] } = await db.query(`
         SELECT EXISTS(SELECT 1 FROM payment_orders WHERE mode <> $1)
@@ -49,21 +50,27 @@ export async function checkPayments(hosted: boolean, verbose = true, launch = fa
         console.log('Last signed event (UTC)', row.last_event?.toISOString() ?? 'none recorded');
         console.log('Open orders older than three days', row.old_orders);
       }
-      if (live || env.VERCEL_ENV === 'preview') {
-        await db.query('SELECT client, hour, uses FROM ispae_2027.form_use LIMIT 0');
-        check(true, 'Registration and lookup rate limits available.');
-      }
-      if (live) {
-        await db.query('SELECT id, registration_id, status FROM ispae_2027.email_outbox LIMIT 0');
-        await db.query('SELECT registration_id, paid_at, source FROM ispae_2027.paid_registrations LIMIT 0');
-        check(true, 'Abstract access table available.');
-      }
-      if (email && live) {
-        await db.query('SELECT receipt_sent_at, receipt_retry_at, receipt_attempts FROM payment_transactions LIMIT 0');
-        check(true, 'Receipt delivery columns available.');
+      if (verbose || launch) {
+        async function checkTable(query: string, label: string, required: boolean) {
+          const accessible = await db.query(query).then(() => true, () => false);
+          check(accessible, label, required);
+        }
+        if (live || env.VERCEL_ENV === 'preview') {
+          await checkTable('SELECT client, hour, uses FROM ispae_2027.form_use LIMIT 0',
+            'Registration and lookup rate limits available.', launch);
+        }
+        if (live) {
+          await checkTable('SELECT registration_id, paid_at, source FROM ispae_2027.paid_registrations LIMIT 0',
+            'Abstract access table available.', false);
+        }
+        if (email && live) {
+          await checkTable(`SELECT receipt_sent_at, receipt_retry_at, receipt_attempts, receipt_first_attempt_at
+            FROM payment_transactions LIMIT 0; SELECT first_attempt_at, sent_at FROM ispae_2027.email_outbox LIMIT 0`,
+          'Receipt delivery and shared email quota available.', launch);
+        }
       }
     } catch {
-      check(false, 'Check database access and the registration, email, payment and abstract workflow migrations.');
+      check(false, 'Check database access and the registration and payment migrations.');
     }
   }
   const enabled = REGISTRATION_CATEGORIES.filter(category => registrationQuote(category).available);

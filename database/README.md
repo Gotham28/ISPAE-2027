@@ -42,7 +42,7 @@ npm run reviewer -- list
 
 The command needs `abstract-workflow.sql`. Before that it changes nothing and says so. Every command first prints the database host and name, and the website address it works for. Check both. `list` shows all accounts and flags active ones of another address.
 
-`invite` prints a single-use code, valid for 7 days. Send it privately and check who receives it: whoever has the code can enrol. Run the command again to replace an unused code. `revoke` ends the passkey, invitation and sessions of any account at once and keeps the name in the history. It also lists unused invitations that this person made: they know those codes, so invite these people again. To replace a lost device, revoke and invite again. Inviting an old email address under another name also changes the name shown in the history, so use a new address for a new person. One email address has one role.
+`invite` prints a single-use code, valid for 7 days. Send it privately and check who receives it since whoever has the code can enrol. Run the command again to replace an unused code. `revoke` ends the passkey, invitation and sessions of the account and keeps the name in the history. It also revokes any unused faculty invitation last issued by that coordinator and lists the faculty to invite again. Enrolled faculty and replacement invitations from other coordinators remain active. To replace a lost device, revoke and invite again. Inviting an old email address under another name also changes the name shown in the history, so use a new address for a new person. One email address has one role.
 
 ## Faculty
 
@@ -89,7 +89,7 @@ Keep request bodies, cookies and invitation command output out of logs. Invitati
 
 Emails go out through Resend. A registration adds its "registration received" email to a queue in the same transaction, then the server tries to send it. Two daily runs (`vercel.json`, `/api/cron/emails`) send whatever is still waiting.
 
-One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times: `name+1@` and `na.me@` count as `name@`. Change both limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration: 20 lookups per connection and 10 per email address in a clock hour. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to submitting an abstract. Lookup, new abstracts and reviewer sign-in need the `form_use` table.
+One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times. Only consumer Gmail and Googlemail aliases share that limit across dots and plus tags. Dots and tags remain significant on institutional domains. Change both limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration: 20 lookups per connection and 10 per mailbox in a clock hour. Lookup requires the actual registered email and reference. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to submitting an abstract. Lookup, new abstracts and reviewer sign-in need the `form_use` table.
 
 ## Set up
 
@@ -139,4 +139,4 @@ Emails tried in an earlier run are sent after all others, so bad addresses do no
 
 ## Tests
 
-Set `TEST_DATABASE_URL` to an empty throwaway database on your own computer, with `test` in its name, to run the queue and abstract tests. The queue tests empty its tables; the abstract tests make and remove a database of their own, so the database user must be allowed to create one. Without it they are skipped.
+Set `TEST_DATABASE_URL` to an empty throwaway database on your own computer, with `test` in its name, to run the queue and abstract tests. Use a PostgreSQL URL on localhost or 127.0.0.1 without options or a fragment. Each suite creates and removes its own database, so the test role needs permission to create databases. Running Vitest alone without this variable skips those suites.

@@ -14,12 +14,16 @@ const PET = dayRange(EVENT_FACTS.petDates);
 const MONTH = EVENT_FACTS.meetingStartIso.slice(0, 7);
 const shortDates = (dates: string) => abbreviated(withoutYear(dates));
 
-export const PURPOSES = [
+const allPurposes = [
   { id: 'meeting', label: 'The meeting', detail: shortDates(EVENT_FACTS.meetingDates) },
   { id: 'pet', label: 'PET', detail: shortDates(EVENT_FACTS.petDates) },
   { id: 'both', label: 'PET and the meeting', detail: `${PET[0]}–${shortDates(EVENT_FACTS.meetingDates).split('–')[1]}` },
   { id: 'kerala', label: 'Just Kerala', detail: `${shortDates(EVENT_FACTS.meetingDates)}, all free` },
 ] as const;
+// Only confirmed schedules can be selected or restored from a saved itinerary.
+export const PURPOSES: readonly (typeof allPurposes[number])[] = allPurposes.filter(
+  option => option.id === 'meeting' || option.id === 'kerala',
+);
 export const PARTIES = [
   { id: 'alone', label: 'On my own' },
   { id: 'partner', label: 'My partner' },

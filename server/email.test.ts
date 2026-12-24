@@ -1,10 +1,12 @@
+import { localTestDatabase } from './localTestDatabase';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { Pool } from 'pg';
+import { Client, Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deliver, emailSettings, type EmailSettings } from './email';
+import { currentStaffRecipient, deliver, emailSettings, type EmailSettings } from './email';
 import { registrationReceived } from './emailTemplates';
 
 /** Work that the server does after it has answered. */
@@ -50,6 +52,18 @@ describe('registration received email', () => {
   });
 });
 
+describe('queued staff email origin', () => {
+  it('requires the staff account to remain active, retain its role and match the delivery origin', () => {
+    expect(currentStaffRecipient('abstract_faculty', true, 'faculty', 'https://site.test', 'https://site.test')).toBe(true);
+    expect(currentStaffRecipient('abstract_faculty', false, 'faculty', 'https://site.test', 'https://site.test')).toBe(false);
+    expect(currentStaffRecipient('abstract_faculty', true, 'coordinator', 'https://site.test', 'https://site.test')).toBe(false);
+    expect(currentStaffRecipient('abstract_coordinator', true, 'coordinator', 'https://old.test', 'https://site.test')).toBe(false);
+    expect(currentStaffRecipient('account_invited', true, 'faculty', 'https://site.test', '')).toBe(false);
+    expect(currentStaffRecipient('account_enrolled', true, 'faculty', 'https://site.test', 'https://site.test')).toBe(true);
+    expect(currentStaffRecipient('account_enrolled', true, 'coordinator', 'https://site.test', 'https://site.test')).toBe(true);
+  });
+});
+
 describe('daily run', () => {
   it('refuses the daily run without its secret', async () => {
     const { default: cron } = await import('../api/cron/emails');
@@ -66,25 +80,35 @@ describe('daily run', () => {
   });
 });
 
-// Needs an empty throwaway database on this computer, never the real one.
-const url = process.env.TEST_DATABASE_URL;
-if (url) {
-  const { hostname, pathname, search } = new URL(url);
-  if (!['localhost', '127.0.0.1'].includes(hostname) || !pathname.includes('test') || search) {
-    throw new Error('TEST_DATABASE_URL must be on this computer, with "test" in the database name and no options.');
-  }
-}
+// The named local database is only an admin connection. Tests use a disposable database per run.
+const adminUrl = localTestDatabase(process.env.TEST_DATABASE_URL);
 
-describe.skipIf(!url)('email queue', () => {
+it('rejects database options before a fixture can connect', () => {
+  expect(() => localTestDatabase('postgres://127.0.0.1/test?host=remote.invalid')).toThrow('without options');
+  expect(() => localTestDatabase('postgres://localhost/test?database=other')).toThrow('without options');
+  expect(() => localTestDatabase('https://localhost/test')).toThrow('local PostgreSQL');
+});
+
+describe.skipIf(!adminUrl)('email queue', () => {
   let pool: Pool;
+  let databaseUrl: string;
+  let databaseName: string;
   let provider: Server;
   let settings: EmailSettings;
   let reply: (n: number) => [number, unknown] | 'hang up';
   let calls: { key: string; authorization?: string; body: { from: string; reply_to?: string; to: string[]; html: string } }[];
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = url;
-    pool = new Pool({ connectionString: url });
+    databaseName = 'ispae_email_test_' + randomUUID().replaceAll('-', '');
+    const admin = new Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`CREATE DATABASE ${databaseName}`);
+    await admin.end();
+    const target = new URL(adminUrl!);
+    target.pathname = '/' + databaseName;
+    databaseUrl = target.href;
+    process.env.DATABASE_URL = databaseUrl;
+    pool = new Pool({ connectionString: databaseUrl });
     await pool.query(readFileSync('db/schema.sql', 'utf8'));
     provider = createServer(async (req, res) => {
       const chunks: Buffer[] = [];
@@ -102,6 +126,10 @@ describe.skipIf(!url)('email queue', () => {
   afterAll(async () => {
     provider.close();
     await pool.end();
+    const admin = new Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`DROP DATABASE ${databaseName} WITH (FORCE)`);
+    await admin.end();
   });
 
   beforeEach(async () => {
@@ -192,13 +220,14 @@ describe.skipIf(!url)('email queue', () => {
 
   it('limits versions of one mailbox, also when they arrive together', async () => {
     const versions = ['a.sha', 'asha', 'asha+1', 'asha+2', 'as.ha+3', 'asha+4', 'ash.a', 'asha+5'];
-    const answers = await Promise.all(versions.map((name, i) => register(name + '@example.org', '192.0.2.' + i)));
+    const answers = await Promise.all(versions.map((name, i) => register(name + (i % 2 ? '@gmail.com' : '@googlemail.com'), '192.0.2.' + i)));
     expect(answers.map(answer => answer.status).sort()).toEqual([201, 201, 201, 201, 201, 429, 429, 429]);
     expect(await rows()).toHaveLength(5);
     expect((await register('asha@mail.example.org')).status).toBe(201);
     expect((await register('ashab@example.org')).status).toBe(201);
     expect((await register('+a@example.org')).status).toBe(201);
     expect((await register('+b@example.org')).status).toBe(201);
+    for (const name of versions) expect((await register(name + '@example.org')).status).toBe(201);
   });
 
   it('finds a registration while registration is closed, but takes no new one', async () => {
@@ -228,6 +257,15 @@ describe.skipIf(!url)('email queue', () => {
     expect((await register('two@example.org', '192.0.2.50')).status).toBe(201);
     await pool.query('DROP TABLE ispae_2027.form_use');
     expect((await look('one@example.org', registration.referenceCode)).status).toBe(503);
+  });
+
+  it('shares the lookup limit across Gmail aliases while keeping the actual registered email exact', async () => {
+    const { registration } = await register('a.sha@gmail.com');
+    const look = (email: string, address: string) => post({ action: 'lookup', email, ref: registration.referenceCode }, address);
+    expect((await look('a.sha@gmail.com', '192.0.2.99')).status).toBe(200);
+    for (let i = 0; i < 9; i++) expect((await look(`asha+${i}@googlemail.com`, `192.0.2.${i}`)).status).toBe(404);
+    expect((await look('a.sha+other@gmail.com', '192.0.2.99')).status).toBe(429);
+    for (let i = 0; i < 11; i++) expect((await look(`asha+${i}@example.org`, `192.0.2.${i}`)).status).toBe(404);
   });
 
   it('saves the registration when the queue is missing', async () => {
@@ -401,7 +439,7 @@ describe.skipIf(!url)('email queue', () => {
       FROM registrations r WHERE r.id=o.registration_id`);
     // The address is given here, so a .env file on this computer is not used.
     execFileSync(process.execPath, ['node_modules/vite-node/vite-node.mjs', '--config', 'vitest.config.ts', 'scripts/email.ts', '--', 'retry', 'failed'],
-      { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' });
+      { env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: 'pipe' });
     expect((await rows()).map(row => [row.status, row.attempts])).toEqual([['queued', 0], ['check', 6], ['sent', 6]]);
     expect(await deliver(pool, settings, fast)).toBe(1);
     expect(calls.map(call => call.body.to[0])).toEqual(['failed@example.org']);

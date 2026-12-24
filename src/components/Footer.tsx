@@ -32,7 +32,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
             </button>
           </div>
           <p className="tana-footer-blurb">
-            {EVENT_2027.title} &amp; residential PET programme along Kovalam and Poovar, hosted by
+            {EVENT_2027.title} in Kovalam, hosted by
             KAPE &amp; IAP TVM.
           </p>
         </div>
@@ -80,7 +80,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
               </button>
             </li>
             <li>
-              <span>Kovalam &amp; Poovar, Keralam</span>
+              <span>Kovalam, Keralam</span>
             </li>
             <li>
               <address style={{ fontStyle: 'normal' }}>
@@ -95,7 +95,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
 
       <div className="tana-shell tana-footer-base">
         <p className="tana-footer-copyright">
-          © 2027 10th ISPAE Biennial Meeting · Hotel Udayasamudra, Kovalam &amp; Poovar Island Resort
+          © 2027 10th ISPAE Biennial Meeting · Hotel Udayasamudra, Kovalam
         </p>
         <div className="tana-footer-maker">
           <img src="/images/logos/gothos-labs-logo.webp" alt="Gothos Labs" width="396" height="372" loading="lazy" />

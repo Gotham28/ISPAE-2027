@@ -279,7 +279,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
       { place: 'Thiruvananthapuram Central Railway Station', distance: '~13 km', note: '25–30 min drive' },
       { place: 'Kovalam Lighthouse Beach', distance: '0.5 km', note: 'Short coastal walk south' },
       { place: 'Vizhinjam Harbour & town', distance: '~4.4 km', note: '10–15 min drive' },
-      { place: 'Poovar Island Resort (PET venue)', distance: '~18 km', note: '~30 min drive south' },
+      { place: 'Poovar Island Resort', distance: '~18 km', note: '~30 min drive south' },
     ],
     address: 'G. V. Raja Road, Samudra Beach, Kovalam, Thiruvananthapuram – 695 527, Kerala, India',
     phones: ['+91 471 248 3222', '+91 93872 17501'],
@@ -297,7 +297,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
     area: 'Poovar',
     name: 'Poovar Island Resort',
     shortName: 'Poovar Island Resort',
-    programme: 'PET Programme',
+    programme: 'Nearby destination',
     badge: '25-Acre Estuary Island Resort',
     tagline: 'A quiet backwater island framed by the Neyyar River, mangroves, and golden sandbar.',
     cardImage: '/images/venues/poovar-ayurveda-village.jpg',
@@ -308,11 +308,11 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
     gallerySubtitle:
       'Floating cottages, shaded mangrove channels, pitched-roof Kerala pavilions, and the dedicated Ayurveda Village.',
     overview: [
-      'Spread across 25 lush acres where the Neyyar River meets the Arabian Sea, Poovar Island Resort offers an unhurried, distraction-free island setting for the residential Pediatric Endocrinology Training (PET) programme. Guests arrive by a scenic ~10-minute boat crossing from the mainland Poovar Boat Jetty.',
+      'Spread across 25 lush acres where the Neyyar River meets the Arabian Sea, Poovar Island Resort sits on a secluded island. Guests arrive by a scenic ~10-minute boat crossing from the mainland Poovar Boat Jetty.',
       'Traditional red-tiled land cottages and distinctive floating cottages sit alongside the air-conditioned Emerald conference hall, multi-cuisine and floating restaurants, a swim-up pool bar, and the dedicated Poovar Ayurveda Village with its own medicinal herbarium.',
     ],
     allocationNote:
-      'Confirm delegate boat transfers, session hall timings, and residential room allocation directly with the PET programme organisers once announced.',
+      'Check boat times and room availability directly with the resort before you travel.',
     facts: [
       {
         icon: 'bed',

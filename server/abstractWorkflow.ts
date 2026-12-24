@@ -81,18 +81,26 @@ export interface AbstractContent {
  */
 async function eligibleRegistration(client: PoolClient, reference: string, email: string) {
   // The lock makes simultaneous submissions for one registration wait for each other.
-  const result = await client.query<{ id: string; email: string; paid: boolean }>(`
-    SELECT r.id, r.email, EXISTS (SELECT 1 FROM ispae_2027.paid_registrations p WHERE p.registration_id=r.id) AS paid
+  // Lock before reading the access row. A refund may commit while this request waits.
+  // Older, manual-only installations have no payment_status column.
+  const result = await client.query<{ id: string; email: string; settlement: string | null }>(`
+    SELECT r.id, r.email, to_jsonb(r)->>'payment_status' AS settlement
     FROM public.registrations r WHERE r.reference_code=$1 AND lower(r.email)=$2 FOR NO KEY UPDATE OF r`,
     [reference.toUpperCase(), email.toLowerCase()]);
   // Imported registrations have numbered references that anyone could guess, so they need a new one first.
   if (!result.rowCount || !RANDOM_REFERENCE.test(reference.toUpperCase())) {
     throw new RequestError('No registration matches this reference and email. Use both exactly as in your registration. If your reference is not ISPAE27- followed by 24 letters and numbers, ask the secretariat for a new one.', 403);
   }
-  if (!result.rows[0].paid) {
+  const registration = result.rows[0];
+  // Settlement can finish while the access-table update is waiting for a retry.
+  const access = await client.query(`
+    SELECT 1 FROM ispae_2027.paid_registrations
+    WHERE registration_id=$1 AND (source <> 'razorpay' OR $2::text IN ('paid','partially_refunded'))`,
+  [registration.id, registration.settlement]);
+  if (!access.rowCount) {
     throw new RequestError('Your registration was found, but its payment is not confirmed yet. You can submit once it is.', 403);
   }
-  return result.rows[0];
+  return { id: registration.id, email: registration.email };
 }
 
 export function submitAbstract(pool: Pool, codeHash: string, reference: string, email: string, content: AbstractContent) {
@@ -324,6 +332,11 @@ export async function facultyOverview(pool: Pool, staff: Staff): Promise<Faculty
 export function inviteFaculty(pool: Pool, staff: Staff, name: string, email: string) {
   const invite = randomBytes(24).toString('base64url');
   return step(pool, async client => {
+    // A concurrent revocation waits for this invitation, or this request sees the revocation.
+    const issuer = await client.query(`
+      SELECT 1 FROM ispae_2027.reviewers
+      WHERE id=$1 AND origin=$2 AND role='coordinator' AND active FOR SHARE`, [staff.id, staff.origin]);
+    if (!issuer.rowCount) throw new RequestError('Your coordinator access has ended.', 403);
     const result = await client.query<{ id: number; invite_until: string }>(`
       INSERT INTO ispae_2027.reviewers AS person (origin, email, name, role, invite_hash, invite_until)
       VALUES ($1, $2, $3, 'faculty', $4, now() + interval '7 days')

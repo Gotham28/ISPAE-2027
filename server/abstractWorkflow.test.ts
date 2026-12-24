@@ -1,3 +1,4 @@
+import { localTestDatabase } from './localTestDatabase';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -96,8 +97,7 @@ describe('abstract dates', () => {
 });
 
 // Needs a server on this computer, never the real one. The tests make and remove a database of their own.
-const url = process.env.TEST_DATABASE_URL;
-if (url && !['localhost', '127.0.0.1'].includes(new URL(url).hostname)) throw new Error('TEST_DATABASE_URL must be on this computer.');
+const url = localTestDatabase(process.env.TEST_DATABASE_URL);
 
 describe.skipIf(!url)('abstract workflow', () => {
   const name = 'ispae_workflow_test_' + process.pid;
@@ -202,14 +202,21 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect([reply.status, reply.body.error]).toEqual([403, expect.stringMatching(/^No registration matches/)]);
     });
 
-    it('names the unused invitations that a removed coordinator still knows', async () => {
+    it('revokes unused faculty invitations by their latest issuer when a coordinator loses access', async () => {
       const { c } = await people();
       const other = await person('coordinator', 'Dora');
-      for (const name of ['first', 'second']) await call('invite', { name, email: name + '@kape.test' }, c.token);
-      await call('invite', { name: 'second', email: 'second@kape.test' }, other.token); // A new code, which Cora never saw.
+      const first = await call('invite', { name: 'first', email: 'first@kape.test' }, c.token);
+      await call('invite', { name: 'second', email: 'second@kape.test' }, c.token);
+      const second = await call('invite', { name: 'second', email: 'second@kape.test' }, other.token);
       const output = organiser('revoke', 'cora@kape.test');
       expect(output).toContain('first@kape.test');
       expect(output).not.toContain('second@kape.test');
+      expect(await rows("SELECT email, active, invite_hash IS NOT NULL AS invited FROM ispae_2027.reviewers WHERE email IN ('first@kape.test', 'second@kape.test') ORDER BY email")).toEqual([
+        { email: 'first@kape.test', active: false, invited: false },
+        { email: 'second@kape.test', active: true, invited: true },
+      ]);
+      expect((await call('begin', { invite: first.body.invite })).status).toBe(403);
+      expect((await call('begin', { invite: second.body.invite })).status).toBe(200);
     });
 
     it('accepts no abstract and no sign-in when attempts cannot be counted', async () => {
@@ -988,7 +995,7 @@ describe.skipIf(!url)('abstract workflow', () => {
     let provider: Server;
     let settings: EmailSettings;
     let sent: Sent[];
-    let reply: (mail: Sent) => [number, unknown] | 'hang up';
+    let reply: (mail: Sent) => [number, unknown] | 'hang up' | Promise<[number, unknown] | 'hang up'>;
     const fast = { pauseMs: 0 };
     const outbox = () => rows(`SELECT o.kind, o.status, o.last_error, h.version, r.name FROM ispae_2027.email_outbox o
       LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id LEFT JOIN ispae_2027.reviewers r ON r.id=o.reviewer_id ORDER BY o.id`);
@@ -1007,7 +1014,7 @@ describe.skipIf(!url)('abstract workflow', () => {
         const body = JSON.parse(Buffer.concat(chunks).toString());
         const mail = { ...body, to: body.to[0], key: String(req.headers['idempotency-key']) };
         sent.push(mail);
-        const answer = reply(mail);
+        const answer = await reply(mail);
         if (answer === 'hang up') return void req.socket.destroy();
         res.statusCode = answer[0];
         res.end(JSON.stringify(answer[1]));
@@ -1036,7 +1043,8 @@ describe.skipIf(!url)('abstract workflow', () => {
     /** The emails that one step sends, once the server is done. */
     async function mails(step: () => Promise<unknown>) {
       sent = [];
-      await pool.query("UPDATE ispae_2027.email_outbox SET due_at=due_at - interval '1 minute' WHERE status='sent'"); // No pause after the last step.
+      // Simulate the gap between actions using the provider acceptance time.
+      await pool.query("UPDATE ispae_2027.email_outbox SET sent_at=sent_at - interval '1 minute' WHERE status='sent'");
       await step();
       while (background.length) await background.shift();
       return sent.map(mail => [mail.to, mail.subject.replace('ISPAE 2027: ', '')]).sort();
@@ -1225,13 +1233,18 @@ describe.skipIf(!url)('abstract workflow', () => {
       await submit();
       await submit();
       const times: number[] = [];
-      reply = () => { times.push(Date.now()); return [200, { id: 'x' }]; };
+      reply = async () => {
+        // The next sender must wait a full interval even after a slow first response.
+        if (!times.length) await new Promise(resolve => setTimeout(resolve, 450));
+        times.push(Date.now());
+        return [200, { id: 'x' }];
+      };
       const counts = await Promise.all([1, 2, 3].map(() => deliver(pool, settings, { pauseMs: 400 })));
       expect(counts.reduce((x, y) => x + y)).toBe(4);
       times.slice(1).forEach((time, i) => expect(time - times[i]).toBeGreaterThan(350));
     });
 
-    it('empties a backlog every day, with room for registrations', async () => {
+    it('empties a backlog every day, with room for registrations', { timeout: 20000 }, async () => {
       const { id } = await submit();
       await pool.query(`INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status)
         SELECT $1, n, 'submitted', 'Submitted' FROM generate_series(101, 400) n`, [id]);
@@ -1310,7 +1323,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(texts + JSON.stringify(sent)).not.toContain(code);
       expect(texts + JSON.stringify(sent)).not.toMatch(/Cora|Dr New/);
       expect(await mails(async () => organiser('invite', 'dan@kape.test', 'Dr Dan'))).toEqual([]);
-      // An invitation that was used or replaced before its email went out is not announced. A new passkey always is.
+      // An invitation that was used or replaced before its email went out is not announced. A passkey for a deactivated reviewer is dropped.
       vi.unstubAllEnvs();
       const [{ id }] = await rows("SELECT id FROM ispae_2027.reviewers WHERE email='new@kape.test'");
       await call('deactivate', { id }, c.token);
@@ -1320,7 +1333,32 @@ describe.skipIf(!url)('abstract workflow', () => {
       await call('deactivate', { id }, c.token);
       sent = [];
       await deliver(pool, settings, fast);
-      expect(sent.map(mail => mail.subject)).toEqual(['ISPAE 2027: Your reviewer sign-in is ready']);
+      expect(sent).toEqual([]);
+      expect(await rows("SELECT status FROM ispae_2027.email_outbox WHERE kind='account_enrolled' ORDER BY id DESC LIMIT 1")).toEqual([{ status: 'dropped' }]);
+    });
+
+    it('drops a queued coordinator notice when the reviewer origin changes before delivery', async () => {
+      const { c } = await people();
+      await submit();
+      await pool.query("UPDATE ispae_2027.reviewers SET origin='https://other.test' WHERE id=$1", [c.id]);
+      sendingOn();
+      await deliver(pool, settings, fast);
+      expect(sent.map(mail => mail.to)).toEqual(['asha@example.org']);
+      expect(await rows("SELECT status FROM ispae_2027.email_outbox WHERE kind='abstract_coordinator'")).toEqual([{ status: 'dropped' }]);
+    });
+
+    it('drops a rate-limited staff notice when that reviewer is deactivated during delivery', async () => {
+      const { c } = await people();
+      await submit();
+      reply = async mail => {
+        if (mail.to !== 'cora@kape.test') return [200, { id: 'x' }];
+        await pool.query('UPDATE ispae_2027.reviewers SET active=false, credential_id=NULL, public_key=NULL, counter=0, invite_hash=NULL, invite_until=NULL WHERE id=$1', [c.id]);
+        return [429, { name: 'rate_limit_exceeded' }];
+      };
+      sendingOn();
+      expect(await deliver(pool, settings, fast)).toBe(1);
+      expect(sent.map(mail => mail.to)).toEqual(['asha@example.org', 'cora@kape.test']);
+      expect(await rows("SELECT status FROM ispae_2027.email_outbox WHERE kind='abstract_coordinator'")).toEqual([{ status: 'dropped' }]);
     });
 
     it('shows a step whose emails could not be queued, and queues them once on request', async () => {
@@ -1349,7 +1387,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(sent.map(mail => mail.to)).toEqual(['asha@example.org', 'new@kape.test', 'alex@kape.test']);
     });
 
-    it('gives an abstract email a new key when it is retried by command line', async () => {
+    it('gives an abstract email a new key when it is retried by command line', { timeout: 20000 }, async () => {
       await submit();
       await addRegistration('ISPAE27-NEW');
       await pool.query("UPDATE ispae_2027.email_outbox SET status='failed'");

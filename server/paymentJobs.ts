@@ -1,24 +1,29 @@
-import { database, paymentAction, transaction } from './payments.js';
+import { emailQuotaUse, lockEmailQuota, SHARED_DAILY_LIMIT } from './email.js';
+import { checkPayments } from './paymentCheck.js';
+import { database, reconcileScheduledOrder, retryPaymentAccess, transaction } from './payments.js';
 import { checkoutEnabled, paymentMode, publicOrigin } from './razorpay.js';
 
-// A missed browser callback and a missed webhook should not require a second payment.
-// Page through recent open orders; older ones can still be reconciled at lookup.
-let cursor: string | null = null;
-export async function reconcileOpenOrders() {
-  const result = await database().query(`
-    SELECT o.id, r.reference_code, r.email FROM payment_orders o
-    JOIN registrations r ON r.id=o.registration_id
-    WHERE o.mode=$1 AND o.status='open' AND r.payment_status='pending'
-      AND o.created_at > now() - interval '3 days' AND ($2::uuid IS NULL OR o.id > $2)
-    ORDER BY o.id LIMIT 10`, [paymentMode(), cursor]);
-  for (const row of result.rows) {
-    try {
-      await paymentAction('status', { ref: row.reference_code, email: row.email });
-    } catch {
-      console.error('Payment reconciliation failed for local order', row.id);
-    }
+// Paid orders remain due for reconciliation so a missed refund is recoverable.
+// The database schedule survives host restarts and advances failed orders as well.
+export async function reconcileOpenOrders(limit = 10, forMs = 20000) {
+  const until = Date.now() + forMs;
+  const result = await database().query<{ id: string }>(`
+    SELECT id FROM payment_orders
+    WHERE mode=$1 AND (status='paid' OR (status='open' AND created_at > now() - interval '3 days'))
+      AND (reconcile_after IS NULL OR reconcile_after <= now())
+    ORDER BY reconcile_after NULLS FIRST, created_at, id LIMIT $2`, [paymentMode(), limit]);
+  for (let index = 0; index < result.rows.length && Date.now() < until; index += 4) {
+    await Promise.all(result.rows.slice(index, index + 4).map(async ({ id }) => {
+      try {
+        await reconcileScheduledOrder(id);
+      } catch {
+        await database().query(`
+          UPDATE payment_orders SET reconcile_after=now() + interval '5 minutes'
+          WHERE id=$1 AND (reconcile_after IS NULL OR reconcile_after <= now())`, [id]);
+        console.error('Payment reconciliation deferred for local order', id);
+      }
+    }));
   }
-  cursor = result.rows.length === 10 ? result.rows[9].id : null;
 }
 
 // Payment commits independently of delivery. Reuse a single provider idempotency
@@ -29,8 +34,18 @@ export async function deliverReceipt() {
   const apiKey = process.env.RESEND_API_KEY;
   if (!from || !apiKey || !publicOrigin()) throw new Error('Missing receipt mail configuration.');
 
-  return transaction(async client => {
-    const result = await client.query(`
+  const row = await transaction(async client => {
+    await lockEmailQuota(client);
+    const usage = await emailQuotaUse(client);
+    const result = await client.query<{
+      razorpay_payment_id: string;
+      amount_minor: string;
+      currency: string;
+      captured_at: Date;
+      reference_code: string;
+      email: string;
+      category: string;
+    }>(`
       SELECT p.razorpay_payment_id, p.amount_minor, p.currency, p.captured_at, r.reference_code, r.email, o.category
       FROM payment_transactions p
       JOIN payment_orders o ON o.id=p.order_id
@@ -39,59 +54,87 @@ export async function deliverReceipt() {
         AND p.captured_at > now() - interval '23 hours'
         AND p.receipt_sent_at IS NULL AND p.receipt_attempts < 6
         AND (p.receipt_retry_at IS NULL OR p.receipt_retry_at <= now())
-      ORDER BY p.captured_at LIMIT 1 FOR UPDATE OF p SKIP LOCKED`);
-    if (!result.rowCount) return false;
-    const row = result.rows[0];
-    const amount = (Number(row.amount_minor) / 100).toFixed(2);
-    const text = [
-      'ISPAE 2027 · 15–17 October · Kovalam',
-      '',
-      `KAPE received your registration payment of ${row.currency} ${amount}.`,
-      `Category: ${row.category}`,
-      `Payment recorded: ${new Date(row.captured_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`,
-      `Registration reference: ${row.reference_code}`,
-      `Payment ID: ${row.razorpay_payment_id}`,
-      '',
-      'Keep this reference private. Use it with your registered email to check your registration and print your receipt.',
-      process.env.ISPAE_ORIGIN + '/register#registration-form',
-    ].join('\n');
-    let sent = false;
-    try {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
-        headers: {
-          Authorization: 'Bearer ' + apiKey,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': 'ispae-receipt/' + row.razorpay_payment_id,
-        },
-        body: JSON.stringify({ from, to: [row.email], subject: 'ISPAE 2027 payment receipt', text }),
-      });
-      const result = response.ok ? await response.json() : null;
-      sent = !!result && typeof result === 'object' && 'id' in result &&
-        typeof result.id === 'string' && result.id.length > 0;
-    } catch {
-      // Retry on the next eligible pass after a network failure.
-    }
-    if (!sent) console.error('Payment receipt delivery failed. Check the mail provider.');
-    await client.query(`
+        AND (p.receipt_first_attempt_at IS NOT NULL OR p.receipt_attempts>0 OR $1)
+        AND NOT EXISTS (
+          SELECT 1 FROM payment_orders prior_order JOIN payment_transactions prior ON prior.order_id=prior_order.id
+          WHERE prior_order.registration_id=r.id AND prior_order.mode=o.mode
+            AND (prior.captured_at, prior.razorpay_payment_id) < (p.captured_at, p.razorpay_payment_id))
+      ORDER BY p.captured_at, p.razorpay_payment_id LIMIT 1 FOR UPDATE OF p SKIP LOCKED`,
+    [usage.everything < SHARED_DAILY_LIMIT]);
+    const candidate = result.rows[0];
+    if (!candidate) return undefined;
+    const claimed = await client.query<{ receipt_attempts: number }>(`
       UPDATE payment_transactions SET receipt_attempts=receipt_attempts+1,
-        receipt_sent_at=CASE WHEN $2 THEN now() END,
+        receipt_first_attempt_at=coalesce(receipt_first_attempt_at, now()),
         receipt_retry_at=now() + interval '2 minutes' * power(2, receipt_attempts)
-      WHERE razorpay_payment_id=$1`, [row.razorpay_payment_id, sent]);
-    return true;
+      WHERE razorpay_payment_id=$1 RETURNING receipt_attempts`, [candidate.razorpay_payment_id]);
+    return { ...candidate, attempts: claimed.rows[0].receipt_attempts };
   });
+  if (!row) return false;
+
+  const amount = (Number(row.amount_minor) / 100).toFixed(2);
+  const text = [
+    'ISPAE 2027 · 15–17 October · Kovalam',
+    '',
+    `KAPE received your registration payment of ${row.currency} ${amount}.`,
+    `Category: ${row.category}`,
+    `Payment recorded: ${new Date(row.captured_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`,
+    `Registration reference: ${row.reference_code}`,
+    `Payment ID: ${row.razorpay_payment_id}`,
+    '',
+    'Keep this reference private. Use it with your registered email to check your registration and print your receipt.',
+    process.env.ISPAE_ORIGIN + '/register#registration-form',
+  ].join('\n');
+  let sent = false;
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
+      headers: {
+        Authorization: 'Bearer ' + apiKey,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'ispae-receipt/' + row.razorpay_payment_id,
+      },
+      body: JSON.stringify({ from, to: [row.email], subject: 'ISPAE 2027 payment receipt', text }),
+    });
+    const result = response.ok ? await response.json() : null;
+    sent = !!result && typeof result === 'object' && 'id' in result &&
+      typeof result.id === 'string' && result.id.length > 0;
+  } catch {
+    // Retry on the next eligible pass after a network failure.
+  }
+  if (sent) {
+    await database().query(`
+      UPDATE payment_transactions SET receipt_sent_at=coalesce(receipt_sent_at,now())
+      WHERE razorpay_payment_id=$1 AND receipt_attempts=$2`, [row.razorpay_payment_id, row.attempts]);
+  } else {
+    console.error('Payment receipt delivery failed. Check the mail provider.');
+  }
+  return true;
+}
+
+export async function runPaymentJobs(hosted = false) {
+  if (!checkoutEnabled() || !process.env.DATABASE_URL) return;
+  if (hosted && !await checkPayments(true, false)) return;
+  const outcomes = await Promise.allSettled([
+    reconcileOpenOrders(hosted ? 80 : 10),
+    retryPaymentAccess(),
+    (async () => {
+      const until = Date.now() + 20000;
+      for (let count = 0; count < 10 && Date.now() < until; count++) {
+        if (!await deliverReceipt()) break;
+      }
+    })(),
+  ]);
+  if (outcomes.some(outcome => outcome.status === 'rejected')) {
+    console.error('A scheduled payment job could not finish. Check the payment database and receipt configuration.');
+  }
 }
 
 export function startPaymentJobs() {
   if (!checkoutEnabled() || !process.env.DATABASE_URL) return;
   async function tick() {
     try {
-      await reconcileOpenOrders();
-      for (let count = 0; count < 10; count++) {
-        if (!await deliverReceipt()) break;
-      }
-    } catch {
-      console.error('Payment jobs interrupted. Check database and receipt configuration.');
+      await runPaymentJobs();
     } finally {
       setTimeout(tick, 60000).unref();
     }

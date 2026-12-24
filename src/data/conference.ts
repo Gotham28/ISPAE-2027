@@ -1,20 +1,12 @@
-import { EVENT_FACTS } from '../config/event.js';
+import { EVENT_FACTS, EVENT_GATES } from '../config/event.js';
 
 // Date wording derived from EVENT_FACTS, so no date is typed twice in this file.
 /** "12–15 October 2027" → "12–15 October" */
 export const withoutYear = (dates: string) => dates.replace(/ \d{4}$/, '');
 /** "15–17 October 2027" → "15–17 Oct 2027" */
 export const abbreviated = (dates: string) => dates.replace('October', 'Oct');
-/** First day of the PET programme to the last day of the meeting: "12–17 October 2027". Both ranges must be
- *  "D–D Month YYYY" in the same month; anything else is shown as the two ranges side by side, never a wrong range. */
-const RANGE = /^(\d+)–(\d+) (.+)$/;
-const WHOLE_EVENT_DATES = (() => {
-  const pet = RANGE.exec(EVENT_FACTS.petDates);
-  const meeting = RANGE.exec(EVENT_FACTS.meetingDates);
-  return pet && meeting && pet[3] === meeting[3]
-    ? `${pet[1]}–${meeting[2]} ${meeting[3]}`
-    : `${EVENT_FACTS.petDates} and ${EVENT_FACTS.meetingDates}`;
-})();
+// Only the meeting dates are confirmed.
+const WHOLE_EVENT_DATES = EVENT_FACTS.meetingDates;
 
 export interface FaqItem {
   id: string;
@@ -44,8 +36,7 @@ export const EVENT_2027 = {
   hosts: `Hosted by ${EVENT_FACTS.hosts}`,
   petTitle: 'PET programme',
   petSubtitle: 'Pediatric Endocrinology Training programme',
-  petDates: EVENT_FACTS.petDates,
-  petVenue: 'Poovar Island Resort, Poovar',
+  petDetails: 'Dates, venue, eligibility and fees will be announced once confirmed.',
   societyFull: 'Indian Society for Pediatric and Adolescent Endocrinology (ISPAE)',
   posterPath: '/images/ispae-2027-poster.jpg',
   registrationStatus:
@@ -72,7 +63,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'pet-poovar',
     question: 'What is the PET programme and where does it take place?',
     answer:
-      `The Pediatric Endocrinology Training (PET) programme runs prior to the main congress from ${EVENT_FACTS.petDates} at Poovar Island Resort, Poovar, Keralam.`,
+      'The brochure lists a three-day residential PET School organised by ISPAE. Dates, venue, eligibility and fees will be shared when confirmed.',
   },
   {
     id: 'programme-faculty',
@@ -84,7 +75,9 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'registration-abstracts',
     question: 'When can I submit an abstract?',
     answer:
-      'Only registered delegates who have paid can submit, up to two abstracts each. See the Abstracts page for submission dates, presenter requirements and guidelines.',
+      EVENT_GATES.abstractGuidelinesPublished
+        ? 'Only registered delegates who have paid can submit, up to two abstracts each. See the Abstracts page for submission dates, presenter requirements and guidelines.'
+        : 'Submission eligibility, author limits and presenter requirements are pending Scientific Committee confirmation. See the Abstracts page for updates.',
   },
   {
     id: 'accommodation-guide',
@@ -112,7 +105,7 @@ export const KERALA_DESTINATIONS: KeralaDestination[] = [
   {
     id: 'poovar-estuary',
     name: 'Poovar Backwaters & Golden Sandbar',
-    distance: '18 km south · PET Programme Venue',
+    distance: '18 km south · Backwaters',
     distanceFromHotel: '18 km south · ~30 min drive from Hotel Udayasamudra',
     category: 'Estuary Island',
     image: '/images/trivandrum/poovar.jpg',
@@ -185,7 +178,7 @@ export const DOWNLOADS_LIST = [
   {
     id: 'poster-2027',
     title: '10th ISPAE Biennial Meeting 2027 — Official Announcement Poster',
-    subtitle: `Welcome to Keralam · Kovalam (${abbreviated(EVENT_FACTS.meetingDates)}) & PET Poovar (${abbreviated(EVENT_FACTS.petDates)})`,
+    subtitle: `Welcome to Keralam · Kovalam (${abbreviated(EVENT_FACTS.meetingDates)})`,
     url: '/images/ispae-2027-poster.jpg',
     badge: '2027 Official',
     downloadName: 'ISPAE-2027-Keralam-Poster.jpg',
@@ -198,7 +191,7 @@ export const SECRETARIAT_CONTACT = {
   host2027: {
     heading: '2027 Host Organizations',
     line1: 'KAPE & IAP TVM (Thiruvananthapuram, Keralam)',
-    line2: 'Hotel Udayasamudra, Kovalam · Poovar Island Resort, Poovar',
+    line2: 'Hotel Udayasamudra, Kovalam',
     line3: WHOLE_EVENT_DATES,
   },
 };

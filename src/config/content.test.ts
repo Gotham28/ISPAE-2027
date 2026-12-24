@@ -1,14 +1,26 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Tba } from '../components/Tba';
+import { PetPage } from '../pages/PetPage';
+import { AbstractsPage } from '../pages/AbstractsPage';
 import { abstractCategories, abstractPortalOpen, authorError, submissionSwitchOpen } from '../data/abstracts';
 import * as conference from '../data/conference';
 import * as landing from '../data/landing';
 import { EVENT_GATES } from './event';
 import { CONTENT_COLLECTIONS, CONTENT_REGISTRY } from './provenance';
 
+vi.mock('../components/useFlyIn', () => ({ useFlyIn: () => undefined }));
+vi.mock('../components/MotionToggle', () => ({ useMotionPaused: () => false }));
+
 describe('gate driven public content', () => {
+  it('keeps PET School dates and venue provisional', () => {
+    const page = renderToStaticMarkup(createElement(PetPage));
+    expect(page).toContain('Three-day residential programme');
+    expect(page).toContain('Dates, venue, eligibility and fees will be announced once confirmed.');
+    expect(page).not.toMatch(/Poovar|October 2027|at Venue|from Dates/);
+  });
+
   it('takes its public state from the canonical gates', () => {
     expect(landing.REGISTER_CTA_LABEL).toBe(EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates');
     expect(landing.TARIFFS.published).toBe(EVENT_GATES.tariffsPublished);
@@ -46,6 +58,23 @@ describe('gate driven public content', () => {
 
   it('offers the same abstract categories as the guidelines', () => {
     expect(abstractCategories).toEqual(landing.ABSTRACT_GUIDELINES.categories.map(c => `${c.code}. ${c.title}`));
+  });
+
+  it('does not state draft eligibility in the FAQ or closed submission page', () => {
+    const faq = conference.FAQ_ITEMS.find(item => item.id === 'registration-abstracts')!.answer;
+    expect(landing.ABSTRACT_GUIDELINES.draft).toBe(true);
+    expect(faq).toMatch(/pending Scientific Committee confirmation/);
+    expect(faq).not.toMatch(/only registered delegates/i);
+    const page = renderToStaticMarkup(createElement(AbstractsPage, { onNavigate: () => undefined }));
+    expect(page).toContain('has not confirmed submission dates or eligibility requirements yet');
+    expect(page).not.toContain('Only registered delegates who have paid may submit');
+  });
+
+  it('uses consistent non-invented GST language in tariff notes and terms', () => {
+    const taxCopy = [...landing.TARIFFS.notes, ...landing.TERMS.sections.flatMap(section => section.items)];
+    expect(taxCopy.filter(text => /GST applies where marked/.test(text)).length).toBeGreaterThan(0);
+    expect(taxCopy.join(' ')).toContain('Tax treatment for unmarked fees has not been confirmed');
+    expect(taxCopy.join(' ')).not.toMatch(/18%|inclusive of GST for all/i);
   });
 });
 
