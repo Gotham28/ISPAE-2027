@@ -1640,7 +1640,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       times.slice(1).forEach((time, i) => expect(time - times[i]).toBeGreaterThan(350));
     });
 
-    it('empties a backlog every day, with room for registrations', { timeout: 20000 }, async () => {
+    it('empties a backlog every day, with room for registrations', async () => {
       const { id } = await submit();
       await pool.query(`INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status)
         SELECT $1, n, 'submitted', 'Submitted' FROM generate_series(101, 400) n`, [id]);

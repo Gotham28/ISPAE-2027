@@ -1,4 +1,4 @@
-import { emailQuotaUse, lockEmailQuota, SHARED_DAILY_LIMIT } from './email.js';
+import { emailQuotaUse, lockEmailQuota, remainingDecisionReserve, SHARED_DAILY_LIMIT } from './email.js';
 import { checkPayments } from './paymentCheck.js';
 import { database, reconcileScheduledOrder, retryPaymentAccess, transaction } from './payments.js';
 import { checkoutEnabled, paymentMode, publicOrigin } from './razorpay.js';
@@ -60,7 +60,7 @@ export async function deliverReceipt() {
           WHERE prior_order.registration_id=r.id AND prior_order.mode=o.mode
             AND (prior.captured_at, prior.razorpay_payment_id) < (p.captured_at, p.razorpay_payment_id))
       ORDER BY p.captured_at, p.razorpay_payment_id LIMIT 1 FOR UPDATE OF p SKIP LOCKED`,
-    [usage.everything < SHARED_DAILY_LIMIT]);
+    [usage.everything + await remainingDecisionReserve(client) < SHARED_DAILY_LIMIT]);
     const candidate = result.rows[0];
     if (!candidate) return undefined;
     const claimed = await client.query<{ receipt_attempts: number }>(`

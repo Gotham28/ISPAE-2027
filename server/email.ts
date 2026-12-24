@@ -255,6 +255,18 @@ export async function emailQuotaUse(client: PoolClient) {
 }
 
 /** What an abstract or account email is about. For queries on `email_outbox o`. */
+/** Called under the shared quota lock. Earlier installations have no presenter queue. */
+export async function remainingDecisionReserve(client: PoolClient) {
+  const { rows: [schema] } = await client.query(
+    "SELECT to_regclass('ispae_2027.abstract_history') IS NOT NULL AND EXISTS (SELECT FROM information_schema.columns WHERE table_schema='ispae_2027' AND table_name='email_outbox' AND column_name='history_id') AS present");
+  if (!schema.present) return 0;
+  const { rows: [used] } = await client.query(`
+    SELECT count(*)::int AS decisions FROM ispae_2027.email_outbox o
+    LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id
+    WHERE ${isDecision} AND greatest(o.first_attempt_at,o.sent_at) > now() - interval '24 hours'`);
+  return Math.max(0, RESERVED_FOR_DECISIONS - used.decisions);
+}
+
 const subject = `LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id
   LEFT JOIN ispae_2027.abstracts a ON a.id=coalesce(h.abstract_id, o.abstract_id)
   LEFT JOIN ispae_2027.account_events e ON e.id=o.account_event_id

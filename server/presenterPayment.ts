@@ -11,4 +11,4 @@ const payment = `SELECT 1 FROM ispae_2027.paid_registrations paid
   WHERE paid.registration_id=a.registration_id
     AND (paid.source <> 'razorpay' OR to_jsonb(reg)->>'payment_status' IN ('paid','partially_refunded'))`;
 export const presenterPaid = `EXISTS (${payment})`;
-export const presenterPaidOnTime = `EXISTS (${payment} AND paid.paid_at <= ${effectivePresenterDeadline})`;
+export const presenterPaidOnTime = `EXISTS (${payment} AND (CASE WHEN paid.source='razorpay' THEN (to_jsonb(reg)->>'paid_at')::timestamptz ELSE paid.paid_at END) <= ${effectivePresenterDeadline})`;
