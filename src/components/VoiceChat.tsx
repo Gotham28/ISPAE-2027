@@ -3,6 +3,12 @@ import { Mic, MicOff, PhoneOff, Send } from 'lucide-react';
 
 import { useMotionPaused } from './MotionToggle';
 
+const ON_BREAK = 'Unni is taking a short break. The guide can still help you.';
+/** Why a connected call failed. The codes match SPENT in api/voice.ts. */
+const callFailure = (error?: { code?: string | null; type?: string | null } | null) =>
+  /(spend|usage)_limit_exceeded|credit_balance_exhausted|insufficient_quota/.test(`${error?.code} ${error?.type}`)
+    ? ON_BREAK : 'Voice service unavailable. Try again or use the guide.';
+
 type Line = { id: string; speaker: string; text: string };
 type Call = {
   peer: RTCPeerConnection;
@@ -52,7 +58,7 @@ export function VoiceChat() {
       });
       if (!response.ok) {
         setMessage(response.status === 429 ? 'Please wait a minute before trying again.' :
-          response.status === 503 ? 'Chat is not configured yet. You can still use Guide.' :
+          response.status === 503 ? ON_BREAK :
             'Unable to get a reply. Please try again.');
         return;
       }
@@ -150,7 +156,10 @@ export function VoiceChat() {
         case 'response.output_audio_transcript.done':
           if (event.transcript) addLine({ id: event.item_id, speaker: event.type.startsWith('response') ? 'Unni' : 'You', text: event.transcript });
           break;
-        case 'error': stop('Voice service unavailable. Try again or use the guide.'); break;
+        case 'response.done':
+          if (event.response?.status === 'failed') stop(callFailure(event.response.status_details?.error));
+          break;
+        case 'error': stop(callFailure(event.error)); break;
       }
     };
     try {
@@ -189,7 +198,7 @@ export function VoiceChat() {
       });
       if (!active()) return;
       if (!response.ok) {
-        stop(response.status === 503 ? 'Voice chat is not configured yet. The guide is available.' :
+        stop(response.status === 503 ? ON_BREAK :
           response.status === 429 ? 'Voice limit reached. Please wait a minute.' : 'Unable to start voice chat. Please try again later.');
         return;
       }

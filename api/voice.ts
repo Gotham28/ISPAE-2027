@@ -35,6 +35,18 @@ function allowed(ip: string, limit: number) {
   return true;
 }
 
+// OpenAI answers 429 both for too many requests and when the account's spending or credit has run out.
+const SPENT = ['project_spend_limit_exceeded', 'organization_spend_limit_exceeded', 'api_key_spend_limit_exceeded',
+  'organization_usage_limit_exceeded', 'credit_balance_exhausted', 'insufficient_quota'];
+/** 503 when spending has stopped, 429 for too many requests, 502 for anything else. */
+async function refusal(upstream: Response) {
+  if (upstream.status !== 429) return 502;
+  const body = await upstream.json().catch(() => null) as { error?: { code?: string | null; type?: string | null } } | null;
+  const spent = [body?.error?.code, body?.error?.type].some(reason => reason && SPENT.includes(reason));
+  if (spent) console.error('Unni is paused: the OpenAI spending limit or credit has run out.');
+  return spent ? 503 : 429;
+}
+
 export default async function voice(req: IncomingMessage & { body?: unknown }, res: ServerResponse) {
   res.setHeader('Cache-Control', 'no-store');
   const instructions = instructionsFor(Date.now());
@@ -47,7 +59,10 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
   if (!origin || !['https://' + req.headers.host, 'http://' + req.headers.host].includes(origin)) return fail(403);
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') return fail(415);
   const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) return fail(503);
+  if (!key) {
+    console.error('Unni is paused: OPENAI_API_KEY is not set.');
+    return fail(503);
+  }
   const ip = process.env.VERCEL ? String(req.headers['x-real-ip'] || req.socket.remoteAddress) : String(req.socket.remoteAddress);
   let offer: unknown;
   try {
@@ -78,7 +93,7 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
           }),
           signal: AbortSignal.timeout(16000),
         });
-        if (!upstream.ok) return fail(upstream.status === 429 ? 429 : 502);
+        if (!upstream.ok) return fail(await refusal(upstream));
         const result = await upstream.json() as { output: { type: string; content?: { type: string; text: string }[] }[] };
         const reply = result.output.filter(item => item.type === 'message')
           .flatMap(item => item.content ?? []).filter(c => c.type === 'output_text').map(c => c.text).join('\n').trim();
@@ -103,7 +118,7 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
     const upstream = await fetch('https://api.openai.com/v1/realtime/calls', {
       method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: form, signal: AbortSignal.timeout(16000),
     });
-    if (!upstream.ok) return fail(upstream.status === 429 ? 429 : 502);
+    if (!upstream.ok) return fail(await refusal(upstream));
     const answer = await upstream.text();
     if (!answer.startsWith('v=0') || answer.includes(key)) return fail(502);
     res.setHeader('Content-Type', 'application/sdp');
