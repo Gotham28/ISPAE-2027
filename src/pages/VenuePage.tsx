@@ -27,6 +27,7 @@ import { openTrip } from '../components/TripPlanner';
 import { PageMascot } from '../components/PageMascot';
 import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
+import { HOTEL_PATH } from '../data/hotel';
 import { excursionGroups, outings, stays, venues } from '../data/travel';
 import { VENUE_DOSSIERS, type VenueDossier, type VenueFact, type VenueKey } from '../data/venueDetails';
 import '../styles/travel.css';
@@ -450,7 +451,7 @@ function VenueDossierView({ dossier, query }: { dossier: VenueDossier; query: st
   );
 }
 
-function VenueMap({ selected, onSelect }: { selected: number; onSelect: (index: number) => void }) {
+function VenueMap({ selected, onSelect, onOpenHotel }: { selected: number; onSelect: (index: number) => void; onOpenHotel?: () => void }) {
   const venue = venues[selected];
   const dossier = VENUE_DOSSIERS[venueKeyFor(venue.area)];
   useEffect(() => { earnStamp(venue.area === 'Poovar' ? 'poovar' : 'kovalam'); }, [venue]);
@@ -475,6 +476,13 @@ function VenueMap({ selected, onSelect }: { selected: number; onSelect: (index: 
                   <Navigation size={16} aria-hidden="true" /> Get directions
                 </a>
                 <a href={venue.url} target="_blank" rel="noopener noreferrer">Hotel website <ArrowUpRight size={17} aria-hidden="true" /></a>
+                {onOpenHotel && dossier.key === 'kovalam' && (
+                  <a href={HOTEL_PATH} onClick={event => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    onOpenHotel();
+                  }}>Look inside the hotel <Sailboat size={17} aria-hidden="true" /></a>
+                )}
                 <SaveButton id={venue.name} />
               </div>
             </div>
@@ -618,7 +626,7 @@ function Outings() {
   );
 }
 
-export function VenuePage({ section }: { section?: string }) {
+export function VenuePage({ section, onOpenHotel }: { section?: string; onOpenHotel?: () => void }) {
   const [selected, setSelected] = useState(section === 'poovar' ? 1 : 0);
 
   useEffect(() => {
@@ -640,7 +648,7 @@ export function VenuePage({ section }: { section?: string }) {
           </div>
         </div>
       </section>
-      <VenueMap selected={selected} onSelect={setSelected} />
+      <VenueMap selected={selected} onSelect={setSelected} onOpenHotel={onOpenHotel} />
       <NearbyStays />
       <Outings />
     </div>
