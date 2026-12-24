@@ -7,7 +7,7 @@ const source = '/images/mascot/unni-excited-still.webp';
 const ear = 'M90 246 Q144 171 198 210 L242 320 Q181 385 96 331Z';
 const hand = 'M353 315 L388 260 L444 253 L459 304 L384 357Z';
 
-export function Unni({ mood = 'awake' }: { mood?: 'awake' | 'sleepy' | 'sailing' | 'happy' }) {
+export function Unni({ mood = 'awake' }: { mood?: 'awake' | 'happy' }) {
   const root = useRef<SVGSVGElement>(null);
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const paused = useMotionPaused();
