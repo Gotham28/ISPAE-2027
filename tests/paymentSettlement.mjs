@@ -166,6 +166,8 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
   await refundEvent(beforePayment, 'BeforeFull', amount - 10000);
   assert.ok((await access(before)).paidAt.getTime() > earlier * 1000);
   const extra = await status(before);
+  assert.equal(extra.receipt.id, beforePayment.id);
+  assert.equal(new Date(extra.receipt.paidAt).getTime(), earlier * 1000);
   assert.equal(extra.status, 'partially_refunded');
   assert.equal(extra.receipt.extraCapture, true);
   assert.equal(extra.receipt.capturedMinor, amount * 2);
@@ -176,6 +178,8 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
   await db.query('UPDATE payment_orders SET reconcile_after=now() WHERE razorpay_order_id=$1', [before.orderId]);
   await reconcileOpenOrders();
   const refunded = await status(before);
+  assert.equal(refunded.receipt.id, beforePayment.id);
+  assert.equal(new Date(refunded.receipt.paidAt).getTime(), earlier * 1000);
   assert.equal(refunded.status, 'refunded');
   assert.equal(refunded.receipt.totalRefundedMinor, 2 * amount);
   assert.equal(await access(before), undefined);

@@ -189,7 +189,7 @@ export async function reconcileScheduledOrder(orderId: string) {
 // Return only the local receipt for the configured environment.
 async function snapshot(client: PoolClient, registration: Registration) {
   const { rows } = await client.query(`
-    SELECT r.payment_status, r.paid_at, p.razorpay_payment_id, p.method, p.status AS attempt,
+    SELECT r.payment_status, p.captured_at AS paid_at, p.razorpay_payment_id, p.method, p.status AS attempt,
       p.amount_minor, p.currency, o.status AS order_status, p.refunded_minor,
       totals.captures, totals.captured_minor, totals.refunded_minor AS total_refunded_minor
     FROM registrations r
