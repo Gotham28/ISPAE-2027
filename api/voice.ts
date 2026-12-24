@@ -85,7 +85,7 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
   form.set('sdp', offer);
   form.set('session', JSON.stringify({
     type: 'realtime', model: 'gpt-realtime-2.1', instructions, max_output_tokens: 500,
-    audio: { input: { transcription: { model: 'gpt-4o-mini-transcribe' }, turn_detection: { type: 'server_vad', interrupt_response: true } },
+    audio: { input: { transcription: { model: 'gpt-transcribe' }, turn_detection: { type: 'server_vad', interrupt_response: true } },
       output: { voice: 'marin' } },
   }));
   try {

@@ -35,6 +35,9 @@ it('keeps the secret in the upstream header and suppresses provider errors', asy
   const ok = await request();
   expect(send.mock.calls[0][1].headers.Authorization).toBe('Bearer test-only-token');
   expect(send.mock.calls[0][1].body.get('session')).not.toContain('test-only-token');
+  expect(JSON.parse(send.mock.calls[0][1].body.get('session')).audio.input).toMatchObject({
+    transcription: { model: 'gpt-transcribe' }, turn_detection: { type: 'server_vad' },
+  });
   expect(ok.end).toHaveBeenCalledWith('v=0 answer');
   const failed = await request();
   expect(failed.statusCode).toBe(502);
