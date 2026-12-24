@@ -61,7 +61,8 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
           method: 'POST',
           headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: 'gpt-4.1-mini', store: false, instructions, max_output_tokens: 400,
+            // Reasoning tokens count towards max_output_tokens, so leaving it on could cut answers short.
+            model: 'gpt-6-luna', reasoning: { effort: 'none' }, store: false, instructions, max_output_tokens: 400,
             input: messages.map(({ role, content }) => ({ role, content })),
           }),
           signal: AbortSignal.timeout(16000),

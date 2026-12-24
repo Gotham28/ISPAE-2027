@@ -52,6 +52,8 @@ it('handles typed questions without SDP and rejects privileged roles', async () 
   expect(bad.statusCode).toBe(400);
   expect(send).not.toHaveBeenCalled();
   const ok = await request(undefined, { messages });
-  expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({ input: messages, store: false });
+  expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({
+    model: 'gpt-6-luna', reasoning: { effort: 'none' }, input: messages, store: false,
+  });
   expect(ok.end).toHaveBeenCalledWith(JSON.stringify({ reply: 'Kovalam' }));
 });
