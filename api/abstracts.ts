@@ -3,8 +3,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { RequestError, reviewerAccess, type Staff } from '../database/reviewerAuth.js';
 import { Pool } from 'pg';
 import {
-  abstractByCode, abstractDocument, assignAbstract, confirmPresenter, coordinatorList, coordinatorOpen, deactivateFaculty, decideAbstract,
-  extendPresenterDate, facultyList, facultyOpen, facultyOverview, handBackAbstract, inviteFaculty, reopenAbstract, restoreAbstract,
+  abstractByCode, abstractDocument, assignAbstract, confirmInvitedPresenter, confirmPresenter, coordinatorList, coordinatorOpen, deactivateFaculty, decideAbstract,
+  extendPresenterDate, facultyList, facultyOpen, facultyOverview, handBackAbstract, inviteFaculty, invitePresenter, reopenAbstract, restoreAbstract,
   reviseAbstract, submitAbstract, withdrawAbstract, type AbstractContent,
 } from '../server/abstractWorkflow.js';
 import { abstractEmailOverview, queueMissingEmails, resendAbstractEmail } from '../server/email.js';
@@ -106,14 +106,20 @@ async function submit(pool: Pool, data: Fields, req: IncomingMessage) {
 }
 
 async function presenter(pool: Pool, data: Fields, req: IncomingMessage) {
-  const code = authorCode(data.code);
-  const version = whole(data.version, 'Check the latest status.');
-  const [reference, email] = [field(data.reference, 64), field(data.email, 254)];
-  // As for submitting: without a count, references would be open to guessing.
+  const invited = data.action === 'presenter-confirm';
+  const issuing = data.action === 'presenter-invite';
+  const target = invited ? field(data.invite, 32) : authorCode(data.code);
+  if (invited && !/^[A-Za-z0-9_-]{32}$/.test(target)) throw new RequestError('Open the complete presenter confirmation link.');
+  const version = invited ? 0 : whole(data.version, 'Check the latest status.');
+  const reference = issuing ? '' : field(data.reference, 64);
+  const email = issuing ? '' : field(data.email, 254);
+  // As for submitting: without a count, codes and references would be open to guessing.
   if (await countUse('presenter from', connection(req), pool) > HOURLY_PRESENTERS) {
     throw new RequestError('Too many attempts from this connection. Please try again in an hour.', 429);
   }
-  return confirmPresenter(pool, code, version, reference, email);
+  if (invited) return confirmInvitedPresenter(pool, digest(target).toString('hex'), reference, email);
+  if (issuing) return invitePresenter(pool, target, version);
+  return confirmPresenter(pool, target, version, reference, email);
 }
 
 /** Actions for the holder of a private tracking code. Undefined: not an author action. */
@@ -127,6 +133,8 @@ function author(pool: Pool, data: Fields, req: IncomingMessage) {
     case 'status':
       return abstractByCode(pool, authorCode(data.code));
     case 'presenter':
+    case 'presenter-invite':
+    case 'presenter-confirm':
       return presenter(pool, data, req);
   }
 }
@@ -137,7 +145,7 @@ function only(role: Role, staff: Staff) {
 
 /**
  * Actions after sign-in. Every query that reads or changes an abstract checks the live role, and for faculty
- * the assignment, again. So do a resend and `download`. The faculty and email lists, invitations and
+ * the assignment, again. So do a resend, invitations and `download`. The faculty and email lists and
  * deactivations rely on the sign-in check just before them.
  */
 function staffAction(pool: Pool, staff: Staff, data: Fields): Promise<unknown> {
@@ -261,7 +269,7 @@ export default async function abstracts(req: IncomingMessage, res: ServerRespons
   try {
     const pool = database();
     if (req.method === 'GET') {
-      if (pool) await pool.query('SELECT present_by FROM ispae_2027.abstracts LIMIT 0');
+      if (pool) await pool.query('SELECT present_by, presenter_invite_hash, presenter_invite_version FROM ispae_2027.abstracts LIMIT 0');
       res.end(JSON.stringify({ available: Boolean(pool), submissions: Boolean(pool) && acceptsNewAbstracts(),
         window: submissionSwitchOpen() ? submissionWindow() : undefined, preview: process.env.ISPAE_PREVIEW === 'true' }));
       return;

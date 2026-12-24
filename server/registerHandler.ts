@@ -89,10 +89,20 @@ async function tooMany(req: IncomingMessage) {
 
 class TooMany extends Error {}
 
-/** Registrations allowed for one mailbox, counting 'name+1@' and 'na.me@' as 'name@': many providers deliver them together. */
+/** Registrations allowed for one mailbox. Normalize only verified consumer Gmail aliases. */
 const MAILBOX_LIMIT = 5;
-export const mailbox = (email: string) => `
-  replace(regexp_replace(split_part(lower(${email}), '@', 1), '(.)[+].*$', '\\1'), '.', '') || '@' || split_part(lower(${email}), '@', 2)`;
+const gmailDomains = ['gmail.com', 'googlemail.com'];
+export const mailbox = (email: string) => {
+  const domain = `split_part(lower(${email}), '@', 2)`;
+  const local = `split_part(lower(${email}), '@', 1)`;
+  return `CASE WHEN ${domain} IN (${gmailDomains.map(domain => "'" + domain + "'").join(', ')})
+    THEN replace(split_part(${local}, '+', 1), '.', '') || '@gmail.com' ELSE lower(${email}) END`;
+};
+
+function lookupMailbox(email: string) {
+  const [local, domain] = email.split('@');
+  return gmailDomains.includes(domain) ? local.split('+')[0].replaceAll('.', '') + '@gmail.com' : email;
+}
 
 /** Plain addresses only, in lower case: 'x<someone@example.org>' would reach someone@example.org each time x changes. */
 export const PLAIN_EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
@@ -168,7 +178,7 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
     if (body.action === 'lookup') {
       const reference = field(body.ref, 64).toUpperCase();
       // Without a count there is no lookup: references must not be open to guessing.
-      if (await countUse('lookup from', connection(req)) > HOURLY_LIMIT || await countUse('lookup of', email) > LOOKUP_LIMIT) {
+      if (await countUse('lookup from', connection(req)) > HOURLY_LIMIT || await countUse('lookup of', lookupMailbox(email)) > LOOKUP_LIMIT) {
         throw new TooMany('Too many lookups. Please try again in an hour.');
       }
       const rows = await database().query<RegistrationSummary>(

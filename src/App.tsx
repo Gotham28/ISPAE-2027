@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { Header, type PageView } from './components/Header';
 import { scrollWindowTo } from './smoothScroll';
 import { Footer } from './components/Footer';
-import { AbstractsPage } from './pages/AbstractsPage';
+import { AbstractsPage, PresenterConfirmationPage } from './pages/AbstractsPage';
 import { HomePage } from './pages/HomePage';
 import { ProgrammePage } from './pages/ProgrammePage';
 import { WorkshopsPage } from './pages/WorkshopsPage';
@@ -28,6 +28,7 @@ const PATH_TO_VIEW: Record<string, PageView> = {
   '/faculty': 'faculty',
   '/venue': 'venue',
   '/abstracts': 'abstracts',
+  '/abstracts/presenter': 'presenter',
   '/about': 'about',
   '/register': 'contact',
   '/terms': 'terms',
@@ -41,6 +42,7 @@ const VIEW_TO_PATH: Record<PageView, string> = {
   faculty: '/faculty',
   venue: '/venue',
   abstracts: '/abstracts',
+  presenter: '/abstracts/presenter',
   about: '/about',
   contact: '/register',
   terms: '/terms',
@@ -54,7 +56,7 @@ function getInitialView(): PageView {
 
 export function App() {
   const [view, setView] = useState<PageView>(getInitialView);
-  const [routeFilter, setRouteFilter] = useState<string>('');
+  const [routeFilter, setRouteFilter] = useState('');
   const plan = useRef<(() => void) | null>(null);
   const poster = useRef<HTMLDialogElement>(null);
   useSectionReveal(view);
@@ -129,6 +131,7 @@ export function App() {
         {view === 'pet' && <PetPage />}
         {view === 'faculty' && <FacultyPage initialQuery={routeFilter} />}
         {view === 'abstracts' && <AbstractsPage onNavigate={navigate} />}
+        {view === 'presenter' && <PresenterConfirmationPage />}
         {view === 'venue' && <VenuePage section={routeFilter} />}
         {view === 'about' && <AboutPage onOpenPoster={openPoster} />}
         {view === 'contact' && <ContactPage onNavigate={navigate} />}

@@ -101,8 +101,9 @@ export interface AbstractNews {
   event: AbstractEvent | null;
   /** The status that the event led to. */
   status: Status | null;
-  /** The presenter's payment is confirmed. Only used for an accepted abstract, like the next one. */
+  /** The presenter's payment was made by the deadline. */
   paid?: boolean;
+  paidLate?: boolean;
   /** A presenter is confirmed, paid or not. */
   linked?: boolean;
   /** A later date for this presenter. Null or missing: the date for everyone. */
@@ -110,15 +111,16 @@ export interface AbstractNews {
 }
 
 /** What the presenter of an accepted abstract still has to do. No amount: the fee after 31 July is not decided. */
-function presenterLines({ paid, linked, presentBy: later }: AbstractNews): string[] {
+function presenterLines({ paid, paidLate, linked, presentBy: later }: AbstractNews): string[] {
   if (paid) return ['The presenter is registered and the payment is confirmed. Nothing more is needed.'];
   const extended = later ? new Date(later).toISOString() : null;
   const date = indianDate(presentBy(extended));
+  if (paidLate) return [`The presenter paid after the ${date} deadline. Please write to the conference secretariat for review.`];
   if (presenterDateOver(extended)) return [`The presenter had to be registered and paid by ${date}. That date has passed, so please write to the conference secretariat.`];
   if (linked) return [`The presenter is registered, but the payment is not confirmed yet. It must be confirmed by ${date}.`, 'If someone else will present, change the presenter on the Abstracts page.'];
   return [
     `To present it, the presenting author must be registered and paid by ${date}. The presenter can be you or a co-author.`,
-    'Then confirm the presenter on the Abstracts page, with the reference and email of that registration. You can do this before the payment is confirmed.',
+    'On the Abstracts page, check your submission status. Confirm your own registration or create a private link for your co-author to confirm theirs. The presenter can confirm before payment.',
   ];
 }
 
@@ -126,6 +128,7 @@ function presenterLines({ paid, linked, presentBy: later }: AbstractNews): strin
 function abstractWording(news: AbstractNews): { title: string; lines: string[] } {
   const { kind, number, event, status } = news;
   const it = `Abstract #${number}`;
+  if (kind === 'abstract_reminder' && news.paidLate) return { title: `${it}: the presenter paid after the deadline`, lines: ['Your abstract has been accepted.', ...presenterLines(news)] };
   if (kind === 'abstract_reminder' && news.linked) return { title: `${it}: the presenter’s payment is not confirmed`, lines: ['Your abstract has been accepted.', ...presenterLines(news)] };
   if (kind === 'abstract_reminder') return { title: `${it} still needs a registered presenter`, lines: ['Your abstract has been accepted, but we do not have a paid registration for its presenter yet.', ...presenterLines(news)] };
   if (kind === 'account_invited') return { title: 'You are invited to review abstracts', lines: ['A conference coordinator has invited you to review abstracts. They will give you a one-time invitation code themselves. It is not in this email.', 'Please use the code yourself and do not pass it on. Whoever uses it signs in under your name.'] };

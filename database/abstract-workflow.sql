@@ -38,6 +38,8 @@ ALTER TABLE ispae_2027.abstracts
   -- The presenter's registration, which may be a co-author's. Empty: not registered. Whether it is paid is never stored here.
   ADD COLUMN IF NOT EXISTS registration_id bigint REFERENCES public.registrations(id),
   ADD COLUMN IF NOT EXISTS present_by timestamptz, -- Later last moment for the presenter of this abstract. Empty: the date for everyone.
+  ADD COLUMN IF NOT EXISTS presenter_invite_hash text,
+  ADD COLUMN IF NOT EXISTS presenter_invite_version integer,
   ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS preferred_format text NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS assignee_id integer REFERENCES ispae_2027.reviewers(id),
@@ -69,6 +71,8 @@ ALTER TABLE ispae_2027.abstracts
   ADD CONSTRAINT abstracts_assignee_check CHECK (
     CASE WHEN status='Submitted' THEN assignee_id IS NULL WHEN status IN ('Returned', 'Rejected', 'Withdrawn') THEN true ELSE assignee_id IS NOT NULL END);
 CREATE INDEX IF NOT EXISTS abstracts_assignee ON ispae_2027.abstracts (assignee_id);
+CREATE UNIQUE INDEX IF NOT EXISTS abstracts_presenter_invite ON ispae_2027.abstracts (presenter_invite_hash)
+  WHERE presenter_invite_hash IS NOT NULL;
 
 -- One row for every version of every abstract. Rows are only ever added.
 CREATE TABLE IF NOT EXISTS ispae_2027.abstract_history (

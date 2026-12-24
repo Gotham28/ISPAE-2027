@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import { ConferenceLogo } from './ConferenceLogo';
 import { EVENT_FACTS } from '../config/event';
-import { abbreviated, withoutYear } from '../data/conference';
+import { abbreviated } from '../data/conference';
 import { REGISTER_CTA_LABEL } from '../data/landing';
 
-export type PageView = 'home' | 'programme' | 'pet' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'contact' | 'terms';
+export type PageView = 'home' | 'programme' | 'pet' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'presenter' | 'contact' | 'terms';
 
 interface HeaderProps {
   currentView: PageView;
@@ -209,7 +209,7 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           </ul>
 
           <p className="drawer-footer-meta">
-            {abbreviated(EVENT_FACTS.meetingDates)} · Kovalam · PET {abbreviated(withoutYear(EVENT_FACTS.petDates))} at Poovar · Hosted by {EVENT_FACTS.hosts}
+            {abbreviated(EVENT_FACTS.meetingDates)} · Kovalam · Hosted by {EVENT_FACTS.hosts}
           </p>
         </div>
       </dialog>

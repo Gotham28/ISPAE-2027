@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { recordAccountEvent, RequestError, type Staff } from '../database/reviewerAuth.js';
 import { queueAbstractEmails, requeueDecision, sendAbstractEmails, transaction } from './email.js';
 import { mailbox, RANDOM_REFERENCE } from './registerHandler.js';
+import { presenterPaid, presenterPaidOnTime } from './presenterPayment.js';
 import { ABSTRACTS_PER_AUTHOR, REJECTED_ABSTRACTS_COUNT } from '../src/config/event.js';
 import { indianDate, isAccepted, presentBy, presenterDateOver, statuses } from '../src/data/abstracts.js';
 import type {
@@ -12,13 +13,13 @@ import type {
 
 // ---------- What each person may read ----------
 
-/** Live, so a returned payment shows at once. `registration` is the column that links the presenter. */
-const presenterStatus = (registration: string) => `CASE WHEN ${registration} IS NULL THEN 'Not registered'
-  WHEN EXISTS (SELECT 1 FROM ispae_2027.paid_registrations paid WHERE paid.registration_id=${registration}) THEN 'Paid' ELSE 'Registered, unpaid' END`;
+/** Live, so a returned payment or an extension shows at once. */
+const presenterStatus = `CASE WHEN a.registration_id IS NULL THEN 'Not registered'
+  WHEN ${presenterPaidOnTime} THEN 'Paid' WHEN ${presenterPaid} THEN 'Paid after deadline' ELSE 'Registered, unpaid' END`;
 
 /** For the queries below, which call the abstract "a". */
 const authorColumns = `a.id, a.title, a.authors, a.institution, a.email, a.category, a.preferred_format, a.body, a.status, a.feedback,
-  a.format, a.version, a.updated_at, a.present_by, ${presenterStatus('a.registration_id')} AS presenter_status`;
+  a.format, a.version, a.updated_at, a.present_by, ${presenterStatus} AS presenter_status`;
 // Blinding: never add author, institution, email, attachment, registration, payment or presenter details to these two lists.
 // The version leaves out steps about the presenter, and the time of the last change is not sent: both would give them away.
 const presenterSteps = `(SELECT count(*)::int FROM ispae_2027.abstract_history quiet WHERE quiet.abstract_id=a.id AND quiet.event IN ('presenter', 'extended'))`;
@@ -26,7 +27,7 @@ const facultyRow = `a.id, a.title, a.category, a.preferred_format, a.status, a.v
 const facultyAbstract = facultyRow + ', a.body, a.feedback';
 const coordinatorRow = `a.id, a.title, a.authors, a.institution, a.email, a.category, a.preferred_format, a.status,
   a.format, a.version, a.updated_at, a.assignee_id, a.assigned_at, a.present_by,
-  ${presenterStatus('a.registration_id')} AS presenter_status, p.name AS presenter_name, p.category AS presenter_category,
+  ${presenterStatus} AS presenter_status, p.name AS presenter_name, p.category AS presenter_category,
   coalesce(nullif(f.name, ''), f.email) AS assignee_name, f.active AND f.role='faculty' AND f.origin=me.origin AS assignee_active`;
 /** "me" is the signed-in coordinator, checked again here. */
 const coordinatorFrom = `FROM ispae_2027.reviewers me CROSS JOIN ispae_2027.abstracts a LEFT JOIN ispae_2027.reviewers f ON f.id=a.assignee_id
@@ -90,11 +91,11 @@ export interface AbstractContent {
  * The registration with this reference and this registered email. One message for every wrong pair: it never says
  * which part is wrong. Whether the registration is paid does not matter here.
  */
-async function registrationOf(client: PoolClient, reference: string, email: string) {
+async function registrationOf(client: PoolClient, reference: string, email: string, ownEmail = email) {
   const result = await client.query<{ id: string }>(
     'SELECT id FROM public.registrations WHERE reference_code=$1 AND lower(email)=$2', [reference.toUpperCase(), email.toLowerCase()]);
   // Imported registrations have numbered references that anyone could guess, so they need a new one first.
-  if (!result.rowCount || !RANDOM_REFERENCE.test(reference.toUpperCase())) {
+  if (!result.rowCount || !RANDOM_REFERENCE.test(reference.toUpperCase()) || ownEmail.toLowerCase() !== email.toLowerCase()) {
     throw new RequestError('No registration matches this reference and email. Use both exactly as in the registration. If the reference is not ISPAE27- followed by 24 letters and numbers, ask the secretariat for a new one.', 403);
   }
   return result.rows[0].id;
@@ -179,30 +180,66 @@ export async function abstractByCode(pool: Pool, codeHash: string) {
   return result.rows[0];
 }
 
-/**
- * The holder of the tracking code names the registration of the person who will present, their own or a co-author's.
- * It can be changed until the date for this abstract. The author's contact email stays the same.
- */
+type PresenterAbstract = { id: number; version: number; status: Status; email: string; registration_id: string | null; present_by: Date | null };
+
+async function presenterAbstract(client: PoolClient, hash: string, byInvite = false) {
+  const predicate = byInvite ? 'presenter_invite_hash=$1 AND presenter_invite_version=version' : 'code_hash=$1';
+  const found = await client.query<PresenterAbstract>(`
+    SELECT id, version, status, email, registration_id, present_by FROM ispae_2027.abstracts
+    WHERE ${predicate} FOR UPDATE`, [hash]);
+  const current = found.rows[0];
+  if (!current) {
+    if (byInvite) throw new RequestError('This confirmation link is no longer valid. Ask the submitting author for a new link.', 403);
+    throw new RequestError('No submission found for this tracking code.', 404);
+  }
+  if (!isAccepted(current.status)) throw new RequestError('A presenter can be confirmed once the abstract is accepted. Check the latest status.', 409);
+  const extended = current.present_by?.toISOString() ?? null;
+  if (presenterDateOver(extended)) {
+    throw new RequestError(`The last day to confirm a presenter was ${indianDate(presentBy(extended))}. Write to the secretariat.`, 403);
+  }
+  return current;
+}
+
+async function setPresenter(client: PoolClient, current: PresenterAbstract, registration: string) {
+  const changed = current.registration_id !== registration;
+  await client.query(`
+    UPDATE ispae_2027.abstracts SET registration_id=$2, presenter_invite_hash=NULL, presenter_invite_version=NULL,
+      version=version+$3, updated_at=CASE WHEN $3 > 0 THEN now() ELSE updated_at END WHERE id=$1`,
+    [current.id, registration, Number(changed)]);
+  if (changed) await recordEvent(client, { abstractId: current.id, event: 'presenter', actorId: null });
+}
+
+/** The holder of the tracking code can confirm a registration under the abstract's contact email. */
 export function confirmPresenter(pool: Pool, codeHash: string, version: number, reference: string, email: string) {
   return step(pool, async client => {
-    const found = await client.query<{ id: number; version: number; status: Status; registration_id: string | null; present_by: Date | null }>(
-      'SELECT id, version, status, registration_id, present_by FROM ispae_2027.abstracts WHERE code_hash=$1 FOR UPDATE', [codeHash]);
-    if (!found.rowCount) throw new RequestError('No submission found for this tracking code.', 404);
-    const current = found.rows[0];
-    if (!isAccepted(current.status)) throw new RequestError('A presenter can be confirmed once the abstract is accepted. Check the latest status.', 409);
-    const extended = current.present_by?.toISOString() ?? null;
-    if (presenterDateOver(extended)) {
-      throw new RequestError(`The last day to confirm a presenter was ${indianDate(presentBy(extended))}. Write to the secretariat.`, 403);
+    const current = await presenterAbstract(client, codeHash);
+    const registration = await registrationOf(client, reference, email, current.email);
+    if (current.registration_id !== registration && current.version !== version) {
+      throw new RequestError('Check the latest status before confirming the presenter.', 409);
     }
-    const registration = await registrationOf(client, reference, email);
-    // The same presenter again, such as a retry after a lost answer, is no change.
-    const changes = current.registration_id !== registration;
-    if (changes && current.version !== version) throw new RequestError('Check the latest status before confirming the presenter.', 409);
-    if (changes) {
-      await client.query('UPDATE ispae_2027.abstracts SET registration_id=$2, version=version+1, updated_at=now() WHERE id=$1', [current.id, registration]);
-      await recordEvent(client, { abstractId: current.id, event: 'presenter', actorId: null });
-    }
+    if (current.version === version) await setPresenter(client, current, registration);
     return (await client.query<Submission>(`SELECT ${authorColumns} FROM ispae_2027.abstracts a WHERE id=$1`, [current.id])).rows[0];
+  });
+}
+
+/** Replace any previously issued link without disclosing the tracking code or changing the abstract version. */
+export function invitePresenter(pool: Pool, codeHash: string, version: number) {
+  const invite = randomBytes(24).toString('base64url');
+  return transaction(pool, async client => {
+    const current = await presenterAbstract(client, codeHash);
+    if (current.version !== version) throw new RequestError('Check the latest status before inviting a presenter.', 409);
+    await client.query(`UPDATE ispae_2027.abstracts SET presenter_invite_hash=$2, presenter_invite_version=version WHERE id=$1`,
+      [current.id, createHash('sha256').update(invite).digest('hex')]);
+    return { invite };
+  });
+}
+
+/** The limited link lets its holder prove and link their registration, without access to the abstract. */
+export function confirmInvitedPresenter(pool: Pool, inviteHash: string, reference: string, email: string) {
+  return step(pool, async client => {
+    const current = await presenterAbstract(client, inviteHash, true);
+    await setPresenter(client, current, await registrationOf(client, reference, email));
+    return { confirmed: true };
   });
 }
 
@@ -393,6 +430,11 @@ export async function facultyOverview(pool: Pool, staff: Staff): Promise<Faculty
 export function inviteFaculty(pool: Pool, staff: Staff, name: string, email: string) {
   const invite = randomBytes(24).toString('base64url');
   return step(pool, async client => {
+    // A concurrent revocation waits for this invitation, or this request sees the revocation.
+    const issuer = await client.query(`
+      SELECT 1 FROM ispae_2027.reviewers
+      WHERE id=$1 AND origin=$2 AND role='coordinator' AND active FOR SHARE`, [staff.id, staff.origin]);
+    if (!issuer.rowCount) throw new RequestError('Your coordinator access has ended.', 403);
     const result = await client.query<{ id: number; invite_until: string }>(`
       INSERT INTO ispae_2027.reviewers AS person (origin, email, name, role, invite_hash, invite_until)
       VALUES ($1, $2, $3, 'faculty', $4, now() + interval '7 days')

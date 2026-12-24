@@ -40,6 +40,8 @@ UPDATE ispae_2027.abstracts SET
 ALTER TABLE ispae_2027.abstracts
   DROP COLUMN registration_id,
   DROP COLUMN IF EXISTS present_by,
+  DROP COLUMN IF EXISTS presenter_invite_hash,
+  DROP COLUMN IF EXISTS presenter_invite_version,
   DROP COLUMN category,
   DROP COLUMN preferred_format,
   DROP COLUMN assignee_id,

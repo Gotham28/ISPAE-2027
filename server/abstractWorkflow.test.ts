@@ -1,3 +1,4 @@
+import { localTestDatabase } from './localTestDatabase';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -114,8 +115,7 @@ describe('abstract dates', () => {
 });
 
 // Needs a server on this computer, never the real one. The tests make and remove a database of their own.
-const url = process.env.TEST_DATABASE_URL;
-if (url && !['localhost', '127.0.0.1'].includes(new URL(url).hostname)) throw new Error('TEST_DATABASE_URL must be on this computer.');
+const url = localTestDatabase(process.env.TEST_DATABASE_URL);
 
 describe.skipIf(!url)('abstract workflow', () => {
   const name = 'ispae_workflow_test_' + process.pid;
@@ -156,7 +156,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       INSERT INTO registrations (reference_code, name, email, contact_no, designation, institution, state_city, category, dietary)
       VALUES ('ISPAE27-AAAAAAAAAAAAAAAAAAAAAAAA', 'Asha Nair', 'asha@example.org', '9', 'Doctor', 'Secret Hospital', 'Kochi', 'ISPAE Member', 'Veg'),
              ('ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', 'Binu Das', 'binu@example.org', '9', 'Doctor', 'Other Hospital', 'Kochi', 'ISPAE Member', 'Veg')`);
-    await pool.query("INSERT INTO ispae_2027.paid_registrations (registration_id, source) SELECT id, 'test' FROM registrations");
+    await pool.query("INSERT INTO ispae_2027.paid_registrations (registration_id, source, paid_at) SELECT id, 'test', '2027-08-01T00:00:00+05:30' FROM registrations");
   });
 
   /** An enrolled person with a live session. The passkey exchange itself is covered by the browser run. */
@@ -180,8 +180,14 @@ describe.skipIf(!url)('abstract workflow', () => {
   const binu = { reference: 'ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', email: 'binu@example.org' };
   const wrongPairs = [{ ...asha, reference: 'ISPAE27-000000000000000000000000' }, { ...asha, email: binu.email }, { ...asha, email: 'new@example.org' }];
   const unpay = () => pool.query('DELETE FROM ispae_2027.paid_registrations');
-  const pay = (person: { email: string }) => pool.query(`INSERT INTO ispae_2027.paid_registrations (registration_id, source)
-    SELECT id, 'test' FROM registrations WHERE lower(email)=lower($1)`, [person.email]);
+  const pay = (person: { email: string }, paidAt = '2027-08-01T00:00:00+05:30') => pool.query(`
+    INSERT INTO ispae_2027.paid_registrations (registration_id, source, paid_at)
+    SELECT id, 'test', $2 FROM registrations WHERE lower(email)=lower($1)`, [person.email, paidAt]);
+  async function confirmWithLink(target: { code: string; version: number }, registration: object) {
+    const invitation = await call('presenter-invite', target);
+    if (invitation.status !== 200) return invitation;
+    return call('presenter-confirm', { invite: invitation.body.invite, ...registration });
+  }
   async function submit(extra: object = {}) {
     const code = randomUUID();
     const reply = await call('submit', { ...entry, code, ...extra });
@@ -256,14 +262,21 @@ describe.skipIf(!url)('abstract workflow', () => {
       }
     });
 
-    it('names the unused invitations that a removed coordinator still knows', async () => {
+    it('revokes unused faculty invitations by their latest issuer when a coordinator loses access', async () => {
       const { c } = await people();
       const other = await person('coordinator', 'Dora');
-      for (const name of ['first', 'second']) await call('invite', { name, email: name + '@kape.test' }, c.token);
-      await call('invite', { name: 'second', email: 'second@kape.test' }, other.token); // A new code, which Cora never saw.
+      const first = await call('invite', { name: 'first', email: 'first@kape.test' }, c.token);
+      await call('invite', { name: 'second', email: 'second@kape.test' }, c.token);
+      const second = await call('invite', { name: 'second', email: 'second@kape.test' }, other.token);
       const output = organiser('revoke', 'cora@kape.test');
       expect(output).toContain('first@kape.test');
       expect(output).not.toContain('second@kape.test');
+      expect(await rows("SELECT email, active, invite_hash IS NOT NULL AS invited FROM ispae_2027.reviewers WHERE email IN ('first@kape.test', 'second@kape.test') ORDER BY email")).toEqual([
+        { email: 'first@kape.test', active: false, invited: false },
+        { email: 'second@kape.test', active: true, invited: true },
+      ]);
+      expect((await call('begin', { invite: first.body.invite })).status).toBe(403);
+      expect((await call('begin', { invite: second.body.invite })).status).toBe(200);
     });
 
     it('accepts no abstract and no sign-in when attempts cannot be counted', async () => {
@@ -304,7 +317,7 @@ describe.skipIf(!url)('abstract workflow', () => {
     it('accepts two abstracts from one mailbox, also when more arrive together under versions of its address', async () => {
       expect(limit.real).toBe(2);
       limit.now = limit.real;
-      const versions = ['asha.nair@example.org', 'ashanair@example.org', 'Asha.Nair+1@example.org', 'a.s.h.a.nair+two@EXAMPLE.org'];
+      const versions = ['asha.nair@gmail.com', 'ashanair@googlemail.com', 'Asha.Nair+1@gmail.com', 'a.s.h.a.nair+two@GMAIL.com'];
       const tries = Array.from({ length: 8 }, (_, i) => ({ ...entry, code: randomUUID(), email: versions[i % 4] }));
       const replies = await Promise.all(tries.map(data => call('submit', data)));
       expect(replies.map(reply => reply.status).sort()).toEqual([200, 200, 403, 403, 403, 403, 403, 403]);
@@ -314,9 +327,13 @@ describe.skipIf(!url)('abstract workflow', () => {
       const again = await call('submit', tries[first]);
       expect([again.status, again.body.id]).toEqual([200, replies[first].body.id]);
       expect((await call('submit', { ...tries[first], title: 'Other' })).status).toBe(409);
-      // Someone else, also with a similar address elsewhere, has their own two.
-      await submit({ email: 'ashanair@example.com' });
-      expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(3);
+      // On other domains the dotted and tagged addresses have their own limits.
+      for (const email of ['asha.nair@example.org', 'ashanair@example.org', 'ashanair+1@example.org']) {
+        await submit({ email });
+        await submit({ email });
+        expect((await call('submit', { ...entry, code: randomUUID(), email })).status).toBe(403);
+      }
+      expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toHaveLength(8);
     });
 
     it('frees a place when an abstract is withdrawn', async () => {
@@ -425,7 +442,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       const { c, a } = await people();
       const { code, id, version } = await submit();
       const early = async (current: number) => {
-        const reply = await call('presenter', { code, version: current, ...binu });
+        const reply = await call('presenter-invite', { code, version: current });
         expect([reply.status, reply.body.error]).toEqual([409, 'A presenter can be confirmed once the abstract is accepted. Check the latest status.']);
       };
       await early(1);
@@ -435,13 +452,21 @@ describe.skipIf(!url)('abstract workflow', () => {
       await early(3);
       await call('revise', { ...content, code, version: 3 });
       await call('decide', { id, version: 4, decision: 'Accepted (e-poster)' }, a.token);
-      expect((await call('presenter', { code: randomUUID(), version: 5, ...binu })).status).toBe(404);
-      expect((await call('presenter', { code, version: 4, ...binu })).status).toBe(409);
-      const reply = await call('presenter', { code, version: 5, ...binu });
-      expect(reply.body).toMatchObject({ status: 'Accepted (e-poster)', version: 6, email: 'asha@example.org', presenter_status: 'Paid' });
-      expect(reply.text).not.toMatch(/binu/i);
-      // The same again, as after a lost answer, changes nothing. Another person replaces the first.
-      expect((await call('presenter', { code, version: 5, ...binu })).body.version).toBe(6);
+      expect((await call('presenter-invite', { code: randomUUID(), version: 5 })).status).toBe(404);
+      expect((await call('presenter-invite', { code, version: 4 })).status).toBe(409);
+      expect((await call('presenter', { code, version: 5, ...binu })).status).toBe(403);
+      const issued = await call('presenter-invite', { code, version: 5 });
+      expect(issued.body).toEqual({ invite: expect.stringMatching(/^[A-Za-z0-9_-]{32}$/) });
+      const { invite } = issued.body;
+      expect((await call('status', { code: invite })).status).toBe(400);
+      expect((await call('presenter-confirm', { invite: code, ...binu })).status).toBe(400);
+      expect((await call('presenter-confirm', { invite, ...asha, email: binu.email })).status).toBe(403);
+      const confirmations = await Promise.all([1, 2].map(() => call('presenter-confirm', { invite, ...binu })));
+      expect(confirmations.map(reply => reply.status).sort()).toEqual([200, 403]);
+      expect(confirmations.find(reply => reply.status === 200)?.body).toEqual({ confirmed: true });
+      expect(await status(code)).toMatchObject({ status: 'Accepted (e-poster)', version: 6, email: 'asha@example.org', presenter_status: 'Paid' });
+      // Self confirmation still tolerates retries against the earlier version.
+      expect((await call('presenter', { code, version: 6, ...asha })).body.version).toBe(7);
       expect((await call('presenter', { code, version: 6, ...asha })).body.version).toBe(7);
       const { history, presenter_name, presenter_category } = (await call('open', { id }, c.token)).body as unknown as
         { history: Record<string, unknown>[]; presenter_name: string; presenter_category: string };
@@ -452,7 +477,35 @@ describe.skipIf(!url)('abstract workflow', () => {
       const other = await submit();
       await call('assign', { ...other, faculty: a.id }, c.token);
       await call('decide', { id: other.id, version: 2, decision: 'Rejected', feedback: 'No' }, a.token);
-      expect((await call('presenter', { code: other.code, version: 3, ...binu })).status).toBe(409);
+      expect((await call('presenter-invite', { code: other.code, version: 3 })).status).toBe(409);
+    });
+
+    it('invalidates replaced links and links for an older abstract version', async () => {
+      const { c, a } = await people();
+      const { id, code, version } = await acceptedAbstract(c, a);
+      const first = (await call('presenter-invite', { code, version })).body.invite;
+      const current = (await call('presenter-invite', { code, version })).body.invite;
+      const confirm = (invite: unknown) => call('presenter-confirm', { invite, ...binu });
+      expect((await confirm(first)).status).toBe(403);
+      await call('withdraw', { id, version, reason: 'x' }, c.token);
+      await call('restore', { id, version: version + 1 }, c.token);
+      expect((await confirm(current)).status).toBe(403);
+      expect(await status(code)).toMatchObject({ version: version + 2, presenter_status: 'Not registered' });
+    });
+
+    it('recovers from the link rollback while retaining presenter registration and history', async () => {
+      const { c, a } = await people();
+      const { id, code, version } = await acceptedAbstract(c, a);
+      expect((await call('presenter', { code, version, ...asha })).status).toBe(200);
+      const { invite } = (await call('presenter-invite', { code, version: version + 1 })).body;
+      await sql('database/presenter-confirmation-rollback.sql');
+      expect(await status(code)).toMatchObject({ version: version + 1, presenter_status: 'Paid' });
+      await sql('database/abstract-workflow.sql');
+      expect((await call('presenter-confirm', { invite, ...binu })).status).toBe(403);
+      expect(await status(code)).toMatchObject({ version: version + 1, presenter_status: 'Paid' });
+      const { history } = (await call('open', { id }, c.token)).body as unknown as { history: Record<string, unknown>[] };
+      expect(history[0]).toMatchObject({ event: 'presenter', presenter: 'Asha Nair' });
+      expect((await confirmWithLink({ code, version: version + 1 }, binu)).status).toBe(200);
     });
 
     it('gives one answer for every wrong pair, and stops guessing after twenty attempts an hour', async () => {
@@ -477,14 +530,17 @@ describe.skipIf(!url)('abstract workflow', () => {
     it('can be confirmed until 15 September 2027, 23:59:59 in India, or the later date of the abstract', async () => {
       const { c, a } = await people();
       const { code, id } = await acceptedAbstract(c, a);
-      const attempt = async (version: number, pair: object) => {
-        const reply = await call('presenter', { code, version, ...pair });
+      const attempt = async (version: number, pair: typeof asha) => {
+        const reply = pair === asha ? await call('presenter', { code, version, ...pair })
+          : await confirmWithLink({ code, version }, pair);
         return [reply.status, reply.body.error];
       };
       at('2027-09-15T18:29:59.999Z');
       expect(await attempt(3, asha)).toEqual([200, undefined]);
+      const { invite } = (await call('presenter-invite', { code, version: 4 })).body;
       at('2027-09-16T00:00:00+05:30');
       expect(await attempt(4, binu)).toEqual([403, 'The last day to confirm a presenter was 15 September 2027. Write to the secretariat.']);
+      expect((await call('presenter-confirm', { invite, ...binu })).status).toBe(403);
       expect(await state(id)).toMatchObject({ status: 'Accepted (oral)', version: 4 }); // Late, but nothing happens by itself.
       expect((await call('extend', { id, version: 4, until: '2027-09-20' }, c.token)).status).toBe(200);
       at('2027-09-20T23:59:59+05:30');
@@ -505,7 +561,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       };
       expect(await seen()).toBe('Not registered');
       await unpay();
-      await call('presenter', { code, version, ...binu });
+      expect((await confirmWithLink({ code, version }, binu)).status).toBe(200);
       expect(await seen()).toBe('Registered, unpaid');
       await pay(asha);
       expect(await seen()).toBe('Registered, unpaid');
@@ -514,6 +570,29 @@ describe.skipIf(!url)('abstract workflow', () => {
       await unpay(); // A returned payment.
       expect(await seen()).toBe('Registered, unpaid');
       expect(await state(id)).toMatchObject({ status: 'Accepted (oral)', version: 4 });
+    });
+
+    it('classifies payments at the effective deadline and after it for author and coordinator', async () => {
+      const { c, a } = await people();
+      const { code, id, version } = await acceptedAbstract(c, a, asha);
+      const seen = async (expected: string) => {
+        expect((await status(code)).presenter_status).toBe(expected);
+        expect((await call('list', {}, c.token)).body[0].presenter_status).toBe(expected);
+        expect((await call('open', { id }, c.token)).body.presenter_status).toBe(expected);
+      };
+      const paidAt = (time: string) => pool.query('UPDATE ispae_2027.paid_registrations SET paid_at=$1', [time]);
+      await paidAt('2027-09-15T23:59:59.999+05:30');
+      await seen('Paid');
+      await paidAt('2027-09-16T00:00:00+05:30');
+      await seen('Paid after deadline');
+      expect((await call('extend', { id, version, until: '2027-09-20' }, c.token)).status).toBe(200);
+      await seen('Paid');
+      await paidAt('2027-09-20T18:29:59.999Z');
+      await seen('Paid');
+      await paidAt('2027-09-20T18:30:00.000Z');
+      await seen('Paid after deadline');
+      await unpay();
+      await seen('Registered, unpaid');
     });
 
     it('may present both abstracts with one registration', async () => {
@@ -586,7 +665,7 @@ describe.skipIf(!url)('abstract workflow', () => {
     it('keeps the presenter and the later date, also after a second time', async () => {
       const { c, a } = await people();
       const { code, id } = await acceptedAbstract(c, a);
-      await call('presenter', { code, version: 3, ...binu });
+      expect((await confirmWithLink({ code, version: 3 }, binu)).status).toBe(200);
       await call('extend', { id, version: 4, until: '2027-09-20' }, c.token);
       for (const version of [5, 7]) {
         await call('withdraw', { id, version, reason: 'x' }, c.token);
@@ -678,7 +757,8 @@ describe.skipIf(!url)('abstract workflow', () => {
       await step('decide', { version: 6, decision: 'Accepted (oral)' });
       const seen = async () => (await call('list', {}, a.token)).text + (await call('open', { id }, a.token)).text;
       const before = await seen();
-      expect((await call('presenter', { code, version: 7, ...binu })).body.presenter_status).toBe('Paid');
+      expect((await confirmWithLink({ code, version: 7 }, binu)).status).toBe(200);
+      expect((await call('status', { code })).body.presenter_status).toBe('Paid');
       expect((await call('extend', { id, version: 8, until: '2027-09-20' }, c.token)).status).toBe(200);
       expect(await seen()).toBe(before); // Not even that something changed.
       await step('list', {});
@@ -1298,7 +1378,7 @@ describe.skipIf(!url)('abstract workflow', () => {
     let provider: Server;
     let settings: EmailSettings;
     let sent: Sent[];
-    let reply: (mail: Sent) => [number, unknown] | 'hang up';
+    let reply: (mail: Sent) => [number, unknown] | 'hang up' | Promise<[number, unknown] | 'hang up'>;
     const fast = { pauseMs: 0 };
     const outbox = () => rows(`SELECT o.kind, o.status, o.last_error, h.version, r.name FROM ispae_2027.email_outbox o
       LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id LEFT JOIN ispae_2027.reviewers r ON r.id=o.reviewer_id ORDER BY o.id`);
@@ -1317,7 +1397,7 @@ describe.skipIf(!url)('abstract workflow', () => {
         const body = JSON.parse(Buffer.concat(chunks).toString());
         const mail = { ...body, to: body.to[0], key: String(req.headers['idempotency-key']) };
         sent.push(mail);
-        const answer = reply(mail);
+        const answer = await reply(mail);
         if (answer === 'hang up') return void req.socket.destroy();
         res.statusCode = answer[0];
         res.end(JSON.stringify(answer[1]));
@@ -1346,7 +1426,8 @@ describe.skipIf(!url)('abstract workflow', () => {
     /** The emails that one step sends, once the server is done. */
     async function mails(step: () => Promise<unknown>) {
       sent = [];
-      await pool.query("UPDATE ispae_2027.email_outbox SET due_at=due_at - interval '1 minute' WHERE status='sent'"); // No pause after the last step.
+      // Simulate the gap between actions using the provider acceptance time.
+      await pool.query("UPDATE ispae_2027.email_outbox SET sent_at=sent_at - interval '1 minute' WHERE status='sent'");
       await step();
       while (background.length) await background.shift();
       return sent.map(mail => [mail.to, mail.subject.replace('ISPAE 2027: ', '')]).sort();
@@ -1381,7 +1462,9 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(await step('decide', { id, version: 7, decision: 'Accepted (oral)' }, a.token)).toEqual([[author, 'Abstract #1 has been accepted']]);
       expect(sent[0].text).toContain('oral presentation');
       expect(sent[0].text).toContain('registered and paid by 15 September 2027');
-      expect(await step('presenter', { ...binu, code, version: 8 })).toEqual([]);
+      expect(await mails(async () => {
+        expect((await confirmWithLink({ code, version: 8 }, binu)).status).toBe(200);
+      })).toEqual([]);
       expect(await step('extend', { id, version: 9, until: '2027-09-20' }, c.token)).toEqual([]);
       expect(await step('withdraw', { id, version: 10, reason: 'Private reason' }, c.token)).toEqual([[author, 'Abstract #1 has been withdrawn']]);
       expect(sent[0].text + sent[0].html).not.toContain('Private reason');
@@ -1544,7 +1627,12 @@ describe.skipIf(!url)('abstract workflow', () => {
       await submit();
       await submit();
       const times: number[] = [];
-      reply = () => { times.push(Date.now()); return [200, { id: 'x' }]; };
+      reply = async () => {
+        // The next sender must wait a full interval even after a slow first response.
+        if (!times.length) await new Promise(resolve => setTimeout(resolve, 450));
+        times.push(Date.now());
+        return [200, { id: 'x' }];
+      };
       const counts = await Promise.all([1, 2, 3].map(() => deliver(pool, settings, { pauseMs: 400 })));
       expect(counts.reduce((x, y) => x + y)).toBe(4);
       times.slice(1).forEach((time, i) => expect(time - times[i]).toBeGreaterThan(350));
@@ -1781,7 +1869,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(texts + JSON.stringify(sent)).not.toContain(code);
       expect(texts + JSON.stringify(sent)).not.toMatch(/Cora|Dr New/);
       expect(await mails(async () => organiser('invite', 'dan@kape.test', 'Dr Dan'))).toEqual([]);
-      // An invitation that was used or replaced before its email went out is not announced. A new passkey always is.
+      // An invitation that was used or replaced before its email went out is not announced. A passkey for a deactivated reviewer is dropped.
       vi.unstubAllEnvs();
       const [{ id }] = await rows("SELECT id FROM ispae_2027.reviewers WHERE email='new@kape.test'");
       await call('deactivate', { id }, c.token);
@@ -1791,7 +1879,32 @@ describe.skipIf(!url)('abstract workflow', () => {
       await call('deactivate', { id }, c.token);
       sent = [];
       await deliver(pool, settings, fast);
-      expect(sent.map(mail => mail.subject)).toEqual(['ISPAE 2027: Your reviewer sign-in is ready']);
+      expect(sent).toEqual([]);
+      expect(await rows("SELECT status FROM ispae_2027.email_outbox WHERE kind='account_enrolled' ORDER BY id DESC LIMIT 1")).toEqual([{ status: 'dropped' }]);
+    });
+
+    it('drops a queued coordinator notice when the reviewer origin changes before delivery', async () => {
+      const { c } = await people();
+      await submit();
+      await pool.query("UPDATE ispae_2027.reviewers SET origin='https://other.test' WHERE id=$1", [c.id]);
+      sendingOn();
+      await deliver(pool, settings, fast);
+      expect(sent.map(mail => mail.to)).toEqual(['asha@example.org']);
+      expect(await rows("SELECT status FROM ispae_2027.email_outbox WHERE kind='abstract_coordinator'")).toEqual([{ status: 'dropped' }]);
+    });
+
+    it('drops a rate-limited staff notice when that reviewer is deactivated during delivery', async () => {
+      const { c } = await people();
+      await submit();
+      reply = async mail => {
+        if (mail.to !== 'cora@kape.test') return [200, { id: 'x' }];
+        await pool.query('UPDATE ispae_2027.reviewers SET active=false, credential_id=NULL, public_key=NULL, counter=0, invite_hash=NULL, invite_until=NULL WHERE id=$1', [c.id]);
+        return [429, { name: 'rate_limit_exceeded' }];
+      };
+      sendingOn();
+      expect(await deliver(pool, settings, fast)).toBe(1);
+      expect(sent.map(mail => mail.to)).toEqual(['asha@example.org', 'cora@kape.test']);
+      expect(await rows("SELECT status FROM ispae_2027.email_outbox WHERE kind='abstract_coordinator'")).toEqual([{ status: 'dropped' }]);
     });
 
     it('shows a step whose emails could not be queued, and queues them once on request', async () => {
@@ -1847,9 +1960,11 @@ describe.skipIf(!url)('abstract workflow', () => {
         const from = (name: string) => ({ email: name + '@example.org' });
         const nobody = await acceptedAbstract(c, a, from('nobody'));
         const unpaid = await acceptedAbstract(c, a, from('unpaid'));
-        expect((await call('presenter', { ...unpaid, ...binu })).body.presenter_status).toBe('Registered, unpaid');
+        expect((await confirmWithLink(unpaid, binu)).status).toBe(200);
+        expect((await call('status', { code: unpaid.code })).body.presenter_status).toBe('Registered, unpaid');
         const paid = await acceptedAbstract(c, a, from('paid'));
-        expect((await call('presenter', { ...paid, ...asha })).body.presenter_status).toBe('Paid');
+        expect((await confirmWithLink(paid, asha)).status).toBe(200);
+        expect((await call('status', { code: paid.code })).body.presenter_status).toBe('Paid');
         const gone = await acceptedAbstract(c, a, from('gone'));
         await call('withdraw', { ...gone, reason: 'x' }, c.token);
         const open = await acceptedAbstract(c, a, from('open'));
@@ -1903,7 +2018,7 @@ describe.skipIf(!url)('abstract workflow', () => {
         const made = [];
         for (let i = 0; i < 5; i++) made.push(await acceptedAbstract(c, a, { email: `author${i}@example.org` }));
         const [paying, leaving, rejected, still] = made;
-        await call('presenter', { ...paying, ...binu });
+        expect((await confirmWithLink(paying, binu)).status).toBe(200);
         await emptyQueue();
         at(first);
         expect(await queueReminders(pool)).toBe(5);
@@ -2062,6 +2177,28 @@ describe.skipIf(!url)('abstract workflow', () => {
         await deliver(pool, settings, fast);
         expect(sent[0].text).toContain('Nothing more is needed.');
         expect(sent[0].text).not.toContain('15 September');
+      });
+
+      it('describes a late payment in the acceptance email until an extension covers it', async () => {
+        const { c, a } = await people();
+        at('2027-09-16T00:00:00+05:30');
+        await unpay();
+        await pay(asha, '2027-09-16T00:00:00+05:30');
+        const target = await acceptedAbstract(c, a, asha);
+        await emptyQueue();
+        const queueAcceptance = () => pool.query(`INSERT INTO ispae_2027.email_outbox (kind, history_id)
+          SELECT 'abstract_author', id FROM ispae_2027.abstract_history WHERE event='accepted'`);
+        await queueAcceptance();
+        sent = [];
+        await deliver(pool, settings, fast);
+        expect(sent[0].text).toContain('paid after the 15 September 2027 deadline');
+        expect(sent[0].text).not.toContain('Nothing more is needed.');
+        await emptyQueue();
+        expect((await call('extend', { ...target, until: '2027-09-16' }, c.token)).status).toBe(200);
+        await queueAcceptance();
+        sent = [];
+        await deliver(pool, settings, fast);
+        expect(sent[0].text).toContain('Nothing more is needed.');
       });
     });
 

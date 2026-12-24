@@ -1,8 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import voice from '../api/voice.js';
+import { EVENT_GATES } from '../src/config/event.js';
+
+const switches = { ...EVENT_GATES };
 
 afterEach(() => {
+  Object.assign(EVENT_GATES, switches);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -54,4 +59,26 @@ it('handles typed questions without SDP and rejects privileged roles', async () 
   const ok = await request(undefined, { messages });
   expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({ input: messages, store: false });
   expect(ok.end).toHaveBeenCalledWith(JSON.stringify({ reply: 'Kovalam' }));
+});
+
+it.each([
+  ['2026-12-24T12:00:00+05:30', false, 'Thursday 24 December 2026', 'are not being accepted at the moment; dates and requirements await approval'],
+  ['2027-03-01T00:00:00+05:30', true, 'Monday 1 March 2027', 'are open now'],
+  ['2027-08-16T00:00:00+05:30', true, 'Monday 16 August 2027', 'have ended'],
+])('uses request-time India date and gated submission status at %s', async (now, published, day, status) => {
+  Object.assign(EVENT_GATES, { abstractGuidelinesPublished: published, abstractPortalOpen: true, abstractSubmissionsOpen: true });
+  vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
+  vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+  const send = vi.fn().mockResolvedValue(new Response('{"output":[]}'));
+  vi.stubGlobal('fetch', send);
+  await request(undefined, { messages: [{ role: 'user', content: 'Can I submit?' }] });
+  const instructions = JSON.parse(send.mock.calls[0][1].body).instructions as string;
+  expect(instructions.replaceAll(',', '')).toContain(`Today is ${day} in India`);
+  expect(instructions).toContain(`Abstract submissions ${status}`);
+  if (!published) {
+    expect(instructions).toContain('pending Scientific Committee approval');
+    expect(instructions).not.toContain('Anyone may submit');
+  }
+  expect(instructions).toContain('dates are provisional');
+  expect(instructions).toContain('hosts are not the venue');
 });

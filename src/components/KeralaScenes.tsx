@@ -272,7 +272,7 @@ export function VenuesRoute() {
           <p className="ks-script">From Poovar to Kovalam</p>
           <h2 id="ks-route-title">Two venues. One coastline.</h2>
           <div className="ks-route-dates">
-            <p><span>{EVENT_2027.petTitle} <time>{EVENT_2027.petDates}</time></span><button type="button" onClick={() => visitStop(0)}>{EVENT_2027.petVenue}</button></p>
+            <p><span>Explore the backwaters</span><button type="button" onClick={() => visitStop(0)}>Poovar Island Resort</button></p>
             <p><span>Biennial meeting <time>{EVENT_2027.mainDates}</time></span><button type="button" onClick={() => visitStop(BOAT_STOPS.length - 1)}>{EVENT_2027.mainVenue}</button></p>
           </div>
           <p className="ks-transfer"><strong>Poovar to UDS · about 18 km by road</strong><br />Allow about 10 minutes for the resort boat crossing.</p>

@@ -4,8 +4,9 @@ import type { Pool, PoolClient } from 'pg';
 import { waitUntil } from '@vercel/functions';
 import { PRESENTER_REMINDER_DATES } from '../src/config/event.js';
 import type { RegistrationSummary } from '../src/config/registration.js';
-import { abstractPortalOpen, indianDay, presentBy, type EmailOverview, type EmailProblem } from '../src/data/abstracts.js';
+import { abstractPortalOpen, indianDay, type EmailOverview, type EmailProblem } from '../src/data/abstracts.js';
 import { abstractEmail, registrationReceived, type AbstractNews, type EmailMessage } from './emailTemplates.js';
+import { effectivePresenterDeadline, presenterPaid, presenterPaidOnTime } from './presenterPayment.js';
 
 /** Saves everything or nothing. */
 export async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
@@ -224,16 +225,9 @@ const isDecision = `(o.kind='abstract_reminder' OR o.kind='abstract_author' AND 
 /** Steps that the author hears of. */
 const authorEvents = "'submitted', 'resubmitted', 'accepted', 'returned', 'rejected', 'withdrawn'";
 
-/** The presenter of abstract `a` has a confirmed payment. */
-const paid = 'EXISTS (SELECT 1 FROM ispae_2027.paid_registrations p WHERE p.registration_id=a.registration_id)';
-/** Abstract `a` is accepted, its presenter is not paid, and there is still time. Uses the server's clock, like the dates of the portal. */
-const needsReminder = () => `(a.status LIKE 'Accepted%' AND NOT ${paid}
-  AND to_timestamp(${Date.now() / 1000}) <= coalesce(a.present_by, ${presenterDeadline()}))`;
-/** The date for everyone, from our own configuration. One that cannot be read is over. */
-const presenterDeadline = () => {
-  const time = Date.parse(presentBy(null));
-  return Number.isNaN(time) ? "'-infinity'::timestamptz" : `to_timestamp(${time / 1000})`;
-};
+/** Abstract `a` is accepted, its presenter has no on-time payment, and there is still time. */
+const needsReminder = () => `(a.status LIKE 'Accepted%' AND NOT ${presenterPaidOnTime}
+  AND to_timestamp(${Date.now() / 1000}) <= ${effectivePresenterDeadline})`;
 
 /** What an abstract or account email is about. For queries on `email_outbox o`. */
 const subject = `LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id
@@ -271,6 +265,8 @@ interface DueAbstract extends AbstractNews {
   resends: number;
   email: string;
   origin: string | null;
+  recipientActive: boolean;
+  recipientRole: string | null;
   /** Together with the kind and address, the same for every attempt and for nothing else. */
   about: string;
   upToDate: boolean;
@@ -288,8 +284,9 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
     // due_at is five minutes after the claim, until the email is due again.
     const busy = await client.query(`
       SELECT 1 FROM ispae_2027.email_outbox lane
-      WHERE lane.kind <> 'registration_received' AND lane.due_at - interval '5 minutes' > now() -
-          CASE lane.status WHEN 'sending' THEN interval '15 seconds' WHEN 'sent' THEN $1 * interval '1 millisecond' END
+      WHERE lane.kind <> 'registration_received'
+        AND ((lane.status='sending' AND lane.due_at - interval '5 minutes' > now() - interval '15 seconds')
+          OR (lane.status='sent' AND lane.sent_at > now() - $1 * interval '1 millisecond'))
         AND EXISTS (SELECT 1 FROM ispae_2027.email_outbox
           WHERE kind <> 'registration_received' AND status IN ('queued', 'sending') AND due_at <= now()) LIMIT 1`, [pauseMs]);
     if (busy.rowCount) return 'busy';
@@ -327,17 +324,21 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
     await client.query(`SELECT 1 FROM ispae_2027.abstracts WHERE id=(SELECT coalesce(o.abstract_id, h.abstract_id)
       FROM ispae_2027.email_outbox o LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id WHERE o.id=$1) FOR SHARE`, [id]);
     const details = await client.query<Omit<DueAbstract, 'maybeSent'>>(`
-      SELECT o.id, o.attempts, o.resends, o.kind, a.id AS number, h.event, h.status, coalesce(r.email, a.email) AS email, r.origin,
-        ${paid} AS paid, a.registration_id IS NOT NULL AS linked, a.present_by AS "presentBy",
+      SELECT o.id, o.attempts, o.resends, o.kind, a.id AS number, h.event, h.status, coalesce(r.email, a.email) AS email,
+        r.origin, r.active AS "recipientActive", r.role AS "recipientRole",
+        ${presenterPaidOnTime} AS paid, (${presenterPaid} AND NOT ${presenterPaidOnTime}) AS "paidLate",
+        a.registration_id IS NOT NULL AS linked, a.present_by AS "presentBy",
         coalesce(a.code_hash || ' ' || h.version, a.code_hash || ' reminder ' || o.remind_on, e.id || ' ' || extract(epoch FROM e.created_at)) AS about,
         ${upToDate()} AS "upToDate"
       FROM ispae_2027.email_outbox o ${subject} WHERE o.id=$1`, [id]);
-    if (!details.rows[0].upToDate) {
+    const current = details.rows[0].upToDate && currentStaffRecipient(details.rows[0].kind, details.rows[0].recipientActive,
+      details.rows[0].recipientRole, details.rows[0].origin, process.env.ISPAE_ORIGIN || '');
+    if (!current) {
       await client.query(`
         UPDATE ispae_2027.email_outbox SET status='dropped', last_error=NULL,
           first_attempt_at=CASE WHEN $2 THEN first_attempt_at END WHERE id=$1`, [id, maybeSent]);
     }
-    return { ...details.rows[0], maybeSent };
+    return { ...details.rows[0], upToDate: current, maybeSent };
   });
 }
 
@@ -360,6 +361,22 @@ async function setAsideUnclearAbstracts(pool: Pool) {
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 32);
 
+/** Staff notices stay on the origin to which the active staff account belongs. */
+export function currentStaffRecipient(kind: string, active: boolean, role: string | null, origin: string | null, site: string) {
+  if (!['abstract_faculty', 'abstract_coordinator', 'account_invited', 'account_enrolled'].includes(kind)) return true;
+  const roleMatches = kind === 'abstract_faculty' ? role === 'faculty'
+    : kind === 'abstract_coordinator' ? role === 'coordinator' : role === 'faculty' || role === 'coordinator';
+  return Boolean(site) && active && roleMatches && origin === site;
+}
+const isStaffNotice = (kind: string) => ['abstract_faculty', 'abstract_coordinator', 'account_invited', 'account_enrolled'].includes(kind);
+async function staffNoticeIsCurrent(pool: Pool, id: string, site: string) {
+  const result = await pool.query<{ kind: string; active: boolean; role: string | null; origin: string | null }>(`
+    SELECT o.kind, r.active, r.role, r.origin FROM ispae_2027.email_outbox o
+    LEFT JOIN ispae_2027.reviewers r ON r.id=o.reviewer_id WHERE o.id=$1`, [id]);
+  const recipient = result.rows[0];
+  return Boolean(recipient && currentStaffRecipient(recipient.kind, recipient.active, recipient.role, recipient.origin, site));
+}
+
 interface Ready {
   id: string;
   attempts: number;
@@ -367,6 +384,7 @@ interface Ready {
   to: string;
   message: EmailMessage;
   key: string;
+  staffNotice: boolean;
 }
 
 interface Run {
@@ -382,7 +400,7 @@ async function next(pool: Pool, settings: EmailSettings, { only, abstractsOnly, 
   const registration = abstractsOnly ? undefined : await claim(pool, only);
   if (registration) {
     return {
-      ...registration, to: registration.email,
+      ...registration, to: registration.email, staffNotice: false,
       message: registrationReceived(registration, settings.site, canReply),
       // Made from the reference, not the row number, which starts again if the table is recreated.
       key: 'ispae-2027-received-' + digest(registration.referenceCode),
@@ -391,9 +409,9 @@ async function next(pool: Pool, settings: EmailSettings, { only, abstractsOnly, 
   while (abstracts) {
     const due = await claimAbstract(pool, pauseMs);
     if (!due || due === 'busy') return due;
-    if (due.upToDate) { // If not, it has been set aside, and the next one is taken.
+    if (due.upToDate && currentStaffRecipient(due.kind, due.recipientActive, due.recipientRole, due.origin, process.env.ISPAE_ORIGIN || '')) { // If not, it has been set aside, and the next one is taken.
       return {
-        ...due, to: due.email,
+        ...due, to: due.email, staffNotice: isStaffNotice(due.kind),
         message: abstractEmail(due, settings.site, due.origin ?? settings.site, canReply),
         // A resend by a coordinator is meant to go out, so it gets a key of its own.
         key: 'ispae-2027-abstract-' + digest([due.about, due.kind, due.email, due.resends].join(' ')),
@@ -431,11 +449,19 @@ export async function deliver(pool: Pool, settings: EmailSettings, {
       await wait(50 + pauseMs / 4);
       continue;
     }
+    if (email.staffNotice && !await staffNoticeIsCurrent(pool, email.id, process.env.ISPAE_ORIGIN || '')) {
+      await pool.query("UPDATE ispae_2027.email_outbox SET status='dropped', last_error=NULL WHERE id=$1", [email.id]);
+      continue;
+    }
     let outcome = await send(settings, email.to, email.message, email.key);
     let maybeSent = email.maybeSent;
     if (outcome.result === 'unclear' || (outcome.result === 'refused' && outcome.reason.endsWith('rate_limit_exceeded'))) {
       if (outcome.result === 'unclear') maybeSent = true;
       await wait(pauseMs);
+      if (email.staffNotice && !await staffNoticeIsCurrent(pool, email.id, process.env.ISPAE_ORIGIN || '')) {
+        await pool.query("UPDATE ispae_2027.email_outbox SET status='dropped', last_error=NULL WHERE id=$1", [email.id]);
+        continue;
+      }
       outcome = await send(settings, email.to, email.message, email.key);
     }
 

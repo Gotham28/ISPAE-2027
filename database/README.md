@@ -44,7 +44,7 @@ npm run reviewer -- list
 
 The command needs `abstract-workflow.sql`. Before that it changes nothing and says so. Every command first prints the database host and name, and the website address it works for. Check both. `list` shows all accounts and flags active ones of another address.
 
-`invite` prints a single-use code, valid for 7 days. Send it privately and check who receives it: whoever has the code can enrol. Run the command again to replace an unused code. `revoke` ends the passkey, invitation and sessions of any account at once and keeps the name in the history. It also lists unused invitations that this person made: they know those codes, so invite these people again. To replace a lost device, revoke and invite again. Inviting an old email address under another name also changes the name shown in the history, so use a new address for a new person. One email address has one role.
+`invite` prints a single-use code, valid for 7 days. Send it privately and check who receives it since whoever has the code can enrol. Run the command again to replace an unused code. `revoke` ends the passkey, invitation and sessions of the account and keeps the name in the history. It also revokes any unused faculty invitation last issued by that coordinator and lists the faculty to invite again. Enrolled faculty and replacement invitations from other coordinators remain active. To replace a lost device, revoke and invite again. Inviting an old email address under another name also changes the name shown in the history, so use a new address for a new person. One email address has one role.
 
 ## Faculty
 
@@ -79,25 +79,28 @@ A rejection needs remarks and is final for the author. A coordinator can reopen 
 
 ## Presenters
 
-The presenter of an accepted abstract must be registered and paid. The author confirms them under **Check status**, with the reference and email of the presenter's registration, which may be a co-author's. This can be changed until the deadline. One registration may present more than one abstract. The author's contact email never changes because of it.
+The presenter of an accepted abstract must be registered and paid by its deadline in India. Under **Check status**, the submitting author can confirm their own registration when it uses the abstract contact email. For a co-author, or for a registration made under another email, the submitting author creates a private link. The presenter enters their own registration reference and email on the confirmation page. Only the presenter status is shown to the submitting author. One registration may present more than one abstract.
+
+Each link is single-use and works only for the version of the accepted abstract that issued it, up to its effective deadline. Creating a new link replaces the earlier link. The stored values are a hash and abstract version. The link cannot open the submission or recover the tracking code. Apply the updated `abstract-workflow.sql` before using this release. The added nullable columns and index work with existing abstracts and linked registrations. The earlier release can run with the columns present. If the link schema must be withdrawn, coordinate reverting the application before running `presenter-confirmation-rollback.sql`. The rollback removes outstanding links and keeps existing presenter registrations, history and payment records. To recover, rerun the workflow upgrade and issue new links.
 
 | Presenter status | Meaning |
 |---|---|
 | Not registered | No registration linked |
 | Registered, unpaid | Linked, but not listed in `ispae_2027.paid_registrations` |
-| Paid | Linked and listed |
+| Paid | Payment timestamp is on or before the effective deadline |
+| Paid after deadline | Payment timestamp is after the effective deadline |
 
 The status is worked out each time it is read, never stored. **Nothing fills `paid_registrations` yet** (registration, time, source). The payment work must add a row when a payment is confirmed and remove it if the payment is returned. Until then no presenter can be “Paid”, and every accepted abstract gets reminders.
 
-After the deadline nothing happens by itself. Under **Presenter not paid**, coordinators can give one abstract a later date, before the meeting, or withdraw it with a reason. Withdrawing works from any status and takes the abstract off the faculty list; the author is emailed without the reason. **Restore** gives back the earlier status and faculty member, and does not email the author about it. A decision email that had not gone out before the withdrawal still goes. Restoring ignores the limit of two abstracts. Faculty never see registration, payment or presenter status. The version number they get leaves out steps about the presenter, so it can be lower than the one in the history.
+After the deadline nothing happens by itself. Under **Presenter payment review**, coordinators can see accepted abstracts with a late, missing or unpaid presenter registration. A coordinator can give an abstract a later date before the meeting or withdraw it with a reason. An extension that covers the payment timestamp changes the presenter status to **Paid**. Withdrawing works from any status and takes the abstract off the faculty list. The author is emailed without the reason. **Restore** gives back the earlier status and faculty member, and does not email the author about it. A decision email that had not gone out before the withdrawal still goes. Restoring ignores the limit of two abstracts. Faculty never see registration, payment or presenter status. The version number they get leaves out steps about the presenter, so it can be lower than the one in the history.
 
 ## Limits
 
 | Limit | Value | Setting |
 |---|---|---|
-| Abstracts for one email address | 2 | `ABSTRACTS_PER_AUTHOR` in `src/config/event.ts`. `name+1@` and `na.me@` count as `name@`. Rejected ones count; `REJECTED_ABSTRACTS_COUNT` changes that. Withdrawn ones do not |
+| Abstracts for one email address | 2 | `ABSTRACTS_PER_AUTHOR` in `src/config/event.ts`. Consumer Gmail dot and tag variants on `gmail.com` and `googlemail.com` share a limit. Rejected ones count unless `REJECTED_ABSTRACTS_COUNT` is false. Withdrawn ones do not |
 | Attempts to submit in an hour from one connection | 20 | `HOURLY_ABSTRACTS` in `api/abstracts.ts` |
-| Attempts to confirm a presenter in an hour from one connection | 20 | `HOURLY_PRESENTERS` in `api/abstracts.ts` |
+| Attempts to issue a presenter link or confirm a presenter in an hour from one connection | 20 | `HOURLY_PRESENTERS` in `api/abstracts.ts` |
 | Sign-in attempts in an hour from one connection | 60 | `HOURLY_SIGN_INS` in `reviewerAuth.ts` |
 
 A hospital or conference network can count as one connection. The connection address itself is not stored.
@@ -108,7 +111,7 @@ Keep request bodies, cookies and invitation command output out of logs. Invitati
 
 Emails go out through Resend. A registration adds its "registration received" email to a queue in the same transaction, then the server tries to send it. Two daily runs (`vercel.json`, `/api/cron/emails`) send whatever is still waiting.
 
-One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times: `name+1@` and `na.me@` count as `name@`. Change both limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration: 20 lookups per connection and 10 per email address in a clock hour. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to a reference entered for an abstract or its presenter. Lookup, new abstracts, confirming a presenter and reviewer sign-in need the `form_use` table.
+One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times. Consumer Gmail dot and tag variants on `gmail.com` and `googlemail.com` share this quota and the per-mailbox lookup quota. Other domains retain dots and plus tags. Change the limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration with its exact email and reference, with 20 lookups per connection and 10 per mailbox in a clock hour. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to a reference entered for an abstract or its presenter. Lookup, new abstracts, presenter links and confirmation, and reviewer sign-in need the `form_use` table.
 
 ## Set up
 
@@ -166,4 +169,4 @@ Emails tried in an earlier run are sent after all others, so bad addresses do no
 
 ## Tests
 
-Set `TEST_DATABASE_URL` to an empty throwaway database on your own computer, with `test` in its name, to run the queue and abstract tests. The queue tests empty its tables; the abstract tests make and remove a database of their own, so the database user must be allowed to create one. Without it they are skipped.
+Set `TEST_DATABASE_URL` to an empty throwaway database on your own computer, with `test` in its name, to run the queue and abstract tests. Use a PostgreSQL URL on localhost or 127.0.0.1 without options or a fragment. Each suite creates and removes its own database, so the test role needs permission to create databases. Running Vitest alone without this variable skips those suites.

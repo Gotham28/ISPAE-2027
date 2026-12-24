@@ -37,7 +37,7 @@ export const maxDocumentBytes = 2 * 1024 * 1024;
 export const OVERDUE_DAYS = 14;
 
 /** Worked out from the presenter's registration and its payment each time it is read. Never stored, and never sent to faculty. */
-export type PresenterStatus = 'Not registered' | 'Registered, unpaid' | 'Paid';
+export type PresenterStatus = 'Not registered' | 'Registered, unpaid' | 'Paid after deadline' | 'Paid';
 
 /**
  * What faculty may see. No author, institution, email or attachment, and nothing about a presenter: `version` leaves out

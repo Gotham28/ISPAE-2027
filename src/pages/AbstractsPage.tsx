@@ -357,13 +357,64 @@ function SubmissionForm({ available, revision, onSaved }: {
   );
 }
 
-/** For an accepted abstract: whether its presenter is registered and paid, and the form that names them. */
+function PresenterCredentials({ busy, email }: { busy: boolean; email?: string }) {
+  return (
+    <div className="desk-pair">
+      <div className="form-field">
+        <label htmlFor="presenter-reference">Your registration reference</label>
+        <input id="presenter-reference" name="reference" maxLength={64} autoComplete="off" spellCheck={false} placeholder="ISPAE27-…" required disabled={busy} />
+      </div>
+      <div className="form-field">
+        <label htmlFor="presenter-email">Your registered email</label>
+        <input id="presenter-email" name="email" type="email" maxLength={254} autoComplete="off" required disabled={busy} readOnly={email !== undefined} defaultValue={email} />
+      </div>
+    </div>
+  );
+}
+
+export function PresenterConfirmationPage() {
+  const [invite] = useState(() => window.location.hash.slice(1));
+  const [confirmed, setConfirmed] = useState(false);
+  const { busy, error, run } = useRequest();
+  const valid = /^[A-Za-z0-9_-]{32}$/.test(invite);
+
+  function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    void run(async () => {
+      await request('presenter-confirm', { invite, reference: fields.get('reference'), email: fields.get('email') });
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+      setConfirmed(true);
+    });
+  }
+
+  return (
+    <section className="tana-shell tana-section">
+      <div className="reg-form-card">
+        <h1 className="section-h2">Confirm your presenter registration</h1>
+        {!abstractPortalOpen() ? <p>The abstract service is currently closed.</p>
+          : confirmed ? <p role="status">Your registration is linked to the abstract. The submitting author can check its presenter status.</p>
+            : !valid ? <p role="alert">Open the full confirmation link from the submitting author.</p>
+              : <form onSubmit={confirm} aria-busy={busy}>
+                <p>Use this form if you are the author who will present. Enter your own registration details. The submitting author can see the presenter status.</p>
+                <PresenterCredentials busy={busy} />
+                <button className="btn-lime" disabled={busy}>{busy ? 'Saving…' : 'Confirm my registration'}</button>
+              </form>}
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </section>
+  );
+}
+
+/** For an accepted abstract: payment status and ways to confirm who will present. */
 function Presenter({ entry, code, onChange }: { entry: Submission; code: string; onChange: (entry: Submission) => void }) {
   const [notice, setNotice] = useState('');
+  const [issued, setIssued] = useState<{ link: string; version: number }>();
   const { busy, error, run } = useRequest();
   const date = indianDate(presentBy(entry.present_by));
   const over = presenterDateOver(entry.present_by);
   const linked = entry.presenter_status !== 'Not registered';
+  const link = issued?.version === entry.version ? issued.link : '';
 
   function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -372,52 +423,65 @@ function Presenter({ entry, code, onChange }: { entry: Submission; code: string;
       setNotice('');
       try {
         onChange(await request<Submission>('presenter', {
-          code, version: entry.version, reference: fields.get('presenter-reference'), email: fields.get('presenter-email'),
+          code, version: entry.version, reference: fields.get('reference'), email: fields.get('email'),
         }));
       } catch (problem) {
         // Show what the abstract has become.
         if (problem instanceof OutOfDate) onChange(await request<Submission>('status', { code }).catch(() => entry));
         throw problem;
       }
+      setIssued(undefined);
       setNotice('Presenter confirmed.');
     });
   }
 
-  const form = (
-    <form key={entry.version} onSubmit={confirm} aria-busy={busy}>
-      <p className="abs-contact">Enter the reference and email of the presenter’s registration. The presenter must be one of the authors. Your own contact email stays the same.</p>
-      <div className="desk-pair">
-        <div className="form-field">
-          <label htmlFor="presenter-reference">Presenter’s registration reference</label>
-          <input id="presenter-reference" name="presenter-reference" maxLength={64} autoComplete="off" spellCheck={false} placeholder="ISPAE27-…" required disabled={busy} />
-        </div>
-        <div className="form-field">
-          <label htmlFor="presenter-email">Presenter’s registered email</label>
-          <input id="presenter-email" name="presenter-email" type="email" maxLength={254} autoComplete="off" required disabled={busy} />
-        </div>
-      </div>
-      <button className="btn-lime" disabled={busy}>{busy ? 'Saving…' : 'Confirm presenter'}</button>
-    </form>
-  );
+  function makeLink() {
+    void run(async () => {
+      setNotice('');
+      try {
+        const result = await request<{ invite: string }>('presenter-invite', { code, version: entry.version });
+        setIssued({ link: new URL('/abstracts/presenter#' + result.invite, window.location.origin).href, version: entry.version });
+      } catch (problem) {
+        if (problem instanceof OutOfDate) onChange(await request<Submission>('status', { code }).catch(() => entry));
+        throw problem;
+      }
+    });
+  }
 
   return (
     <section className="abs-presenter" aria-labelledby="presenter-title">
       <h3 id="presenter-title">Presenter</h3>
       <span className="pill-badge">{entry.presenter_status}</span>
       <p>
-        {entry.presenter_status === 'Paid' ? 'The presenter is registered and the payment is confirmed. Nothing more is needed.'
+        {entry.presenter_status === 'Paid' ? 'The presenter is registered and paid by the deadline.'
+          : entry.presenter_status === 'Paid after deadline' ? `The presenter paid after the ${date} deadline. Please write to the secretariat for review.`
           : over ? `The presenter had to be registered and paid by ${date}. That date has passed, so please write to the secretariat.`
             : linked ? `The presenter is registered, but the payment is not confirmed yet. It must be confirmed by ${date}.`
               : `To present this abstract, the presenter must be registered and paid by ${date}. The presenter can be you or a co-author. Once they are registered, confirm them here. You can do this before the payment is confirmed.`}
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {!over && (linked ? (
+      {!over && <>
         <details key={entry.version}>
-          <summary>Change the presenter</summary>
-          {form}
+          <summary>I will present</summary>
+          <form onSubmit={confirm} aria-busy={busy}>
+            <p className="abs-contact">Confirm your own registration if you registered with the email on this submission. If you registered with another email, use the confirmation link below.</p>
+            <PresenterCredentials busy={busy} email={entry.email} />
+            <button className="btn-lime" disabled={busy}>{busy ? 'Saving…' : 'Confirm my registration'}</button>
+          </form>
         </details>
-      ) : form)}
+        <details>
+          <summary>Use a presenter confirmation link</summary>
+          <p className="abs-contact">Use the link yourself if you registered with another email, or share it privately with a co-author who will present. The presenter enters their own registration details.</p>
+          <button type="button" className="btn-outline" disabled={busy} onClick={makeLink}>
+            {link ? 'Replace confirmation link' : 'Create confirmation link'}
+          </button>
+          {link && <div className="form-field">
+            <label htmlFor="presenter-link">Presenter confirmation link</label>
+            <input id="presenter-link" readOnly value={link} onFocus={e => e.currentTarget.select()} />
+          </div>}
+        </details>
+      </>}
     </section>
   );
 }
@@ -500,7 +564,9 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           <div className="subpage-hero-grid">
             <PageMascot pose="laptop" />
             <h1>Abstract Guidelines</h1>
-            <p role="status">Submissions are currently closed. The submission period runs from {ABSTRACT_GUIDELINES.opens} to {ABSTRACT_GUIDELINES.deadline}. You do not need to register to submit. The presenter of an accepted abstract must be registered and paid by {ABSTRACT_GUIDELINES.presenterRegistration}.</p>
+            <p role="status">{ABSTRACT_GUIDELINES.draft
+              ? 'Submissions are currently closed. The Scientific Committee has not confirmed submission dates or eligibility requirements yet.'
+              : `Submissions are currently closed. The submission period runs from ${ABSTRACT_GUIDELINES.opens} to ${ABSTRACT_GUIDELINES.deadline}. You do not need to register to submit. The presenter of an accepted abstract must be registered and paid by ${ABSTRACT_GUIDELINES.presenterRegistration}.`}</p>
             <button type="button" className="btn-outline" style={{ marginTop: 18 }}
               onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: smooth() })}>
               View abstract categories <ArrowDown size={16} />
@@ -609,7 +675,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           ) : service.available && !service.submissions ? (
             <div className="reg-form-card" role="status">
               <h2 className="section-h2">{closedMessage(service.window ?? 'open').replace(/\.$/, '')}</h2>
-              <p>{service.window === 'early' ? `You do not need to register before you submit. If your abstract is accepted, its presenter must be registered and paid by ${g.presenterRegistration}.` : 'If you have already submitted, choose Check status to see the decision or send a revision.'}</p>
+              <p>{service.window === 'early' && !g.draft ? `You do not need to register before you submit. If your abstract is accepted, its presenter must be registered and paid by ${g.presenterRegistration}.` : g.draft ? 'Submission dates and eligibility requirements are pending Scientific Committee approval. Check this page for updates.' : 'If you have already submitted, choose Check status to see the decision or send a revision.'}</p>
             </div>
           ) : (
             <SubmissionForm available={service.available} onSaved={saved} />

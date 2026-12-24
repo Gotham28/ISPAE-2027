@@ -52,7 +52,7 @@ try {
     }
   } else if (action === 'revoke') {
     // Deactivate, never delete: the history keeps the person's name.
-    let open = [];
+    let revoked = [];
     const result = await db.query(`
       UPDATE ispae_2027.reviewers
       SET active=false, credential_id=NULL, public_key=NULL, counter=0, invite_hash=NULL, invite_until=NULL
@@ -61,15 +61,27 @@ try {
       // A statement of its own, so that it also sees a sign-in that the update had to wait for.
       await endSessions(result.rows[0].id);
       await log(result.rows[0].id, 'deactivated');
-      open = (await db.query(`
-        SELECT DISTINCT r.email FROM ispae_2027.account_events e JOIN ispae_2027.reviewers r ON r.id=e.reviewer_id
-        WHERE e.actor_id=$1 AND e.event='invited' AND r.active AND r.invite_until > now()
-          AND NOT EXISTS (SELECT 1 FROM ispae_2027.account_events newer WHERE newer.reviewer_id=r.id AND newer.event='invited' AND newer.id > e.id)
-        ORDER BY 1`, [result.rows[0].id])).rows;
+      // Lock candidate accounts before checking the latest invitation in a fresh snapshot. A replacement
+      // from another coordinator may have committed while waiting for one of these account locks.
+      const candidates = await db.query(`
+        SELECT r.id FROM ispae_2027.reviewers r
+        WHERE r.origin=$2 AND r.role='faculty' AND r.active AND r.invite_hash IS NOT NULL AND r.credential_id IS NULL
+          AND EXISTS (SELECT 1 FROM ispae_2027.account_events e WHERE e.reviewer_id=r.id AND e.event='invited' AND e.actor_id=$1)
+        ORDER BY r.id FOR UPDATE`, [result.rows[0].id, origin]);
+      revoked = (await db.query(`
+        UPDATE ispae_2027.reviewers r SET active=false, invite_hash=NULL, invite_until=NULL
+        WHERE r.id=ANY($2::int[]) AND (
+          SELECT e.actor_id FROM ispae_2027.account_events e
+          WHERE e.reviewer_id=r.id AND e.event='invited' ORDER BY e.id DESC LIMIT 1
+        )=$1 RETURNING r.id, r.email`, [result.rows[0].id, candidates.rows.map(row => row.id)])).rows;
+      for (const invitation of revoked) {
+        await endSessions(invitation.id);
+        await log(invitation.id, 'deactivated');
+      }
     }
     await db.query('COMMIT');
     console.log(result.rowCount ? 'Access, passkey, invitation and sessions ended.' : 'No active account with this email.');
-    if (open.length) console.log('Unused invitations this person made. They know the codes, so invite these people again for new ones:', open.map(row => row.email).join(', '));
+    if (revoked.length) console.log('Unused faculty invitations revoked. Invite these people again:', revoked.map(row => row.email).sort().join(', '));
   } else {
     const people = await db.query(`
       SELECT origin AS website, role, name, email, CASE WHEN NOT active THEN 'deactivated' WHEN credential_id IS NOT NULL THEN 'passkey'

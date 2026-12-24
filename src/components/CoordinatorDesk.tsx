@@ -21,7 +21,7 @@ const views: { label: string; shows: (row: CoordinatorRow) => boolean }[] = [
   { label: 'Overdue', shows: row => daysWaiting(row) >= OVERDUE_DAYS },
   { label: 'Returned', shows: row => row.status === 'Returned' },
   { label: 'Accepted', shows: row => isAccepted(row.status) },
-  { label: 'Presenter not paid', shows: unpaid },
+  { label: 'Presenter payment review', shows: unpaid },
   { label: 'Rejected', shows: row => row.status === 'Rejected' },
   { label: 'Withdrawn', shows: row => row.status === 'Withdrawn' },
   { label: 'All', shows: () => true },

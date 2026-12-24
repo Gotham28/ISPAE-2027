@@ -10,13 +10,12 @@ export function PetPage() {
             <PageMascot pose="present" />
             <h1>Pediatric Endocrinology Training</h1>
             <div style={{ marginTop: '12px' }}>
-              <span className="pill-badge">{EVENT_2027.petDates} · {EVENT_2027.petVenue}</span>
+              <span className="pill-badge">PET School · Three-day residential programme</span>
             </div>
           </div>
           <div>
             <p>
-              The residential PET programme takes place at <strong>{EVENT_2027.petVenue}</strong>{' '}
-              from <strong>{EVENT_2027.petDates}</strong>. Programme details will be announced.
+              ISPAE organises this training programme. {EVENT_2027.petDetails}
             </p>
           </div>
         </div>

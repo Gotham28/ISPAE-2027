@@ -10,12 +10,12 @@ interface AboutPageProps {
 const MESSAGES: Record<string, string[]> = {
   'Organising Chairperson': [
     'Dear Colleagues and Friends,',
-    'It is a privilege to welcome you to the 10th ISPAE Biennial Meeting 2027 in Thiruvananthapuram, Keralam, from 15–17 October 2027 at Hotel Udayasamudra, Kovalam, preceded by the residential PET Programme from 12–15 October 2027 at Poovar Island Resort.',
+    'It is a privilege to welcome you to the 10th ISPAE Biennial Meeting 2027 in Thiruvananthapuram, Keralam, from 15–17 October 2027 at Hotel Udayasamudra, Kovalam. ISPAE will announce the dates and venue for the three-day residential PET School separately.',
     'Hosted by KAPE and IAP TVM, this meeting brings together clinicians, educators, and researchers around a shared purpose: sharing knowledge and caring for young lives. We look forward to three days of rich scientific exchange, practical learning, and warm Keralam hospitality along the coast of Kovalam.',
   ],
   'Organising Secretary': [
     'Dear Delegates,',
-    'On behalf of the organising team, I warmly invite you to join us in Thiruvananthapuram for the 10th ISPAE Biennial Meeting 2027. Together with the PET Programme at Poovar Island Resort, the meeting is being planned to offer engaging academic sessions, case-based discussions, and meaningful opportunities to connect with colleagues from across India and abroad.',
+    'On behalf of the organising team, I warmly invite you to join us in Thiruvananthapuram for the 10th ISPAE Biennial Meeting 2027. The meeting is being planned to offer engaging academic sessions, case-based discussions, and meaningful opportunities to connect with colleagues from across India and abroad.',
     'We are working carefully to ensure a memorable and well-organised conference experience—both inside the lecture halls and amidst the coastal heritage of Kovalam and Poovar. We look forward to welcoming you to Keralam in October 2027.',
   ],
 };
