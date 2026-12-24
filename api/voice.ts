@@ -1,14 +1,24 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { EVENT_FACTS, EVENT_GATES } from '../src/config/event.js';
-import { acceptsNewAbstracts } from '../src/data/abstracts.js';
+import { acceptsNewAbstracts, submissionWindow } from '../src/data/abstracts.js';
 import { SECRETARIAT_CONTACT } from '../src/data/conference.js';
 import { ABSTRACT_GUIDELINES } from '../src/data/landing.js';
 
-const instructions = `You are Unni, the AI guide for the 10th ISPAE Biennial Meeting 2027, Indian Society for Pediatric and Adolescent Endocrinology. Answer briefly and warmly in the visitor's language, including Malayalam or English. Only assist with this conference.
+const today = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'Asia/Kolkata' });
+function abstractStatus(now: number) {
+  if (acceptsNewAbstracts(now)) return 'are open now';
+  const dates = submissionWindow(now);
+  if (dates === 'early') return `have not opened yet. They open on ${ABSTRACT_GUIDELINES.opens}`;
+  return dates === 'over' ? 'have ended' : 'are not being accepted at the moment';
+}
+
+// Built for every request, because a running server can outlive the day it started on.
+const instructionsFor = (now: number) => `You are Unni, the AI guide for the 10th ISPAE Biennial Meeting 2027, Indian Society for Pediatric and Adolescent Endocrinology. Answer briefly and warmly in the visitor's language, including Malayalam or English. Only assist with this conference. Write plain text without Markdown, asterisks or headings.
+Today is ${today.format(now)} in India. Use it to tell past dates from future ones.
 Meeting: ${EVENT_FACTS.meetingDates}, ${EVENT_FACTS.venueFull}. Hosted by ${EVENT_FACTS.hosts}.
 Pediatric Endocrinology Training: ${EVENT_FACTS.petDates}, Poovar Island Resort, Poovar.
 Venue & Travel has both maps, nearby stays and sightseeing. My plan saves dates and places on the visitor's browser. Programme, PET, Workshops, Faculty, Abstracts and Registration have details.
-Registration is ${EVENT_GATES.registrationOpen ? 'open' : 'closed for new registrations, lookup is available'}. Abstract submissions are ${acceptsNewAbstracts() ? 'open' : 'closed'}.
+Registration is ${EVENT_GATES.registrationOpen ? 'open' : 'closed for new registrations, lookup is available'}. Abstract submissions ${abstractStatus(now)}.
 Abstract guidelines are ${ABSTRACT_GUIDELINES.draft ? 'draft only, pending approval' : 'published'}. Categories: ${ABSTRACT_GUIDELINES.categories.map(x => x.title).join(' and ')}. Draft structure: ${ABSTRACT_GUIDELINES.structure.map(x => x.heading).join(', ')}. Draft word limit: ${ABSTRACT_GUIDELINES.wordLimit}.
 Abstracts: online only from ${ABSTRACT_GUIDELINES.opens} through ${ABSTRACT_GUIDELINES.deadline}. No late submissions. Selection notification by ${ABSTRACT_GUIDELINES.selection}. Presenter registration deadline: ${ABSTRACT_GUIDELINES.presenterRegistration}. Only paid delegates may submit, up to two abstracts per registration. For withdrawals email ${ABSTRACT_GUIDELINES.withdrawalEmail}.
 Organising Secretary: ${SECRETARIAT_CONTACT.secretary}, ${SECRETARIAT_CONTACT.address}.
@@ -27,6 +37,7 @@ function allowed(ip: string, limit: number) {
 
 export default async function voice(req: IncomingMessage & { body?: unknown }, res: ServerResponse) {
   res.setHeader('Cache-Control', 'no-store');
+  const instructions = instructionsFor(Date.now());
   const fail = (code: number) => {
     res.statusCode = code;
     res.end();
@@ -61,7 +72,8 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
           method: 'POST',
           headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: 'gpt-4.1-mini', store: false, instructions, max_output_tokens: 400,
+            // Reasoning tokens count towards max_output_tokens, so leaving it on could cut answers short.
+            model: 'gpt-6-luna', reasoning: { effort: 'none' }, store: false, instructions, max_output_tokens: 400,
             input: messages.map(({ role, content }) => ({ role, content })),
           }),
           signal: AbortSignal.timeout(16000),
@@ -84,7 +96,7 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
   form.set('sdp', offer);
   form.set('session', JSON.stringify({
     type: 'realtime', model: 'gpt-realtime-2.1', instructions, max_output_tokens: 500,
-    audio: { input: { transcription: { model: 'gpt-4o-mini-transcribe' }, turn_detection: { type: 'server_vad', interrupt_response: true } },
+    audio: { input: { transcription: { model: 'gpt-transcribe' }, turn_detection: { type: 'server_vad', interrupt_response: true } },
       output: { voice: 'marin' } },
   }));
   try {

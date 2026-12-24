@@ -1,15 +1,21 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import voice from '../api/voice.js';
+import { EVENT_GATES } from '../src/config/event.js';
 
+const switches = { ...EVENT_GATES };
 afterEach(() => {
+  Object.assign(EVENT_GATES, switches);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
+// A new address each time, so the per-visitor limit never carries over from one test to the next.
+let visitor = 0;
 async function request(origin = 'https://example.org', body: unknown = { sdp: 'v=0\r\nm=audio' }) {
   const req = {
-    method: 'POST', socket: { remoteAddress: '127.0.0.1' },
+    method: 'POST', socket: { remoteAddress: '10.0.0.' + ++visitor },
     headers: { host: 'example.org', origin, 'content-type': 'application/json' },
     body,
   } as unknown as IncomingMessage;
@@ -35,10 +41,34 @@ it('keeps the secret in the upstream header and suppresses provider errors', asy
   const ok = await request();
   expect(send.mock.calls[0][1].headers.Authorization).toBe('Bearer test-only-token');
   expect(send.mock.calls[0][1].body.get('session')).not.toContain('test-only-token');
+  expect(JSON.parse(send.mock.calls[0][1].body.get('session')).audio.input).toMatchObject({
+    transcription: { model: 'gpt-transcribe' }, turn_detection: { type: 'server_vad' },
+  });
   expect(ok.end).toHaveBeenCalledWith('v=0 answer');
   const failed = await request();
   expect(failed.statusCode).toBe(502);
   expect(failed.end).toHaveBeenCalledWith();
+});
+
+it.each([
+  ['2026-12-24T12:00:00+05:30', false, 'Thursday 24 December 2026', 'have not opened yet. They open on 1 March 2027.'],
+  ['2027-02-28T23:59:59+05:30', true, 'Sunday 28 February 2027', 'have not opened yet. They open on 1 March 2027.'],
+  ['2027-03-01T00:00:00+05:30', true, 'Monday 1 March 2027', 'are open now.'],
+  // Still 14 August in UTC.
+  ['2027-08-15T01:00:00+05:30', true, 'Sunday 15 August 2027', 'are open now.'],
+  ['2027-08-15T01:00:00+05:30', false, 'Sunday 15 August 2027', 'are not being accepted at the moment.'],
+  ['2027-08-16T00:00:00+05:30', true, 'Monday 16 August 2027', 'have ended.'],
+])('tells Unni the date in India and the submission status at %s, switched on: %s', async (now, on, day, status) => {
+  Object.assign(EVENT_GATES, { abstractPortalOpen: on, abstractSubmissionsOpen: on });
+  vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
+  vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+  const send = vi.fn().mockResolvedValue(new Response('{"output":[]}'));
+  vi.stubGlobal('fetch', send);
+  await request(undefined, { messages: [{ role: 'user', content: 'Can I submit?' }] });
+  const { instructions } = JSON.parse(send.mock.calls[0][1].body);
+  expect(instructions.replaceAll(',', '')).toContain(`Today is ${day} in India`);
+  expect(instructions).toContain(`Abstract submissions ${status}`);
+  expect(instructions).toContain('without Markdown');
 });
 
 it('handles typed questions without SDP and rejects privileged roles', async () => {
@@ -52,6 +82,8 @@ it('handles typed questions without SDP and rejects privileged roles', async () 
   expect(bad.statusCode).toBe(400);
   expect(send).not.toHaveBeenCalled();
   const ok = await request(undefined, { messages });
-  expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({ input: messages, store: false });
+  expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({
+    model: 'gpt-6-luna', reasoning: { effort: 'none' }, input: messages, store: false,
+  });
   expect(ok.end).toHaveBeenCalledWith(JSON.stringify({ reply: 'Kovalam' }));
 });
