@@ -166,14 +166,20 @@
   background: var(--foreground);
   color: var(--ks-cream);
 }
-.abs-milestones { width: 100%; margin-bottom: 18px; border-collapse: collapse; text-align: left; line-height: 1.45; }
-.abs-milestones caption { text-align: left; color: var(--foreground); font: 600 25px/1.2 var(--font-display); margin-bottom: 12px; }
+.abs-milestones { width: 100%; margin-top: 30px; scroll-margin-top: 125px; border-collapse: collapse; text-align: left; line-height: 1.45; }
+.abs-milestones caption { padding: 14px 10px; background: var(--foreground); color: var(--ks-cream); font: 600 clamp(21px, 2vw, 26px)/1.2 var(--font-display); border-radius: 14px 14px 0 0; }
 .abs-milestones th, .abs-milestones td { padding: 12px clamp(6px, 1.5vw, 18px); }
 .abs-milestones tr:nth-child(odd) { background: #dca53b1a; }
 .abs-milestones td { text-align: right; color: var(--coral); font-weight: 600; text-wrap: balance; }
 .abs-criteria { list-style: disc; margin: 14px 0 22px; padding-left: 24px; line-height: 1.8; }
 .abs-criteria li::marker { color: var(--coral); }
 .abs-withdraw { color: var(--coral); text-decoration: underline; overflow-wrap: anywhere; }
+.abs-secretary { display: grid; justify-items: start; gap: 6px; padding: 20px; border-radius: 14px; background: var(--surface); font-style: normal; line-height: 1.5; }
+.abs-rules + .abs-withdraw, .abs-secretary { margin-top: 14px; }
+.abs-sec:has(.abs-milestones) { padding-bottom: 0; }
+@media (max-width: 980px) {
+  body:has(.abstract-portal:focus) :is(.unni-launch, .plan-launch) { visibility: hidden; }
+}
 .abs-limit {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -191,18 +197,15 @@
 
 /* ---------- Ready to submit ---------- */
 .abs-ready {
-  margin-top: 40px;
-  padding: clamp(32px, 4vw, 52px) clamp(20px, 4vw, 48px);
-  border-radius: 20px;
+  padding: clamp(14px, 2vw, 24px);
+  border-radius: 0 0 14px 14px;
   text-align: center;
   color: var(--ks-cream);
   background: radial-gradient(ellipse 80% 100% at 50% 0%, var(--abs-hero-glow), var(--foreground) 75%);
 }
-.abs-ready .ks-kasavu { margin: 0 auto 18px; color: var(--ks-gold); }
-.abs-ready h2 { font-size: clamp(34px, 3.6vw, 52px); color: var(--ks-cream); }
-.abs-ready p { max-width: 60ch; margin: 12px auto 0; opacity: 0.88; line-height: 1.55; }
-.abs-ready strong { color: var(--ks-gold-bright); }
-.abs-ready-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 26px; }
+.abs-ready p { max-width: 60ch; margin: 12px auto 0; font-size: 15px; line-height: 1.45; }
+.abs-ready-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.abs-ready-actions > :is(button, a) { justify-content: center; padding: 12px 16px; line-height: 1.25; text-wrap: balance; }
 .abs-ghost {
   display: inline-flex; align-items: center; gap: 8px; min-height: 50px; padding: 14px 22px; border-radius: 9px;
   border: 1px solid var(--abs-cream-line); color: var(--ks-cream); font-weight: 600; font-size: 16px;
@@ -213,7 +216,8 @@
 .abs-ghost:focus-visible { outline: 3px solid var(--ks-gold-bright); outline-offset: 3px; }
 
 /* ---------- Portal ---------- */
-.abstract-portal { scroll-margin-top: 90px; }
+.abstract-portal { scroll-margin-top: 114px; }
+.abstract-portal textarea[aria-invalid="true"] + small { color: var(--coral); font-weight: 600; }
 .abs-portal-head { margin-bottom: 26px; }
 .abstract-portal .selection-content[hidden] { display: none; }
 .desk-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -261,6 +265,12 @@
 }
 @media (max-width: 760px) {
   .abs-dates, .abs-pair, .abs-structure { grid-template-columns: minmax(0, 1fr); }
+  .abs-ready-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .abs-ready-actions > :is(button, a) { white-space: normal; padding: 10px 6px; font-size: 15px; gap: 4px; }
+  .abs-ready-actions a[download] { grid-column: 1 / -1; justify-self: center; padding-inline: 14px; }
+  .abs-ready-actions :is(button, a:not([download])) svg { display: none; }
+  .abs-milestones { font-size: 15px; }
+  .abs-milestones th { width: 52%; }
   .abs-dates { gap: 12px; }
   .abs-limit { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .abs-num { font-size: 36px; }

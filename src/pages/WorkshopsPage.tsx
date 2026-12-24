@@ -12,7 +12,7 @@ export function WorkshopsPage(_props: WorkshopsPageProps) {
         <div className="subpage-hero-grid">
           <PageMascot pose="doctor" />
           <div>
-            <h1>Clinical Workshops</h1>
+            <h1>Workshops</h1>
           </div>
           <div>
             <p>
