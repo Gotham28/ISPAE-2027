@@ -11,9 +11,10 @@ import type { PageView } from '../components/Header';
 interface HomePageProps {
   onNavigate: (view: PageView, query?: string) => void;
   onOpenPoster: () => void;
+  onOpenHotel?: () => void;
 }
 
-export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
+export function HomePage({ onNavigate, onOpenPoster, onOpenHotel }: HomePageProps) {
   const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0].id);
 
   return (
@@ -23,7 +24,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
       <WelcomeMessage />
       <OrganisingCommittee />
       <VenuesRoute />
-      <ExploreDeck onNavigate={onNavigate} />
+      <ExploreDeck onNavigate={onNavigate} onOpenHotel={onOpenHotel} />
       <VenueScene onNavigate={onNavigate} />
       <StatsBand />
       <section className="meeting-intro tana-shell" aria-label="Conference dates">

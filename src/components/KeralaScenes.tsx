@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { ArrowRight, MapPin } from 'lucide-react';
-import { EVENT_2027, KERALA_DESTINATIONS } from '../data/conference';
-import { BOAT_STOPS } from '../data/landing';
+import { EVENT_2027 } from '../data/conference';
+import { BOAT_STOPS, REGISTER_CTA_LABEL } from '../data/landing';
 import { scrollWindowTo } from '../smoothScroll';
 import type { PageView } from './Header';
 import { useAfterFilm } from './MascotSwing';
@@ -10,7 +10,7 @@ import { useMotionPaused } from './MotionToggle';
 /**
  * The scroll story that follows the hero and the mascot film, modelled on the team's motion concept:
  *   VenuesRoute   the mascot sails from Poovar to Kovalam, drawing the coastal route
- *   ExploreDeck   six places slide sideways while the page scrolls down
+ *   ExploreDeck   a card for each conference page slides sideways while the page scrolls down
  *   VenueScene    the camera pulls back from the pool as the hotel terraces light up
  *   ClosingMark   the sign-off before the footer
  * Pinned scenes write their scroll progress to --p (0 to 1) and CSS maps it to motion.
@@ -324,55 +324,87 @@ export function VenuesRoute() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Explore Keralam: sideways cards                                     */
+/* Explore ISPAE: sideways cards, one for each page of the conference   */
 /* ------------------------------------------------------------------ */
 
-const PLACES = KERALA_DESTINATIONS.slice(0, 6);
-const SHORT_NAME: Record<string, string> = {
-  'kovalam-beach': 'Kovalam lighthouse beach',
-  'poovar-estuary': 'Poovar backwaters',
-  padmanabhaswamy: 'Sree Padmanabhaswamy Temple',
-  'napier-museum': 'Napier Museum',
-  'varkala-cliff': 'Varkala cliff',
-  'ponmudi-hills': 'Ponmudi',
-};
+const EXPLORE: { view: PageView | 'hotel'; kind: string; title: string; image: string }[] = [
+  { view: 'programme', kind: 'Science', title: 'Scientific programme', image: '/images/explore/programme.webp' },
+  { view: 'pet', kind: 'Residential training', title: 'PET School', image: '/images/explore/pet.webp' },
+  { view: 'workshops', kind: 'Hands-on learning', title: 'Workshops', image: '/images/explore/workshops.webp' },
+  { view: 'abstracts', kind: 'Research', title: 'Abstracts', image: '/images/explore/abstracts.webp' },
+  { view: 'faculty', kind: 'People', title: 'Faculty and committee', image: '/images/explore/faculty.webp' },
+  { view: 'venue', kind: 'Kovalam', title: 'Venue and travel', image: '/images/explore/venue.webp' },
+  { view: 'hotel', kind: 'Beside the beach', title: 'Hotel Udayasamudra', image: '/images/explore/hotel.webp' },
+  { view: 'contact', kind: 'Delegates', title: REGISTER_CTA_LABEL, image: '/images/explore/registration.webp' },
+  { view: 'about', kind: 'Our story', title: 'About ISPAE 2027', image: '/images/explore/about.webp' },
+];
 
-export function ExploreDeck({ onNavigate }: { onNavigate: (view: PageView) => void }) {
+/** Without `onOpenHotel` the hotel page is not published, and its card is left out. */
+export function ExploreDeck({ onNavigate, onOpenHotel }: { onNavigate: (view: PageView) => void; onOpenHotel?: () => void }) {
+  const cards = EXPLORE.filter(card => card.view !== 'hotel' || onOpenHotel);
   const section = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLSpanElement>(null);
 
+  // The row's own width: the window's scrollWidth shrinks as the row slides.
+  const travelOf = (el: HTMLElement) => Math.max(0, (el.firstElementChild as HTMLElement).offsetWidth - el.clientWidth);
+  const showCount = (t: number) => {
+    if (count.current) count.current.textContent = String(Math.min(cards.length, 1 + Math.floor(t * cards.length * 0.999))).padStart(2, '0');
+  };
+
   usePin(section, (p) => {
     const el = track.current;
     if (!el) return;
-    const travel = Math.max(0, el.scrollWidth - el.clientWidth);
+    if (reducedMotion()) return followRow(el); // the visitor scrolls the row sideways instead
     const t = clamp((p - 0.06) / 0.88);
-    el.style.setProperty('--shift', `${(-travel * t).toFixed(1)}px`);
-    if (count.current) count.current.textContent = String(Math.min(PLACES.length, 1 + Math.floor(t * PLACES.length * 0.999))).padStart(2, '0');
+    el.style.setProperty('--shift', `${(-travelOf(el) * t).toFixed(1)}px`);
+    showCount(t);
   });
+
+  /** Under reduced motion: the counter and its bar follow the row's own sideways scroll. */
+  const followRow = (el: HTMLElement) => {
+    const t = clamp(el.scrollLeft / Math.max(1, travelOf(el)));
+    showCount(t);
+    count.current?.closest<HTMLElement>('.ks-explore-count')?.style.setProperty('--p', String(t));
+  };
+
+  /** A card reached by keyboard comes to the middle of the row, by scrolling the page to its place. */
+  const bringIntoView = (button: HTMLElement) => {
+    const el = track.current;
+    const scene = section.current;
+    if (!el || !scene || !button.matches(':focus-visible')) return;
+    if (reducedMotion()) return button.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const travel = travelOf(el);
+    const left = button.getBoundingClientRect().left - el.firstElementChild!.getBoundingClientRect().left;
+    const t = clamp((left - (el.clientWidth - button.offsetWidth) / 2) / Math.max(1, travel));
+    const box = scene.getBoundingClientRect();
+    const length = box.height - (scene.firstElementChild?.clientHeight ?? window.innerHeight);
+    scrollWindowTo(window.scrollY + box.top + (0.06 + 0.88 * t) * length, false);
+  };
 
   return (
     <section ref={section} className="ks-pin ks-explore" aria-labelledby="ks-explore-title">
       <div className="ks-stage">
-        <p className="ks-explore-word" aria-hidden="true">Kovalam Poovar Thiruvananthapuram</p>
+        <p className="ks-explore-word" aria-hidden="true">Science Training Research People</p>
         <div className="ks-explore-grid tana-shell">
           <div className="ks-explore-copy">
             <p className="ks-script">Explore</p>
-            <h2 id="ks-explore-title">Keralam</h2>
-            <p>Coast, backwaters, palaces and hills around Kovalam and Thiruvananthapuram.</p>
+            <h2 id="ks-explore-title">ISPAE</h2>
+            <p>Everything about the Biennial Meeting and the PET School, in one place.</p>
             <div className="ks-explore-count">
-              <span><span ref={count}>01</span> / {String(PLACES.length).padStart(2, '0')}</span>
+              <span><span ref={count}>01</span> / {String(cards.length).padStart(2, '0')}</span>
               <i className="ks-explore-bar" />
             </div>
           </div>
-          <div className="ks-explore-window" ref={track}>
+          <div className="ks-explore-window" ref={track} onScroll={(e) => followRow(e.currentTarget)}>
             <ul className="ks-explore-track">
-              {PLACES.map((place, i) => (
-                <li key={place.id}>
-                  <button type="button" className="ks-place" onClick={() => onNavigate('venue')} aria-label={`${SHORT_NAME[place.id] ?? place.name}, ${place.distance}. Open venue and travel`}>
-                    <img src={place.image} alt="" loading="lazy" />
-                    <span className="ks-place-meta"><b>{String(i + 1).padStart(2, '0')}</b> {place.category}</span>
-                    <strong>{SHORT_NAME[place.id] ?? place.name}</strong>
+              {cards.map((card, i) => (
+                <li key={card.view}>
+                  <button type="button" className="ks-place" onFocus={(e) => bringIntoView(e.currentTarget)}
+                    onClick={() => (card.view === 'hotel' ? onOpenHotel?.() : onNavigate(card.view))}>
+                    <img src={card.image} alt="" loading="lazy" />
+                    <span className="ks-place-meta"><b aria-hidden="true">{String(i + 1).padStart(2, '0')}</b> {card.kind}</span>
+                    <strong>{card.title}</strong>
                   </button>
                 </li>
               ))}

@@ -11,8 +11,9 @@ const LOAD_LIMIT_MS = 3000; // on a slow connection, go on to the countdown inst
 const REPLAY_LIMIT_MS = 20000; // asked for by name, with its first picture and Skip on screen
 const STALL_LIMIT_MS = 4000;
 const FADE_MS = 900;
-const WAVE_IN_MS = 950;
-const WAVE_OUT_MS = 1450;
+const FILM_SPEED = 1.2; // a little brisker than filmed; the times below are still film time
+const WAVE_IN_MS = 800;
+const WAVE_OUT_MS = 1200;
 const SAIL_AT = 0.45; // the view eases out from the hero's framing
 const SHORE_AT = 5; // and, where the screen is narrow, follows him ashore
 
@@ -186,6 +187,7 @@ export function MascotReveal({ open = true, fromHero = false, onDone }: { open?:
       if (playing) return;
       playing = true;
       lastMotion = performance.now();
+      el.playbackRate = FILM_SPEED;
       el.play().then(() => setStarted(true), (error: DOMException) => { if (error.name !== 'AbortError') skip(); });
     };
     const onEnded = () => setLeaving((was) => was || 'washed');

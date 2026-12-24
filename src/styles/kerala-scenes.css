@@ -375,8 +375,8 @@ html.intro-lock, html.intro-lock body { overflow: hidden; }
   .ks-stops-legend span { display: none; }
 }
 
-/* ---------- Explore Keralam ---------- */
-.ks-explore { --len: 360vh; }
+/* ---------- Explore ISPAE ---------- */
+.ks-explore { --len: 480vh; }
 .ks-explore .ks-stage { background: var(--surface-subtle); }
 .ks-explore-word {
   position: absolute;
