@@ -394,12 +394,6 @@ const TERRACE_LIGHTS = [
   [380, 343, 0.52], [465, 312, 0.55], [526, 270, 0.58], [704, 135, 0.62],
 ];
 
-const VENUE_PREVIEWS = [
-  { src: '/images/venues/uds-beachfront.jpg', label: 'Beachfront' },
-  { src: '/images/venues/uds-lighthouse-hall.jpg', label: 'Light House Hall' },
-  { src: '/images/venues/uds-sea-view-room.jpg', label: 'Sea View Room' },
-];
-
 export function VenueScene({ onNavigate }: { onNavigate: (view: PageView, query?: string) => void }) {
   const section = useRef<HTMLElement>(null);
   const [info, setInfo] = useState(false);
@@ -432,24 +426,7 @@ export function VenueScene({ onNavigate }: { onNavigate: (view: PageView, query?
           <h2 id="ks-venue-title">Hotel Udayasamudra</h2>
           <p className="vs-place">Kovalam, {EVENT_2027.mainCity}</p>
           <p className="vs-dates">{EVENT_2027.mainDates}</p>
-          <ul className="vs-facts" aria-label="Hotel highlights">
-            <li>5-star beachfront</li>
-            <li>200+ rooms &amp; suites</li>
-            <li>7 event venues</li>
-            <li>12–15 km from TRV</li>
-          </ul>
-          <div className="vs-previews" aria-label="Hotel Udayasamudra photo previews">
-            {VENUE_PREVIEWS.map((shot) => (
-              <button key={shot.src} type="button" className="vs-preview-card" onClick={() => onNavigate('venue')}>
-                <img src={shot.src} alt="" loading="lazy" />
-                <span>{shot.label}</span>
-              </button>
-            ))}
-          </div>
-          <div className="vs-actions">
-            <button type="button" className="gold-button" onClick={() => onNavigate('venue')}>Explore venue &amp; gallery <ArrowRight size={18} aria-hidden="true" /></button>
-            <button type="button" className="vs-pet-link" onClick={() => onNavigate('venue', 'poovar')}>Explore Poovar →</button>
-          </div>
+          <button type="button" className="gold-button" onClick={() => onNavigate('venue')}>Explore venue &amp; gallery <ArrowRight size={18} aria-hidden="true" /></button>
         </div>
       </div>
     </section>
