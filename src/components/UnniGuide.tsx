@@ -117,7 +117,7 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   }
   const [earned, setEarned] = useState(loadStamps);
   const [temporary, setTemporary] = useState(false);
-  const [mood, setMood] = useState<'awake' | 'happy' | 'sleepy' | 'sailing'>('awake');
+  const [saved, setSaved] = useState(false);
   const paused = useMotionPaused();
 
   useEffect(() => {
@@ -166,45 +166,23 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   }, [view]);
   useEffect(() => {
     if (paused) return;
-    let idle = 0;
     let reset = 0;
-    let last = scrollY;
-    const wake = () => {
-      clearTimeout(idle);
-      setMood(prev => prev === 'sleepy' ? 'awake' : prev);
-      idle = window.setTimeout(() => setMood('sleepy'), 45000);
-    };
-    const react = (next: 'happy' | 'sailing') => {
-      wake();
-      setMood(next);
+    const cheer = () => {
+      setSaved(true);
       clearTimeout(reset);
-      reset = window.setTimeout(() => setMood('awake'), next === 'happy' ? 1350 : 550);
+      reset = window.setTimeout(() => setSaved(false), 1350);
     };
-    const scroll = () => {
-      wake();
-      if (Math.abs(scrollY - last) > 35) react('sailing');
-      last = scrollY;
-    };
-    const happy = () => react('happy');
-    wake();
-    window.addEventListener('scroll', scroll, { passive: true });
-    window.addEventListener('pointerdown', wake);
-    window.addEventListener('keydown', wake);
-    window.addEventListener('unni-cheer', happy);
+    window.addEventListener('unni-cheer', cheer);
     return () => {
-      clearTimeout(idle);
       clearTimeout(reset);
-      window.removeEventListener('scroll', scroll);
-      window.removeEventListener('pointerdown', wake);
-      window.removeEventListener('keydown', wake);
-      window.removeEventListener('unni-cheer', happy);
+      window.removeEventListener('unni-cheer', cheer);
     };
   }, [paused]);
   return <>
     <button ref={launcher} className="unni-launch" type="button" aria-label="Ask Unni, conference guide" aria-haspopup="dialog"
       onClick={() => { setTab('voice'); panel.current?.showModal(); }}>
-      <Unni mood={mood} />
-      <span>{mood === 'happy' && !paused ? 'Saved!' : 'Ask Unni'}</span>
+      <img src="/images/mascot/unni-face.webp" alt="" width="256" height="256" />
+      <span>{saved && !paused ? 'Saved!' : 'Ask Unni'}</span>
     </button>
     <dialog ref={panel} onCancel={event => { event.preventDefault(); dismiss(); }} onClose={() => setTab('guide')} className="trip-dialog unni-panel" aria-labelledby="unni-title" data-lenis-prevent="">
       <div className="scroll-paper" aria-hidden="true" />

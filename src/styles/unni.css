@@ -3,26 +3,31 @@
   position: fixed;
   right: max(18px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
-  width: 78px;
+  width: 84px;
   z-index: 43;
   isolation: isolate;
   color: var(--background);
-  border-radius: 45% 45% 16px 16px;
-  filter: drop-shadow(0 5px 8px #38230826);
+  border-radius: 42px 42px 12px 12px;
 }
-.unni-launch .unni-art { margin-bottom: -3px; }
+.unni-launch img {
+  display: block; width: 100%; height: auto; border-radius: 50%;
+  border: 3px solid var(--ks-white);
+  box-shadow: 0 0 0 2px var(--ks-gold), 0 8px 20px #1c120447;
+}
 .unni-launch span {
   position: relative;
   display: block;
-  padding: 5px 4px;
-  background: var(--foreground);
-  border-radius: 20px;
+  margin: -14px 2px 0;
+  padding: 5px 2px;
+  background: var(--coral);
+  border: 1.5px solid #ffd98a;
+  border-radius: 6px;
   font: 600 13px/1.2 var(--font-body, sans-serif);
-  box-shadow: inset 0 0 0 1px #ffdc8da1;
+  white-space: nowrap;
 }
-.unni-launch:hover span { background: var(--coral); }
+.unni-launch:hover span { background: var(--foreground); }
 .unni-launch:focus-visible { outline: 3px solid var(--ks-gold); outline-offset: 4px; }
-.unni-launch ~ .plan-launch { right: 108px; }
+.unni-launch ~ .plan-launch { right: 116px; }
 body:has(.has-intro, .ms-scene.is-open, .ks-route.is-sailing, .trip-dialog[open], .reg-form-body :focus, .reg-form-card :focus) .unni-launch,
 body:has(.has-intro, .ms-scene.is-open, .reg-form-body :focus, .reg-form-card :focus) .plan-launch { visibility: hidden; }
 .footer-guide { flex: none; color: var(--foreground); font-size: 13px; font-weight: 600; }
@@ -77,9 +82,9 @@ main:has(.unni-guide) .unni-guide { min-height: 44px; }
 .unni-celebrate { position: relative; max-width: 420px; margin: auto; pointer-events: none; }
 .unni-celebrate i { display: none; }
 @media (max-width: 600px) {
-  .unni-launch { width: 62px; right: 10px; }
-  .unni-launch span { font-size: 11px; }
-  .unni-launch ~ .plan-launch { right: 80px; min-height: 38px; padding: 8px 12px; font-size: 13px; }
+  .unni-launch { width: 68px; right: 10px; }
+  .unni-launch span { margin-inline: 0; font-size: 11.5px; }
+  .unni-launch ~ .plan-launch { right: 88px; min-height: 38px; padding: 8px 12px; font-size: 13px; }
 
 }
 @keyframes unni-breathe { 50% { transform: scale(1.012, .982); } }
@@ -103,13 +108,10 @@ main:has(.unni-guide) .unni-guide { min-height: 44px; }
   .unni-hand { transform-origin: 367px 333px; }
   .unni-lid { animation: unni-blink 8.3s linear infinite; }
   .unni-gaze { transform: translate(var(--look-x,0px), var(--look-y,0px)); transition: transform .18s ease-out; }
-  .unni-art[data-mood="sleepy"] .unni-lid { animation: none; opacity: 1; }
-  .unni-art[data-mood="sleepy"] { rotate: -7deg; }
-  .unni-art[data-mood="sailing"] { rotate: 6deg; }
   .unni-art { transition: rotate .45s ease; }
-  .unni-launch:hover .unni-hand, [data-mood="happy"] .unni-hand { animation: unni-wave .84s ease; }
-  .unni-launch:hover .unni-ear { animation-duration: 1.2s; }
-  .unni-launch [data-mood="happy"] { animation: unni-happy .68s ease; }
+  [data-mood="happy"] .unni-hand { animation: unni-wave .84s ease; }
+  .unni-launch img { transition: translate .25s var(--ease-out); }
+  .unni-launch:hover img { translate: 0 -3px; }
   .unni-links button, .unni-links svg { transition: background .25s ease, translate .32s var(--ease-out); }
   .unni-links button:hover svg:last-child { translate: 3px 0; }
   .site-motion-resumed .seal { animation: unni-stamp .5s var(--ease-out) both; }
