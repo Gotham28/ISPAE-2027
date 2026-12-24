@@ -3,7 +3,6 @@ import {
   DEFAULT_ANSWERS, LIKES, PARTIES, PLACES, PURPOSES, allowed, makePlan, mapLink, placeOf, planText, rainPlan, readTrip,
   removePlace, swapOptions, swapPlace, timeOfDay, travelTo, tripDays, type Answers,
 } from './tripPlan';
-import { EVENT_FACTS } from '../config/event';
 import { outings } from './travel';
 
 const EXTRAS = [0, 1, 2, 3];
@@ -47,13 +46,12 @@ describe('trip planner', () => {
       const found = problems(answers, makePlan(answers));
       return found.length ? [{ answers, found }] : [];
     });
-    expect(everyMix).toHaveLength(4 * 4 * 16 * 32);
+    expect(everyMix).toHaveLength(2 * 4 * 16 * 32);
     expect(bad.slice(0, 3)).toEqual([]);
   }, 120_000);
 
   it('takes its dates from the event settings', () => {
-    expect(PURPOSES.map(p => p.detail)).toEqual(['15–17 Oct', '12–15 Oct', '12–17 Oct', '15–17 Oct, all free']);
-    expect(EVENT_FACTS.petDates.split(' ').slice(1)).toEqual(EVENT_FACTS.meetingDates.split(' ').slice(1));
+    expect(PURPOSES.map(p => p.detail)).toEqual(['15–17 Oct', '15–17 Oct, all free']);
   });
 
   it('has the right calendar', () => {
@@ -73,14 +71,10 @@ describe('trip planner', () => {
     expect(one(['beach'])).toEqual(['poovar-estuary']);
   });
 
-  it('never sends PET guests on a day trip to where they are staying', () => {
-    for (const answers of everyMix.filter(a => a.purpose === 'pet' || a.purpose === 'both')) {
-      const index = makePlan(answers).findIndex(ids => ids.includes('poovar-estuary'));
-      expect(tripDays(answers)[index]?.kind).toBe('pet');
-      const petDays = makePlan(answers).filter((_ids, i) => tripDays(answers)[i].kind === 'pet');
-      expect(petDays[0]).toHaveLength(1);
-    }
-  }, 120_000);
+  it.each(['pet', 'both'])('does not offer or restore unconfirmed %s trips', purpose => {
+    expect(PURPOSES.some(p => p.id === purpose)).toBe(false);
+    expect(readTrip(JSON.stringify({ answers: { ...DEFAULT_ANSWERS, purpose }, plan: [] }))).toBeNull();
+  });
 
   it('uses only places already on the site', () => {
     const known = [...outings.map(o => o.id), 'hotel', 'resort'];
