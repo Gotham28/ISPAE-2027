@@ -125,11 +125,11 @@ const sailTo = (p: number) => {
 
 // unni-boat-sprite.webp: 27 frames of one rowing stroke, then 17 frames of the oar lifting out of the water.
 const SPRITE = { cols: 7, rows: 7, stroke: 27, lift: 17 };
-const STROKES = 9;
+const STROKE_GAP_MS = 450; // momentum events closer than this belong to the same scroll/swipe gesture
 
 /**
- * Unni rows with the scroll. Sailing on turns the stroke, sailing back lifts the oar and holds it up,
- * and when the scroll rests he lowers it and finishes his stroke.
+ * Unni takes one calm rowing stroke per scroll-down gesture. Sailing back lifts the oar and holds it up,
+ * and when the scroll rests he lowers it.
  */
 function useRowing(boat: RefObject<HTMLElement | null>, paused: boolean) {
   const move = useRef<(t: number) => void>(() => {});
@@ -145,6 +145,7 @@ function useRowing(boat: RefObject<HTMLElement | null>, paused: boolean) {
     if (paused || reducedMotion()) { move.current = () => {}; return; }
 
     let last: number | null = null;
+    let lastForward = 0;
     let phase = 0;
     let goal = 0;
     let raised = 0;
@@ -155,11 +156,11 @@ function useRowing(boat: RefObject<HTMLElement | null>, paused: boolean) {
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - time) / 1000);
       time = now;
-      if (back && phase > 0) phase = Math.max(0, phase - dt * 90);
+      if (back && phase > 0) phase = Math.max(0, phase - dt * 60);
       else if (back) raised = Math.min(lift, raised + dt * 24);
-      else if (raised > 0) raised = Math.max(0, raised - dt * 40);
-      else phase = Math.min(goal, phase + dt * Math.min(60, Math.max(16, (goal - phase) * 5)));
-      if (!back && phase >= stroke) { phase -= stroke; goal -= stroke; }
+      else if (raised > 0) raised = Math.max(0, raised - dt * 32);
+      else phase = Math.min(goal, phase + dt * 24);
+      if (!back && phase >= stroke) { phase = 0; goal = 0; }
       show(raised > 0 ? stroke + Math.min(lift - 1, Math.floor(raised)) : Math.floor(phase) % stroke);
       const moving = back ? phase > 0 || raised < lift : raised > 0 || phase < goal;
       raf = moving ? requestAnimationFrame(tick) : 0;
@@ -176,17 +177,22 @@ function useRowing(boat: RefObject<HTMLElement | null>, paused: boolean) {
       if (step < 0) {
         back = true;
         goal = 0;
+        lastForward = 0;
       } else {
+        const now = performance.now();
+        const freshGesture = now - lastForward > STROKE_GAP_MS;
+        lastForward = now;
         back = false;
-        goal = Math.min(goal + step * STROKES * stroke, phase + stroke);
+        if (freshGesture && goal === 0) goal = stroke; // also finishes a stroke that sailing back cut short
       }
       wake();
       window.clearTimeout(rest);
       rest = window.setTimeout(() => {
-        goal = back ? 0 : Math.ceil(goal / stroke) * stroke;
-        back = false;
-        wake();
-      }, 900);
+        if (back) {
+          back = false;
+          wake();
+        }
+      }, 600);
     };
     return () => {
       move.current = () => {};
