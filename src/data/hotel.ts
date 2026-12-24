@@ -1,9 +1,9 @@
 /**
  * Hotel Udayasamudra page: every fact, room and picture credit in one place.
  *
- * Not published yet. Turn HOTEL_PAGE_PUBLISHED on once the page's facts and delegate rates are final.
+ * Published. Turn HOTEL_PAGE_PUBLISHED off to hide the page and its link in production.
  */
-export const HOTEL_PAGE_PUBLISHED: boolean = false;
+export const HOTEL_PAGE_PUBLISHED: boolean = true;
 
 /** Local development always shows the page; a production build shows it only once it is published. */
 export const hotelPageVisible = (published: boolean, development: boolean) => published || development;
