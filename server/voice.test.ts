@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import voice from '../api/voice.js';
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -42,6 +43,23 @@ it('keeps the secret in the upstream header and suppresses provider errors', asy
   const failed = await request();
   expect(failed.statusCode).toBe(502);
   expect(failed.end).toHaveBeenCalledWith();
+});
+
+it.each([
+  ['2026-12-24T12:00:00+05:30', 'Thursday 24 December 2026', 'have not opened yet. They open on 1 March 2027.'],
+  // Still 14 August in UTC; submissions stay switched off in event.ts, so an open window is not "open".
+  ['2027-08-15T01:00:00+05:30', 'Sunday 15 August 2027', 'are not being accepted at the moment.'],
+  ['2027-08-16T00:00:00+05:30', 'Monday 16 August 2027', 'have ended.'],
+])('tells Unni the date in India and the submission status at %s', async (now, day, status) => {
+  vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
+  vi.useFakeTimers({ now: new Date(now), toFake: ['Date'] });
+  const send = vi.fn().mockResolvedValue(new Response('{"output":[]}'));
+  vi.stubGlobal('fetch', send);
+  await request(undefined, { messages: [{ role: 'user', content: 'Can I submit?' }] });
+  const { instructions } = JSON.parse(send.mock.calls[0][1].body);
+  expect(instructions.replaceAll(',', '')).toContain(`Today is ${day} in India`);
+  expect(instructions).toContain(`Abstract submissions ${status}`);
+  expect(instructions).toContain('without Markdown');
 });
 
 it('handles typed questions without SDP and rejects privileged roles', async () => {
