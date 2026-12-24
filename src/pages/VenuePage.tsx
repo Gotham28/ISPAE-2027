@@ -23,6 +23,7 @@ import {
   Waves,
   X,
 } from 'lucide-react';
+import { openTrip } from '../components/TripPlanner';
 import { PageMascot } from '../components/PageMascot';
 import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
@@ -575,6 +576,7 @@ function Outings() {
       <div className="travel-intro">
         <h2 className="section-h2" id="outing-title">Beyond the meeting</h2>
         <p>Step out for a beach walk between sessions, explore Thiruvananthapuram or save a day for the hills.</p>
+        <button type="button" className="gold-button trip-open" onClick={openTrip}>Plan my trip</button>
       </div>
       <div className="travel-options" role="group" aria-label="Choose an outing area">
         {excursionGroups.map((item, i) => (
