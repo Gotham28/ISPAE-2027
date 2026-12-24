@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { deliver, emailSettings, queueReminders } from '../../server/email.js';
+import { runPaymentJobs } from '../../server/paymentJobs.js';
 import { database } from '../../server/registerHandler.js';
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
@@ -35,8 +36,12 @@ export default async function emails(req: IncomingMessage, res: ServerResponse) 
   if (!secret || !timingSafeEqual(digest(req.headers.authorization || ''), digest('Bearer ' + secret))) {
     return answer(401, { ok: false });
   }
+  const payments = runPaymentJobs(true).catch(() => console.error('Scheduled payment jobs could not start.'));
   const settings = emailSettings();
-  if (!settings) return answer(503, { ok: false, error: 'Email is not set up.' });
+  if (!settings) {
+    await payments;
+    return answer(503, { ok: false, error: 'Email is not set up.' });
+  }
   await addReminders();
   try {
     const sent = await deliver(database(), settings);
@@ -44,10 +49,12 @@ export default async function emails(req: IncomingMessage, res: ServerResponse) 
       SELECT status, count(*)::int AS count FROM ispae_2027.email_outbox WHERE status NOT IN ('sent', 'dropped') GROUP BY status`);
     if (waiting.rowCount) console.error('Emails not sent yet:', JSON.stringify(waiting.rows));
     await clearCounts();
+    await payments;
     answer(200, { ok: true, sent, waiting: waiting.rows });
   } catch {
     console.error('The email queue could not be processed.');
     await clearCounts();
+    await payments;
     answer(503, { ok: false });
   }
 }

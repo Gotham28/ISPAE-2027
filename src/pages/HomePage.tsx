@@ -4,6 +4,7 @@ import { Hero } from '../components/Hero';
 import { ClosingMark, ExploreDeck, VenueScene, VenuesRoute } from '../components/KeralaScenes';
 import { OrganisingCommittee } from '../components/OrganisingCommittee';
 import { AboutCity, Countdown, StatsBand, WelcomeMessage } from '../components/LandingSections';
+import { TripInvite } from '../components/TripPlanner';
 import { EVENT_2027, FAQ_ITEMS } from '../data/conference';
 import type { PageView } from '../components/Header';
 
@@ -46,6 +47,7 @@ export function HomePage({ onNavigate, onOpenPoster }: HomePageProps) {
         </div>
       </section>
       <AboutCity onNavigate={onNavigate} />
+      <TripInvite />
 
       <section className="tana-section tana-shell" data-reveal="faq" aria-label="Frequently asked questions">
         <div className="tana-faq-grid tana-faq-no-image">

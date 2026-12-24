@@ -11,7 +11,7 @@ import { abstractEmailOverview, queueMissingEmails, resendAbstractEmail } from '
 import { connection, countUse, PLAIN_EMAIL } from '../server/registerHandler.js';
 import {
   abstractCategories, abstractPortalOpen, acceptsNewAbstracts, acceptsRevisions, closedMessage, countWords, decisions, declarations,
-  extendedDate, indianDate, maxDocumentBytes, presentBy, needsRemarks, presentationFormats, submissionSwitchOpen, submissionWindow, WORD_LIMIT, type Role,
+  authorError, extendedDate, indianDate, maxDocumentBytes, presentBy, needsRemarks, presentationFormats, submissionSwitchOpen, submissionWindow, WORD_LIMIT, type Role,
 } from '../src/data/abstracts.js';
 
 let db: Pool | undefined;
@@ -71,6 +71,9 @@ function whole(value: unknown, message = 'Choose an abstract first.') {
 }
 
 function content(data: Fields): AbstractContent {
+  const authors = field(data.authors, 1000);
+  const problem = authorError(authors);
+  if (problem) throw new RequestError(problem);
   const body = field(data.body, 20000);
   if (countWords(body) > WORD_LIMIT) throw new RequestError(`Shorten the abstract to ${WORD_LIMIT} words.`);
   const ticked = data.declarations;
@@ -79,7 +82,7 @@ function content(data: Fields): AbstractContent {
   }
   const [document, format] = attachment(data);
   return {
-    title: field(data.title, 300), authors: field(data.authors, 1000), institution: field(data.institution, 500),
+    title: field(data.title, 300), authors, institution: field(data.institution, 500),
     category: choice(data.category, abstractCategories, 'Choose a category.'),
     preferredFormat: choice(data.preferred_format, presentationFormats, 'Choose a preferred presentation.'),
     body, document, format,

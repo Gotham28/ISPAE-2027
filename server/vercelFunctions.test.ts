@@ -45,12 +45,12 @@ afterAll(() => {
 
 describe('Vercel functions', () => {
   it('finds every function', () => {
-    expect(functions.sort()).toEqual(['api/abstracts.ts', 'api/cron/emails.ts', 'api/health/db.ts', 'api/register.ts', 'api/voice.ts']);
+    expect(functions.sort()).toEqual(['api/abstracts.ts', 'api/cron/emails.ts', 'api/health/db.ts', 'api/payments/[action].ts', 'api/register.ts', 'api/voice.ts']);
   });
 
   it.each(functions)('%s loads in plain Node', file => {
     const url = pathToFileURL(join(output, file.replace(/\.ts$/, '.js'))).href;
-    const script = `const m = await import(${JSON.stringify(url)}); console.log(typeof m.default);`;
+    const script = `const m = await import(${JSON.stringify(url)}); console.log(typeof (m.default?.fetch ?? m.default));`;
     const result = execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', stdio: 'pipe' });
     expect(result.trim()).toBe('function');
   }, 30_000);

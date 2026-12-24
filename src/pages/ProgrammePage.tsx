@@ -37,7 +37,7 @@ export function ProgrammePage({ onNavigate }: ProgrammePageProps) {
                 PET programme <ArrowRight size={16} aria-hidden="true" />
               </button>
               <button type="button" className="btn-lime" onClick={() => onNavigate('workshops')}>
-                Clinical Workshops <ArrowRight size={16} aria-hidden="true" />
+                Workshops <ArrowRight size={16} aria-hidden="true" />
               </button>
             </div>
           </div>

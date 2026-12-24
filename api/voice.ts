@@ -8,19 +8,20 @@ const today = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'A
 function abstractStatus(now: number) {
   if (!EVENT_GATES.abstractGuidelinesPublished) return 'are not being accepted at the moment; dates and requirements await approval';
   if (acceptsNewAbstracts(now)) return 'are open now';
-  const window = submissionWindow(now);
-  if (window === 'early') return `have not opened yet. They open on ${ABSTRACT_GUIDELINES.opens}`;
-  return window === 'over' ? 'have ended' : 'are not being accepted at the moment';
+  const dates = submissionWindow(now);
+  if (dates === 'early') return `have not opened yet. They open on ${ABSTRACT_GUIDELINES.opens}`;
+  return dates === 'over' ? 'have ended' : 'are not being accepted at the moment';
 }
 
-const instructionsFor = (now: number) => `You are Unni, the AI guide for the 10th ISPAE Biennial Meeting 2027, Indian Society for Pediatric and Adolescent Endocrinology. Answer briefly and warmly in the visitor's language, including Malayalam or English. Only assist with this conference.
+// Built for every request, because a running server can outlive the day it started on.
+const instructionsFor = (now: number) => `You are Unni, the AI guide for the 10th ISPAE Biennial Meeting 2027, Indian Society for Pediatric and Adolescent Endocrinology. Answer briefly and warmly in the visitor's language, including Malayalam or English. Only assist with this conference. Write plain text without Markdown, asterisks or headings.
 Today is ${today.format(now)} in India. Use it to tell past dates from future ones.
 Meeting dates: ${EVENT_FACTS.meetingDates}. Venue: ${EVENT_FACTS.venueFull}. Hosts: ${EVENT_FACTS.hosts}. Keep the venue and hosts distinct in English and Malayalam; hosts are not the venue.
 Pediatric Endocrinology Training (PET School): dates are provisional and need organiser confirmation. The brochure describes a three-day residential programme organised by ISPAE; venue, eligibility and fees are not confirmed.
 Venue & Travel has both maps, nearby stays and sightseeing. My plan saves dates and places on the visitor's browser. Programme, PET, Workshops, Faculty, Abstracts and Registration have details.
 Registration is ${EVENT_GATES.registrationOpen ? 'open' : 'closed for new registrations, lookup is available'}. Abstract submissions ${abstractStatus(now)}.
 ${EVENT_GATES.abstractGuidelinesPublished
-    ? `Abstract guidelines are published. Categories: ${ABSTRACT_GUIDELINES.categories.map(x => x.title).join(' and ')}. Abstracts are online only from ${ABSTRACT_GUIDELINES.opens} through ${ABSTRACT_GUIDELINES.deadline}. Selection notification by ${ABSTRACT_GUIDELINES.selection}. Anyone may submit without registering first, up to two abstracts per author. If an abstract is accepted, its presenter must be registered and paid by ${ABSTRACT_GUIDELINES.presenterRegistration}. For withdrawals email ${ABSTRACT_GUIDELINES.withdrawalEmail}.`
+    ? `Abstract guidelines are published. Categories: ${ABSTRACT_GUIDELINES.categories.map(x => x.title).join(' and ')}. Abstracts are online only from ${ABSTRACT_GUIDELINES.opens} through ${ABSTRACT_GUIDELINES.deadline}. Selection notification by ${ABSTRACT_GUIDELINES.selection}. Anyone may submit without registering first, up to two abstracts per author. If an abstract is accepted, its presenter must be registered and paid by ${ABSTRACT_GUIDELINES.presenterRegistration}. For withdrawals contact the organising secretary. Authors: one presenter and up to five co-authors. ${ABSTRACT_GUIDELINES.formatRules.join(' ')} E-poster guidelines and a sample PowerPoint template are on the Abstracts page. ${ABSTRACT_GUIDELINES.posterRules.join(' ')} Presenters attend in person.`
     : 'Abstract guidelines, eligibility, author limits and presenter requirements are draft and pending Scientific Committee approval. Do not give eligibility instructions or present draft dates or requirements as final. Direct visitors to the Abstracts page for updates.'}
 Organising Secretary: ${SECRETARIAT_CONTACT.secretary}, ${SECRETARIAT_CONTACT.address}.
 Only quote these facts. For unknown details including fees, deadlines, speakers and schedules say you don't have confirmation and direct them to the relevant section. Never collect personal or patient data, tracking codes, passwords, or payments. Do not give medical advice, submit anything or claim access to records.`;
@@ -36,6 +37,18 @@ function allowed(ip: string, limit: number) {
   return true;
 }
 
+// OpenAI answers 429 both for too many requests and when the account's spending or credit has run out.
+const SPENT = ['project_spend_limit_exceeded', 'organization_spend_limit_exceeded', 'api_key_spend_limit_exceeded',
+  'organization_usage_limit_exceeded', 'credit_balance_exhausted', 'insufficient_quota'];
+/** 503 when spending has stopped, 429 for too many requests, 502 for anything else. */
+async function refusal(upstream: Response) {
+  if (upstream.status !== 429) return 502;
+  const body = await upstream.json().catch(() => null) as { error?: { code?: string | null; type?: string | null } } | null;
+  const spent = [body?.error?.code, body?.error?.type].some(reason => reason && SPENT.includes(reason));
+  if (spent) console.error('Unni is paused: the OpenAI spending limit or credit has run out.');
+  return spent ? 503 : 429;
+}
+
 export default async function voice(req: IncomingMessage & { body?: unknown }, res: ServerResponse) {
   res.setHeader('Cache-Control', 'no-store');
   const instructions = instructionsFor(Date.now());
@@ -48,7 +61,10 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
   if (!origin || !['https://' + req.headers.host, 'http://' + req.headers.host].includes(origin)) return fail(403);
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') return fail(415);
   const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) return fail(503);
+  if (!key) {
+    console.error('Unni is paused: OPENAI_API_KEY is not set.');
+    return fail(503);
+  }
   const ip = process.env.VERCEL ? String(req.headers['x-real-ip'] || req.socket.remoteAddress) : String(req.socket.remoteAddress);
   let offer: unknown;
   try {
@@ -73,12 +89,13 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
           method: 'POST',
           headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: 'gpt-4.1-mini', store: false, instructions, max_output_tokens: 400,
+            // Reasoning tokens count towards max_output_tokens, so leaving it on could cut answers short.
+            model: 'gpt-6-luna', reasoning: { effort: 'none' }, store: false, instructions, max_output_tokens: 400,
             input: messages.map(({ role, content }) => ({ role, content })),
           }),
           signal: AbortSignal.timeout(16000),
         });
-        if (!upstream.ok) return fail(upstream.status === 429 ? 429 : 502);
+        if (!upstream.ok) return fail(await refusal(upstream));
         const result = await upstream.json() as { output: { type: string; content?: { type: string; text: string }[] }[] };
         const reply = result.output.filter(item => item.type === 'message')
           .flatMap(item => item.content ?? []).filter(c => c.type === 'output_text').map(c => c.text).join('\n').trim();
@@ -96,14 +113,14 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
   form.set('sdp', offer);
   form.set('session', JSON.stringify({
     type: 'realtime', model: 'gpt-realtime-2.1', instructions, max_output_tokens: 500,
-    audio: { input: { transcription: { model: 'gpt-4o-mini-transcribe' }, turn_detection: { type: 'server_vad', interrupt_response: true } },
+    audio: { input: { transcription: { model: 'gpt-transcribe' }, turn_detection: { type: 'server_vad', interrupt_response: true } },
       output: { voice: 'marin' } },
   }));
   try {
     const upstream = await fetch('https://api.openai.com/v1/realtime/calls', {
       method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: form, signal: AbortSignal.timeout(16000),
     });
-    if (!upstream.ok) return fail(upstream.status === 429 ? 429 : 502);
+    if (!upstream.ok) return fail(await refusal(upstream));
     const answer = await upstream.text();
     if (!answer.startsWith('v=0') || answer.includes(key)) return fail(502);
     res.setHeader('Content-Type', 'application/sdp');

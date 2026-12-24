@@ -1,18 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { UsersRound } from 'lucide-react';
-import { TARIFFS, type Fee, type TariffRow } from '../data/landing';
+import { currentTariffWindow, TARIFFS, type Fee, type TariffRow } from '../data/landing';
 import { useFlyIn } from './useFlyIn';
-
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
-/** The window open today: the first whose last day has not passed. The early early bird has no year on the poster, so it is never assumed open. */
-function openWindow() {
-  const now = today();
-  return TARIFFS.windows.find((w) => w.until && w.until >= now)?.id;
-}
 
 function money(fee: Fee, currency: TariffRow['currency']) {
   if (fee.amount === null) return null;
@@ -33,7 +22,7 @@ function FeeCell({ fee, currency }: { fee: Fee | undefined; currency: TariffRow[
 }
 
 export function RegistrationTariffs({ onOpenTerms }: { onOpenTerms: () => void }) {
-  const open = openWindow();
+  const open = currentTariffWindow(new Date())?.id;
   const [active, setActive] = useState(open ?? 'early');
   const root = useRef<HTMLDivElement>(null);
   useFlyIn(root);
@@ -121,7 +110,7 @@ export function RegistrationTariffs({ onOpenTerms }: { onOpenTerms: () => void }
           <span className="abs-num" aria-hidden="true">02</span>
           <div>
             <h2 id="pay-title">Spot registration</h2>
-            <p>Payment details will be published by the Organising Committee.</p>
+            <p>For online registration, review your category and fee in the registration form above.</p>
           </div>
         </header>
 
@@ -137,7 +126,7 @@ export function RegistrationTariffs({ onOpenTerms }: { onOpenTerms: () => void }
         <ul className="rg-notes" data-fly>
           {TARIFFS.notes.map((note) => <li key={note}>{note}</li>)}
           <li>
-            Registering means you accept the{' '}
+            Review the registration{' '}
             <button type="button" className="terms-link" onClick={onOpenTerms}>terms and conditions</button>.
           </li>
         </ul>

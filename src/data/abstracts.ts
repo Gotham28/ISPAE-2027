@@ -30,6 +30,11 @@ export const declarations = [
   'The abstract contains no information that could identify a patient.',
 ] as const;
 
+export function authorError(value: string) {
+  const names = value.split(/[\n;]+/).filter(name => name.trim());
+  return names.length > 6 ? 'List one presenting author and up to five co-authors.' : '';
+}
+
 export const WORD_LIMIT = 300;
 export const countWords = (text: string) => text.match(/\S+/g)?.length ?? 0;
 export const maxDocumentBytes = 2 * 1024 * 1024;

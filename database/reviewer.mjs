@@ -20,7 +20,7 @@ if (!process.env.DATABASE_URL || new URL(origin).origin !== origin ||
 }
 // The password of a mistyped address can end up in the error, the host or the database name. Show none of them.
 const target = URL.canParse(process.env.DATABASE_URL) ? new URL(process.env.DATABASE_URL) : null;
-if (!target || !/^postgres(ql)?:$/.test(target.protocol) || !target.hostname || !/^\/[^/@:]+$/.test(target.pathname) || target.hash) {
+if (!target || !/^postgres(ql)?:$/.test(target.protocol) || !target.hostname || !target.username || target.search.includes('@') || !/^\/[^/@:]+$/.test(target.pathname) || target.hash) {
   console.error('DATABASE_URL is not a valid address. Special characters in the password must be percent-encoded.');
   process.exit(1);
 }

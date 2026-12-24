@@ -1,21 +1,15 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { waitUntil } from '@vercel/functions';
-import { Pool } from 'pg';
-import { EVENT_GATES } from '../src/config/event.js';
+import { database } from './payments.js';
+import { handleNodePayment } from './paymentHandler.js';
+import { checkPayments } from './paymentCheck.js';
+import { feesOpen, paymentPreview, paymentReference, registrationOpen } from './paymentPolicy.js';
+import { checkoutEnabled } from './razorpay.js';
 import { deliver, emailSettings, queueRegistrationEmail } from './email.js';
 import { categories, meals, type RegistrationSummary } from '../src/config/registration.js';
 
-let pool: Pool | undefined;
-
-export function database() {
-  if (!process.env.DATABASE_URL) throw new Error('Registration database unavailable');
-  if (!pool) {
-    pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, connectionTimeoutMillis: 10000 });
-    pool.on('error', () => console.error('Registration database connection lost.'));
-  }
-  return pool;
-}
+export { database };
 
 class InvalidRequest extends Error {}
 
@@ -117,7 +111,16 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
     throw new InvalidRequest('Please check the registration category and meal preference.');
   }
   const member = category === 'ISPAE Member';
-  const reference = 'ISPAE27-' + randomBytes(12).toString('hex').toUpperCase();
+  const billing = checkoutEnabled() && feesOpen();
+  if (billing && member && !body.membershipNo) throw new InvalidRequest('Enter your ISPAE membership number.');
+  if (billing && category === 'Non ISPAE Member' && (body.isMember === true || body.isMember === 'Yes')) {
+    throw new InvalidRequest('Check your membership category.');
+  }
+  // The client can retry a lost submission without creating a second registration or email.
+  const token = typeof body.requestId === 'string' && /^[a-f0-9-]{36}$/i.test(body.requestId)
+    ? createHmac('sha256', String(process.env.DATABASE_URL)).update(email + '|' + body.requestId).digest('hex').slice(0, 24)
+    : randomBytes(12).toString('hex');
+  const reference = 'ISPAE27-' + token.toUpperCase();
   const values = [
     reference, field(body.name), email, contact, field(body.designation), field(body.institution),
     field(body.stateCity), category, member, member && body.membershipNo ? field(body.membershipNo, 80) : null, dietary,
@@ -138,14 +141,17 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
       WHERE NOT EXISTS (SELECT 1 FROM registrations WHERE LOWER(email)=$3)
       RETURNING id, ${summary}`, values);
     if (!result.rowCount) {
+      const existing = await client.query<RegistrationSummary>(
+        'SELECT ' + summary + ' FROM registrations WHERE reference_code=$1 AND lower(email)=$2', [reference, email]);
       await client.query('COMMIT');
-      return null;
+      return existing.rowCount ? { registration: existing.rows[0], emailId: null } : null;
     }
     const { rows: [{ uses }] } = await client.query<{ uses: number }>(
       `SELECT count(*)::int AS uses FROM registrations WHERE ${mailbox('email')} = ${mailbox('$1::text')}`, [email]);
     if (uses > MAILBOX_LIMIT) throw new TooMany('Too many registrations with versions of this email address. Please use each delegate’s own address.');
     const { id, ...registration } = result.rows[0];
-    const emailId = await queueRegistrationEmail(client, id);
+    if (billing) await client.query("UPDATE registrations SET payment_status='pending' WHERE id=$1", [id]);
+    const emailId = paymentPreview() ? null : await queueRegistrationEmail(client, id);
     await client.query('COMMIT');
     return { registration, emailId };
   } catch (error) {
@@ -172,7 +178,7 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
   try {
     const body = await readBody(req);
     // Delegates can always look up a registration they already made.
-    if (!EVENT_GATES.registrationOpen && body.action !== 'lookup') return sendJson(res, 503, { error: 'Registration is not open.' });
+    if (!registrationOpen() && body.action !== 'lookup') return sendJson(res, 503, { error: 'Registration is not open.' });
     const email = field(body.email, 200).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new InvalidRequest('Please enter a valid email.');
     if (body.action === 'lookup') {
@@ -184,17 +190,22 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
       const rows = await database().query<RegistrationSummary>(
         `SELECT ${summary} FROM registrations WHERE reference_code=$1 AND LOWER(email)=$2 LIMIT 1`,
         [reference, email]);
-      if (!rows.rowCount || !RANDOM_REFERENCE.test(reference)) return sendJson(res, 404, { error: 'Check your reference and registered email.' });
-      return sendJson(res, 200, { ok: true, registration: rows.rows[0] });
+      if (!rows.rowCount || !paymentReference(reference)) return sendJson(res, 404, { error: 'Check your reference and registered email.' });
+      return sendJson(res, 200, { ok: true, payments: checkoutEnabled(), registration: rows.rows[0] });
     }
     if (body.action !== 'register') throw new InvalidRequest('Choose a valid registration action.');
+    // Do not silently save unpayable registrations when a hosted checkout is misconfigured.
+    if ((process.env.PAYMENT_MODE === 'live' || (process.env.VERCEL_ENV && process.env.PAYMENT_MODE)) &&
+        (!feesOpen() || !await checkPayments(true, false))) {
+      return sendJson(res, 503, { error: 'Registration payments are temporarily unavailable. Please try again later.' });
+    }
     const saved = await save(req, body, email);
     if (!saved) return sendJson(res, 409, {
       error: 'This email is already registered. Select Check registration and enter your saved reference.',
     });
     // The delegate gets the reference at once; the email goes out after the answer.
     if (saved.emailId) waitUntil(sendNow(saved.emailId));
-    sendJson(res, 201, { ok: true, registration: { ...saved.registration, emailing: Boolean(saved.emailId && emailSettings()) } });
+    sendJson(res, 201, { ok: true, payments: checkoutEnabled() && feesOpen(), registration: { ...saved.registration, emailing: Boolean(saved.emailId && emailSettings()) } });
   } catch (error) {
     if (error instanceof InvalidRequest || error instanceof SyntaxError) {
       return sendJson(res, 400, { error: error instanceof InvalidRequest ? error.message : 'Invalid request.' });
@@ -219,6 +230,7 @@ export async function health(req: IncomingMessage, res: ServerResponse) {
 
 export async function handleRegistrationRequest(req: IncomingMessage, res: ServerResponse, next: () => void) {
   const path = req.url?.split('?')[0];
+  if (path?.startsWith('/api/payments/')) return handleNodePayment(req, res);
   if (path === '/api/register') return register(req, res);
   if (path === '/api/health/db') return health(req, res);
   next();

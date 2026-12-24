@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { PageView } from './Header';
 import { Unni } from './Unni';
+import { TripPlanner, openTrip } from './TripPlanner';
 import { useMotionPaused } from './MotionToggle';
 import { EVENT_GATES } from '../config/event';
 import '../styles/unni.css';
@@ -227,11 +228,15 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
             panel.current?.close();
             navigate(item.view, 'filter' in item ? item.filter : '');
           }}><item.icon />{item.label}<ArrowRight /></button>)}
+          <button type="button" onClick={() => { panel.current?.close(); openTrip(); }}>
+            <Palmtree /> Plan my Kerala trip <ArrowRight />
+          </button>
           <button type="button" onClick={() => { panel.current?.close(); showPlan(); }}>
             <Bookmark /> My plan <ArrowRight />
           </button>
         </div>}
       </div>
     </dialog>
+    <TripPlanner />
   </>;
 }

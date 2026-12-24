@@ -119,12 +119,17 @@ export const ABOUT_CITY = {
 
 // Render the same dates that the server enforces, regardless of the visitor's time zone.
 const dateInKerala = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'Asia/Kolkata' });
-const formatKeralaDate = (value: string) => value ? dateInKerala.format(new Date(value)) : 'To be confirmed';
+// An unset date must not prevent the registration and payment handlers from loading.
+function abstractDate(iso: string, suffix = '') {
+  const time = Date.parse(iso);
+  return Number.isFinite(time) ? dateInKerala.format(time) + suffix : 'To be announced';
+}
+
 const ABSTRACT_DATES = {
-  opens: ABSTRACT_OPENS_ISO ? formatKeralaDate(ABSTRACT_OPENS_ISO) : 'No opening restriction',
-  closes: ABSTRACT_DEADLINE_ISO ? formatKeralaDate(ABSTRACT_DEADLINE_ISO) + ', 11:59 PM (IST)' : 'No deadline',
-  decisions: formatKeralaDate(ABSTRACT_NOTIFY_BY_ISO),
-  presenter: formatKeralaDate(PRESENTER_DEADLINE_ISO),
+  opens: ABSTRACT_OPENS_ISO ? abstractDate(ABSTRACT_OPENS_ISO) : 'No opening restriction',
+  closes: ABSTRACT_DEADLINE_ISO ? abstractDate(ABSTRACT_DEADLINE_ISO, ', 11:59 PM (IST)') : 'No deadline',
+  decisions: abstractDate(ABSTRACT_NOTIFY_BY_ISO),
+  presenter: abstractDate(PRESENTER_DEADLINE_ISO),
 };
 
 /**
@@ -138,10 +143,14 @@ export const ABSTRACT_GUIDELINES = {
   deadline: ABSTRACT_DATES.closes,
   selection: ABSTRACT_DATES.decisions,
   presenterRegistration: ABSTRACT_DATES.presenter,
-  withdrawalEmail: 'abstractispae@gmail.com',
+  posterRules: [
+    'Prepare a landscape PowerPoint file (.ppt or .pptx) in a 16:9 aspect ratio. The file must be 5 MB or smaller. Leave out videos and animations.',
+    'Use at least 10 pt type. Recommended fonts include Calibri, Cambria, Arial Bold and Adobe Garamond Pro. Use dark text on a light background, preferably white.',
+    'Keep the layout uncluttered. Make sure readers can see every symbol, diagram and image clearly.',
+  ],
   formats: [
     { title: 'Oral presentation', text: 'Selected high-scoring abstracts are presented from the podium, followed by discussion with the panel.' },
-    { title: 'Poster presentation', text: 'The presenting author attends the assigned poster session to present the work and answer questions.' },
+    { title: 'E-poster presentation', text: 'The presenting author attends the assigned poster session to present the work and answer questions.' },
   ],
   formatNote: 'The Scientific Committee decides the final format for every accepted abstract.',
   deadlineAndRegistration: [
@@ -156,18 +165,23 @@ export const ABSTRACT_GUIDELINES = {
     'Narrative reviews, study protocols and abstracts without results are not eligible. Case reports and case series are welcome when they add clinical learning.',
     'Work already published as a full paper is not eligible. Earlier presentation at another meeting must be disclosed. Duplicate submissions are not permitted.',
     'The presenting author must be one of the authors, have contributed substantially to the work and be able to explain its methods and findings.',
+    'List the presenting author and up to five co-authors. Enter the name and location of each institution where you carried out the work in the institution field.',
     'All co-authors must have approved the abstract, the order of authors and the submission.',
   ],
   wordLimit: 300,
-  wordLimitNote: 'The limit covers the four headings and the text under them. The title, authors and institution are entered separately and are not counted.',
+  wordLimitNote: 'The limit covers the six headings and the text under them. The title, authors and institution are entered separately and are not counted.',
   structure: [
-    { heading: 'Background', text: 'The clinical question in children or adolescents, and the aim of the study.' },
+    { heading: 'Introduction', text: 'Explain the clinical question and why it matters to children and adolescents.' },
+    { heading: 'Aims', text: 'State the main objective of your study.' },
     { heading: 'Methods', text: 'Design, setting, age group, participants, procedures and analysis.' },
     { heading: 'Results', text: 'The main findings with numbers and statistics where relevant. “Results will be presented” is not accepted.' },
-    { heading: 'Conclusion', text: 'What the results show for pediatric practice, without overstating them.' },
+    { heading: 'Discussion', text: 'Interpret the findings in the context of earlier work and explain the main limitations.' },
+    { heading: 'Conclusion', text: 'Explain what the findings mean for pediatric endocrinology practice.' },
   ],
   formatRules: [
-    'Define abbreviations at first use. Do not include references, tables or figures in the abstract body.',
+    'Keep the title brief and make the subject of the study clear. Define abbreviations at first use. References are not allowed.',
+    'Use single spacing and 11 pt Times New Roman in the abstract document.',
+    'You may include one image and one table. Give each a caption and place them at the bottom of the abstract in the optional PDF or DOCX attachment (up to 2 MB).',
     'For blinded review, keep author names, institutions and acknowledgements out of the abstract body.',
     'Never include anything that could identify a child: names, initials, hospital numbers, dates of birth or photographs.',
   ],
@@ -208,7 +222,13 @@ export type TariffWindow = {
   until?: string;
 };
 export type Fee = { amount: number | null; gst: 'incl' | 'plus' | 'none' };
-export type TariffRow = { category: string; currency: 'INR' | 'USD'; fees: Record<string, Fee | undefined> };
+export type TariffRow = {
+  category: string;
+  /** Existing form value, also stored in the registrations table. */
+  registrationCategory: string;
+  currency: 'INR' | 'USD';
+  fees: Record<string, Fee | undefined>;
+};
 
 const inr = (amount: number | null, gst: Fee['gst']): Fee => ({ amount, gst });
 
@@ -223,12 +243,12 @@ export const TARIFFS = {
     { id: 'late', label: 'Late', when: 'Until 30 September 2027', until: '2027-09-30' },
   ] as TariffWindow[],
   rows: [
-    { category: 'ISPAE member', currency: 'INR', fees: { earliest: inr(9000, 'incl'), early: inr(9500, 'incl'), regular: inr(10500, 'plus'), late: inr(12500, 'plus') } },
-    { category: 'Non-ISPAE member', currency: 'INR', fees: { early: inr(10500, 'incl'), regular: inr(11000, 'plus'), late: inr(14000, 'plus') } },
-    { category: 'Trainees and postgraduates', currency: 'INR', fees: { early: inr(7500, 'incl'), regular: inr(8500, 'plus'), late: inr(9500, 'plus') } },
-    { category: 'International delegates', currency: 'USD', fees: { early: inr(150, 'none'), regular: inr(150, 'none'), late: inr(175, 'none') } },
-    { category: 'Pediatricians and physicians, one day', currency: 'INR', fees: { early: inr(4000, 'none'), regular: inr(4500, 'none'), late: inr(5000, 'none') } },
-    { category: 'Allied healthcare professionals', currency: 'INR', fees: { early: inr(null, 'none'), regular: inr(null, 'none'), late: inr(null, 'none') } },
+    { registrationCategory: 'ISPAE Member', category: 'ISPAE member', currency: 'INR', fees: { earliest: inr(9000, 'incl'), early: inr(9500, 'incl'), regular: inr(10500, 'plus'), late: inr(12500, 'plus') } },
+    { registrationCategory: 'Non ISPAE Member', category: 'Non-ISPAE member', currency: 'INR', fees: { early: inr(10500, 'incl'), regular: inr(11000, 'plus'), late: inr(14000, 'plus') } },
+    { registrationCategory: 'Trainees / PGs', category: 'Trainees and postgraduates', currency: 'INR', fees: { early: inr(7500, 'incl'), regular: inr(8500, 'plus'), late: inr(9500, 'plus') } },
+    { registrationCategory: 'International Delegates', category: 'International delegates', currency: 'USD', fees: { early: inr(150, 'none'), regular: inr(150, 'none'), late: inr(175, 'none') } },
+    { registrationCategory: 'Pediatricians and Physicians (1-day)', category: 'Pediatricians and physicians, one day', currency: 'INR', fees: { early: inr(4000, 'none'), regular: inr(4500, 'none'), late: inr(5000, 'none') } },
+    { registrationCategory: 'Allied HCPs', category: 'Allied healthcare professionals', currency: 'INR', fees: { early: inr(null, 'none'), regular: inr(null, 'none'), late: inr(null, 'none') } },
   ] as TariffRow[],
   spot: { amount: 15000, gst: 'plus' } as Fee,
   notes: [
@@ -236,6 +256,16 @@ export const TARIFFS = {
     'Fees marked “to be announced” will be published by the Organising Committee.',
   ],
 };
+
+const conferenceDate = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function currentTariffWindow(now: Date) {
+  // The poster gives no year for the October promotion. Only use dated windows.
+  const today = conferenceDate.format(now);
+  return TARIFFS.windows.find(window => window.until && today <= window.until);
+}
 
 export const TERMS = {
   // DRAFT for the Organising Committee to approve before publishing.

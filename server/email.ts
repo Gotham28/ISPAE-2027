@@ -211,7 +211,7 @@ async function claim(pool: Pool, only: string | null): Promise<Due | undefined> 
  * yesterday's emails still counted.
  */
 export const ABSTRACT_DAILY_LIMIT = 60;
-/** Abstract emails also stop here, counting every email of 24 hours and the registrations still waiting. */
+/** Abstract emails and payment receipts share this limit with the registration queue. */
 export const SHARED_DAILY_LIMIT = 80;
 /**
  * Places of both limits that only decisions, withdrawals and presenter reminders may use. Anyone can submit, so
@@ -228,6 +228,31 @@ const authorEvents = "'submitted', 'resubmitted', 'accepted', 'returned', 'rejec
 /** Abstract `a` is accepted, its presenter has no on-time payment, and there is still time. */
 const needsReminder = () => `(a.status LIKE 'Accepted%' AND NOT ${presenterPaidOnTime}
   AND to_timestamp(${Date.now() / 1000}) <= ${effectivePresenterDeadline})`;
+
+export async function lockEmailQuota(client: PoolClient) {
+  await client.query('SELECT pg_advisory_xact_lock(2027, 1)');
+}
+
+/** Include waiting registration emails and reservations whose provider reply is unknown. */
+export async function emailQuotaUse(client: PoolClient) {
+  const { rows: [usage] } = await client.query<{ abstracts: number; everything: number }>(`
+    SELECT count(*) FILTER (WHERE kind <> 'registration_received' AND used_at > now() - interval '23 hours')::int AS abstracts,
+      count(*) FILTER (WHERE used_at > now() - interval '24 hours'
+        OR kind='registration_received' AND status IN ('queued', 'sending'))::int AS everything
+    FROM (SELECT kind, status, greatest(first_attempt_at, sent_at) AS used_at FROM ispae_2027.email_outbox) all_emails`);
+  // Registration-only databases can run the email queue before installing payments.
+  const { rows: [table] } = await client.query<{ present: boolean }>(
+    "SELECT to_regclass('payment_transactions') IS NOT NULL AS present");
+  if (table.present) {
+    const { rows: [receipts] } = await client.query<{ count: number }>(`
+      SELECT count(*)::int FROM payment_transactions p
+      WHERE greatest((to_jsonb(p)->>'receipt_sent_at')::timestamptz,
+        (to_jsonb(p)->>'receipt_first_attempt_at')::timestamptz,
+        CASE WHEN (to_jsonb(p)->>'receipt_attempts')::int>0 THEN p.captured_at END) > now() - interval '24 hours'`);
+    usage.everything += receipts.count;
+  }
+  return usage;
+}
 
 /** What an abstract or account email is about. For queries on `email_outbox o`. */
 const subject = `LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id
@@ -280,7 +305,7 @@ interface DueAbstract extends AbstractNews {
  */
 async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract | 'busy' | undefined> {
   return transaction(pool, async client => {
-    await client.query('SELECT pg_advisory_xact_lock(2027, 1)'); // One claim at a time, or two could pass the limits together.
+    await lockEmailQuota(client);
     // due_at is five minutes after the claim, until the email is due again.
     const busy = await client.query(`
       SELECT 1 FROM ispae_2027.email_outbox lane
@@ -290,13 +315,13 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
         AND EXISTS (SELECT 1 FROM ispae_2027.email_outbox
           WHERE kind <> 'registration_received' AND status IN ('queued', 'sending') AND due_at <= now()) LIMIT 1`, [pauseMs]);
     if (busy.rowCount) return 'busy';
+    const usage = await emailQuotaUse(client);
     const claimed = await client.query<{ id: string; maybeSent: boolean }>(`
       WITH used AS (
         SELECT count(*) FILTER (WHERE kind <> 'registration_received' AND used_at > now() - interval '23 hours') AS abstracts,
           count(*) FILTER (WHERE kind <> 'registration_received' AND NOT decision AND used_at > now() - interval '23 hours') AS others,
           count(*) FILTER (WHERE decision AND used_at > now() - interval '24 hours') AS decisions,
-          count(*) FILTER (WHERE used_at > now() - interval '24 hours'
-            OR kind='registration_received' AND status IN ('queued', 'sending')) AS everything
+          $4::int AS everything
         FROM (SELECT o.kind, o.status, greatest(o.first_attempt_at, o.sent_at) AS used_at, ${isDecision} AS decision
           FROM ispae_2027.email_outbox o LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id) all_emails
       ), due AS (
@@ -317,7 +342,7 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
       SET status='sending', attempts=o.attempts+1, first_attempt_at=coalesce(o.first_attempt_at, now()),
           next_attempt_at=now() + interval '5 minutes'
       FROM due WHERE o.id=due.id RETURNING o.id, due.maybe_sent AS "maybeSent"`,
-      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT, RESERVED_FOR_DECISIONS]);
+      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT, RESERVED_FOR_DECISIONS, usage.everything]);
     if (!claimed.rowCount) return undefined;
     const { id, maybeSent } = claimed.rows[0];
     // A restore waits for this, or this waits for the restore. Otherwise it could miss an email that is set aside below.

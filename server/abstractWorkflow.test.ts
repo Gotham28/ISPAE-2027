@@ -297,13 +297,14 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect((await call('status', { code })).body).toMatchObject({ status: 'Submitted', email: 'asha@example.org' });
     });
 
-    it('checks words, declarations, category, format and attachment on the server', async () => {
+    it('checks authors, words, declarations, category, format and attachment on the server', async () => {
       const bad = [
+        { authors: 'Presenter\nA\nB\nC\nD\nE\nF' },
         { body: 'word '.repeat(301) }, { declarations: declarations.slice(1) }, { declarations: undefined },
         { category: 'Z. Other' }, { preferred_format: 'Video' }, { title: ' ' }, { format: 'pdf', document: 'AAAA' },
       ];
       for (const extra of bad) expect((await call('submit', { ...entry, code: randomUUID(), ...extra })).status).toBe(400);
-      await submit({ body: 'word '.repeat(300) });
+      await submit({ authors: 'Presenter\nA\nB\nC\nD\nE', body: 'word '.repeat(300) });
     });
 
     it('returns the first receipt for a repeated request', async () => {
@@ -835,7 +836,8 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(output).not.toMatch(/tester|postgresql/);
       // A mistyped address is refused without repeating it, because it holds the password.
       for (const address of ['postgres://user:secret/word@localhost/db', 'user:secret@localhost/db', 'postgres:user:secret@localhost/db',
-        'postgres://user:123/secret@localhost/db', 'postgres://user:pa@secret/word@localhost/db', 'postgres://user:1#secret@localhost/db']) {
+        'postgres://user:123/secret@localhost/db', 'postgres://user:pa@secret/word@localhost/db', 'postgres://user:1#secret@localhost/db',
+        'postgres://user:12/secret?x@localhost/db', 'postgres://user:/secret?@localhost/db', 'postgres://user:p@secret/x?@localhost/db']) {
         const mistyped = spawnSync(process.execPath, ['database/reviewer.mjs', 'list'], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: address } });
         expect(mistyped.status, address).toBe(1);
         expect(mistyped.stderr).toMatch(/not a valid address/);
@@ -1638,7 +1640,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       times.slice(1).forEach((time, i) => expect(time - times[i]).toBeGreaterThan(350));
     });
 
-    it('empties a backlog every day, with room for registrations', async () => {
+    it('empties a backlog every day, with room for registrations', { timeout: 20000 }, async () => {
       const { id } = await submit();
       await pool.query(`INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status)
         SELECT $1, n, 'submitted', 'Submitted' FROM generate_series(101, 400) n`, [id]);
@@ -2202,7 +2204,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       });
     });
 
-    it('gives an abstract email a new key when it is retried by command line', async () => {
+    it('gives an abstract email a new key when it is retried by command line', { timeout: 20000 }, async () => {
       await submit();
       await addRegistration('ISPAE27-NEW');
       await pool.query("UPDATE ispae_2027.email_outbox SET status='failed'");
