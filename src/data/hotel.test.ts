@@ -7,13 +7,13 @@ import {
 const picture = (path: string) => existsSync(new URL(`../../public${path}`, import.meta.url));
 
 describe('publish switch', () => {
-  it('is off, so a production build hides the page', () => {
-    expect(HOTEL_PAGE_PUBLISHED).toBe(false);
-    expect(hotelPageVisible(HOTEL_PAGE_PUBLISHED, false)).toBe(false);
+  it('is on, so a production build shows the page', () => {
+    expect(HOTEL_PAGE_PUBLISHED).toBe(true);
+    expect(hotelPageVisible(HOTEL_PAGE_PUBLISHED, false)).toBe(true);
   });
-  it('shows the page locally, and everywhere once published', () => {
+  it('hides the page in production when off, and always shows it locally', () => {
+    expect(hotelPageVisible(false, false)).toBe(false);
     expect(hotelPageVisible(false, true)).toBe(true);
-    expect(hotelPageVisible(true, false)).toBe(true);
   });
 });
 
