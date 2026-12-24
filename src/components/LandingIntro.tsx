@@ -13,7 +13,7 @@ import { Kasavu } from './KeralaScenes';
  */
 
 const ROWS = ['ISPAE', '2027'];
-const FLY_MS = 1800;
+const FLY_MS = 1600;
 
 type Glyph = { ch: string; x: number; y: number; i: number };
 
@@ -136,9 +136,11 @@ export function LandingIntro({ onFly, onDone }: { onFly: () => void; onDone: () 
           </text>
         ))}
         <rect width={view.w} height={view.h} mask="url(#li-window)" className="li-paper" />
-        {glyphs.map((g) => (
-          <text key={g.i} x={g.x} y={g.y} style={{ ...font, '--i': g.i } as CSSProperties} className="li-ink">{g.ch}</text>
-        ))}
+        <g className="li-ink-layer">
+          {glyphs.map((g) => (
+            <text key={g.i} x={g.x} y={g.y} style={{ ...font, '--i': g.i } as CSSProperties} className="li-ink">{g.ch}</text>
+          ))}
+        </g>
       </svg>
 
       <div className="li-head" style={{ top: Math.max(84, top - size * 0.42) }}>
