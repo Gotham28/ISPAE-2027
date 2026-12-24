@@ -1,16 +1,19 @@
 import {
-  ABSTRACT_DEADLINE_ISO, ABSTRACT_NOTIFY_BY_ISO, ABSTRACT_OPENS_ISO, ABSTRACT_REVISIONS_UNTIL_ISO, EVENT_GATES,
+  ABSTRACT_DEADLINE_ISO, ABSTRACT_NOTIFY_BY_ISO, ABSTRACT_OPENS_ISO, ABSTRACT_REVISIONS_UNTIL_ISO, EVENT_FACTS, EVENT_GATES,
+  PRESENTER_DEADLINE_ISO,
 } from '../config/event.js';
 
 // The one list of statuses and decisions. database/abstract-workflow.sql checks the same names, and
 // server/abstractWorkflow.ts holds the rules for moving between them.
-export const statuses = ['Submitted', 'With faculty', 'Returned', 'Accepted (oral)', 'Accepted (e-poster)', 'Rejected'] as const;
+export const statuses = ['Submitted', 'With faculty', 'Returned', 'Accepted (oral)', 'Accepted (e-poster)', 'Rejected', 'Withdrawn'] as const;
 export type Status = typeof statuses[number];
 export const decisions = ['Accepted (oral)', 'Accepted (e-poster)', 'Returned', 'Rejected'] as const satisfies readonly Status[];
 export type Decision = typeof decisions[number];
 export const isAccepted = (status: Status) => status.startsWith('Accepted');
-/** Final for the author. Only a coordinator can reopen it. */
-export const isFinal = (status: Status) => isAccepted(status) || status === 'Rejected';
+/** A decision that is final for the author. Only a coordinator can reopen it. */
+export const isDecided = (status: Status) => isAccepted(status) || status === 'Rejected';
+/** Nobody has to do anything more. */
+export const isFinal = (status: Status) => isDecided(status) || status === 'Withdrawn';
 /** The author must be told why. */
 export const needsRemarks = (decision: Decision) => decision === 'Returned' || decision === 'Rejected';
 
@@ -38,7 +41,13 @@ export const maxDocumentBytes = 2 * 1024 * 1024;
 /** Days with one faculty member before the coordinators see the abstract as overdue. Shown to staff only. */
 export const OVERDUE_DAYS = 14;
 
-/** What faculty may see. No author, institution, email or attachment, not even that there is one. */
+/** Worked out from the presenter's registration and its payment each time it is read. Never stored, and never sent to faculty. */
+export type PresenterStatus = 'Not registered' | 'Registered, unpaid' | 'Paid after deadline' | 'Paid';
+
+/**
+ * What faculty may see. No author, institution, email or attachment, and nothing about a presenter: `version` leaves out
+ * the steps about one, so nobody can tell from it that there was any.
+ */
 export interface FacultyRow {
   id: number;
   title: string;
@@ -47,7 +56,6 @@ export interface FacultyRow {
   status: Status;
   version: number;
   assigned_at: string;
-  updated_at: string;
 }
 export interface FacultyAbstract extends FacultyRow {
   body: string;
@@ -69,9 +77,15 @@ export interface Submission {
   format: 'pdf' | 'docx' | null;
   version: number;
   updated_at: string;
+  presenter_status: PresenterStatus;
+  /** A later date for the presenter of this abstract. Null: the date for everyone. See presentBy(). */
+  present_by: string | null;
 }
 
 export interface CoordinatorRow extends Omit<Submission, 'body' | 'feedback'> {
+  /** From the presenter's registration. Null: none linked. */
+  presenter_name: string | null;
+  presenter_category: string | null;
   assignee_id: number | null;
   assignee_name: string | null;
   /** False when the assigned person has been deactivated and the abstract needs someone else. */
@@ -79,13 +93,15 @@ export interface CoordinatorRow extends Omit<Submission, 'body' | 'feedback'> {
   assigned_at: string | null;
 }
 export type AbstractEvent = 'imported' | 'submitted' | 'resubmitted' | 'assigned' | 'reassigned'
-  | 'returned' | 'accepted' | 'rejected' | 'handed back' | 'reopened';
+  | 'returned' | 'accepted' | 'rejected' | 'handed back' | 'reopened' | 'presenter' | 'extended' | 'withdrawn' | 'restored';
 export interface HistoryEntry {
   version: number;
   event: AbstractEvent;
   status: Status;
   actor: string | null;
   assignee: string | null;
+  /** The registered presenter at that version. */
+  presenter: string | null;
   note: string;
   title: string | null;
   authors: string | null;
@@ -108,7 +124,7 @@ export interface EmailProblem {
   id: string;
   /** The abstract. Null: about a faculty account. */
   number: number | null;
-  event: AbstractEvent | AccountEvent;
+  event: AbstractEvent | AccountEvent | 'reminder';
   recipient: string | null;
   to_author: boolean;
   /** failed: refused, not sent. check: may have arrived. retrying: the server tries again by itself. missing: never queued. */
@@ -122,6 +138,8 @@ export interface EmailOverview {
   on: boolean;
   /** Abstract emails a day. */
   limit: number;
+  /** Of these, kept for decisions, withdrawals and presenter reminders. */
+  reserved: number;
   waiting: number;
   /** When the oldest waiting email was queued. */
   since: string | null;
@@ -176,14 +194,34 @@ export const submissionSwitchOpen = () => EVENT_GATES.abstractPortalOpen && EVEN
 export const acceptsNewAbstracts = (now = Date.now()) => submissionSwitchOpen() && submissionWindow(now) === 'open';
 export const acceptsRevisions = (now = Date.now(), until = ABSTRACT_REVISIONS_UNTIL_ISO) => !until || now <= Date.parse(until);
 
-const indianDate = (iso: string) =>
+export const indianDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', year: 'numeric' });
+/** '2027-09-07': the day it is in India. */
+export const indianDay = (time: number) => new Date(time).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 /** Why no new abstract can be sent, for the page and for the server's refusal. */
 export function closedMessage(submissionDates: SubmissionWindow) {
   if (submissionDates === 'early') return `Abstract submission opens on ${indianDate(ABSTRACT_OPENS_ISO)}.`;
   if (submissionDates === 'over') return `Abstract submission closed on ${indianDate(ABSTRACT_DEADLINE_ISO)}.`;
   return 'New abstracts are not being accepted.';
 }
+
+/** Last moment to confirm the presenter of an accepted abstract. */
+export const presentBy = (extended: string | null) => extended ?? PRESENTER_DEADLINE_ISO;
+/** Checked by the server when a presenter is confirmed. A date that cannot be read is over. */
+export const presenterDateOver = (extended: string | null, now = Date.now()) => !(now <= Date.parse(presentBy(extended)));
+/** The end of that day in India, or null if the day is not a later date for a presenter, before the meeting. */
+export function extendedDate(day: string, now = Date.now()) {
+  const end = Date.parse(day + 'T23:59:59.999+05:30');
+  // '2027-09-31' would silently become 1 October.
+  const real = !Number.isNaN(end) && indianDay(end) === day;
+  return real && end > Date.parse(PRESENTER_DEADLINE_ISO) && end >= now && end < Date.parse(EVENT_FACTS.meetingStartIso) ? new Date(end).toISOString() : null;
+}
+
+/** The first and last day that extendedDate() takes, for the date field of the coordinators. */
+export const extensionDays = (now = Date.now()) => {
+  const day = 86400000;
+  return { min: indianDay(Math.max(now, Date.parse(PRESENTER_DEADLINE_ISO) + day)), max: indianDay(Date.parse(EVENT_FACTS.meetingStartIso) - day) };
+};
 
 /** Full days until the last day for telling authors: 0 on that day, negative after it. Null: no date. */
 export function daysToNotify(now = Date.now(), by = ABSTRACT_NOTIFY_BY_ISO) {

@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { Client, Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { currentStaffRecipient, deliver, emailSettings, type EmailSettings } from './email';
-import { registrationReceived } from './emailTemplates';
+import { abstractEmail, registrationReceived, type AbstractNews } from './emailTemplates';
 
 /** Work that the server does after it has answered. */
 const background = vi.hoisted(() => [] as Promise<unknown>[]);
@@ -61,6 +61,82 @@ describe('queued staff email origin', () => {
     expect(currentStaffRecipient('account_invited', true, 'faculty', 'https://site.test', '')).toBe(false);
     expect(currentStaffRecipient('account_enrolled', true, 'faculty', 'https://site.test', 'https://site.test')).toBe(true);
     expect(currentStaffRecipient('account_enrolled', true, 'coordinator', 'https://site.test', 'https://site.test')).toBe(true);
+  });
+});
+
+describe('emails about the presenter', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-08-20T00:00:00Z') }); });
+  afterEach(() => { vi.useRealTimers(); });
+  const accepted: AbstractNews = { kind: 'abstract_author', number: 12, event: 'accepted', status: 'Accepted (oral)' };
+  const reminder: AbstractNews = { kind: 'abstract_reminder', number: 12, event: null, status: null };
+  /** Both versions of an email. Every sentence must be in each of them. */
+  const parts = (news: AbstractNews) => {
+    const { html, text } = abstractEmail(news, 'https://site.test', 'https://site.test', true);
+    return [html, text];
+  };
+
+  it('say by when the presenter must be registered and paid, and how to confirm them', () => {
+    for (const news of [accepted, { ...accepted, paid: false, presentBy: null }, reminder]) {
+      for (const part of parts(news)) {
+        expect(part).toContain('the presenting author must be registered and paid by 15 September 2027. The presenter can be you or a co-author.');
+        expect(part).toContain('Confirm your own registration or create a private link for your co-author to confirm theirs.');
+        expect(part).toContain('https://site.test/abstracts');
+      }
+    }
+  });
+
+  it('use the later date of the abstract, on its day in India', () => {
+    for (const presentBy of ['2027-09-20T18:29:59.999Z', new Date('2027-09-20T18:29:59.999Z')]) {
+      for (const part of [...parts({ ...accepted, presentBy }), ...parts({ ...reminder, presentBy })]) {
+        expect(part).toContain('registered and paid by 20 September 2027');
+        expect(part).not.toContain('15 September');
+      }
+    }
+  });
+
+  it('ask only for the payment once a presenter is confirmed', () => {
+    for (const news of [{ ...accepted, linked: true }, { ...reminder, linked: true }]) {
+      for (const part of parts(news)) {
+        expect(part).toContain('The presenter is registered, but the payment is not confirmed yet. It must be confirmed by 15 September 2027.');
+        expect(part).not.toMatch(/confirm the presenter|still needs|must be registered/);
+      }
+    }
+    expect(abstractEmail({ ...reminder, linked: true }, 'https://site.test', 'https://site.test', true).subject)
+      .toBe('ISPAE 2027: Abstract #12: the presenter’s payment is not confirmed');
+  });
+
+  it('ask for nothing once the payment is confirmed', () => {
+    for (const part of parts({ ...accepted, paid: true })) {
+      expect(part).toContain('Nothing more is needed.');
+      expect(part).not.toMatch(/must be registered|September/);
+    }
+  });
+
+  it('directs late payments to the secretariat for review', () => {
+    for (const part of parts({ ...accepted, linked: true, paidLate: true })) {
+      expect(part).toContain('The presenter paid after the 15 September 2027 deadline. Please write to the conference secretariat for review.');
+      expect(part).not.toContain('Nothing more is needed.');
+    }
+  });
+
+  it('send an author who is too late to the secretariat', () => {
+    vi.setSystemTime(Date.parse('2027-09-16T00:00:00+05:30'));
+    for (const part of parts(accepted)) {
+      expect(part).toContain('had to be registered and paid by 15 September 2027. That date has passed');
+      expect(part).not.toContain('create a private link');
+    }
+  });
+
+  it('name no fee, and leave the presenter out of every other email', () => {
+    const news: AbstractNews[] = [accepted, { ...accepted, paid: true }, reminder,
+      ...(['submitted', 'resubmitted', 'returned', 'rejected', 'withdrawn'] as const).map(event => ({
+        ...accepted, event, status: ({ submitted: 'Submitted', resubmitted: 'With faculty', returned: 'Returned', rejected: 'Rejected', withdrawn: 'Withdrawn' } as const)[event],
+      }))];
+    news.forEach((item, i) => {
+      const [, text] = parts(item);
+      expect(text).not.toMatch(/₹|INR|USD|Rs\.?\s?\d|\bfee\b/i);
+      if (i > 2) expect(text).not.toMatch(/registered and paid|15 September/);
+    });
   });
 });
 

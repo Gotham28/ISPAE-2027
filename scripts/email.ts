@@ -24,6 +24,13 @@ const abstractSamples: Record<string, Omit<AbstractNews, 'number'>> = {
   'author-revision-received': { kind: 'abstract_author', event: 'resubmitted', status: 'With faculty' },
   'author-accepted-oral': { kind: 'abstract_author', event: 'accepted', status: 'Accepted (oral)' },
   'author-accepted-e-poster': { kind: 'abstract_author', event: 'accepted', status: 'Accepted (e-poster)' },
+  'author-accepted-paid': { kind: 'abstract_author', event: 'accepted', status: 'Accepted (oral)', paid: true },
+  'author-accepted-later-date': { kind: 'abstract_author', event: 'accepted', status: 'Accepted (oral)', presentBy: '2027-09-25T23:59:59.999+05:30' },
+  'author-accepted-unpaid': { kind: 'abstract_author', event: 'accepted', status: 'Accepted (oral)', linked: true },
+  'author-accepted-too-late': { kind: 'abstract_author', event: 'accepted', status: 'Accepted (oral)', presentBy: '2026-01-01T00:00:00+05:30' },
+  'author-reminder': { kind: 'abstract_reminder', event: null, status: null },
+  'author-reminder-unpaid': { kind: 'abstract_reminder', event: null, status: null, linked: true },
+  'author-withdrawn': { kind: 'abstract_author', event: 'withdrawn', status: 'Withdrawn' },
   'author-returned': { kind: 'abstract_author', event: 'returned', status: 'Returned' },
   'author-rejected': { kind: 'abstract_author', event: 'rejected', status: 'Rejected' },
   'faculty-assigned': { kind: 'abstract_faculty', event: 'assigned', status: 'With faculty' },
@@ -32,6 +39,7 @@ const abstractSamples: Record<string, Omit<AbstractNews, 'number'>> = {
   'faculty-invited': { kind: 'account_invited', event: null, status: null },
   'faculty-enrolled': { kind: 'account_enrolled', event: null, status: null },
   'coordinator-new': { kind: 'abstract_coordinator', event: 'submitted', status: 'Submitted' },
+  'coordinator-restored': { kind: 'abstract_coordinator', event: 'restored', status: 'Submitted' },
   'coordinator-handed-back': { kind: 'abstract_coordinator', event: 'handed back', status: 'Submitted' },
   'coordinator-revision-without-reviewer': { kind: 'abstract_coordinator', event: 'resubmitted', status: 'Submitted' },
 };
@@ -52,7 +60,7 @@ async function main() {
     const folder = mkdtempSync(join(tmpdir(), 'ispae-email-'));
     const messages = {
       'registration-received': registrationReceived(sample, site, true),
-      ...Object.fromEntries(Object.entries(abstractSamples).map(([name, news]) => [name, abstractEmail({ ...news, number: news.event && 12 }, site, site, true)])),
+      ...Object.fromEntries(Object.entries(abstractSamples).map(([name, news]) => [name, abstractEmail({ ...news, number: news.kind.startsWith('account') ? null : 12 }, site, site, true)])),
     };
     for (const [name, message] of Object.entries(messages)) {
       writeFileSync(join(folder, name + '.html'), message.html);

@@ -86,7 +86,7 @@ class TooMany extends Error {}
 /** Registrations allowed for one mailbox. Normalize only verified consumer Gmail aliases. */
 const MAILBOX_LIMIT = 5;
 const gmailDomains = ['gmail.com', 'googlemail.com'];
-const mailbox = (email: string) => {
+export const mailbox = (email: string) => {
   const domain = `split_part(lower(${email}), '@', 2)`;
   const local = `split_part(lower(${email}), '@', 1)`;
   return `CASE WHEN ${domain} IN (${gmailDomains.map(domain => "'" + domain + "'").join(', ')})
@@ -98,9 +98,11 @@ function lookupMailbox(email: string) {
   return gmailDomains.includes(domain) ? local.split('+')[0].replaceAll('.', '') + '@gmail.com' : email;
 }
 
+/** Plain addresses only, in lower case: 'x<someone@example.org>' would reach someone@example.org each time x changes. */
+export const PLAIN_EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+
 async function save(req: IncomingMessage, body: Record<string, unknown>, email: string) {
-  // Plain addresses only: 'x<someone@example.org>' would reach someone@example.org each time x changes.
-  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email)) throw new InvalidRequest('Please enter a valid email.');
+  if (!PLAIN_EMAIL.test(email)) throw new InvalidRequest('Please enter a valid email.');
   const category = field(body.category);
   const dietary = field(body.dietary);
   const contact = field(body.contactNo, 32);

@@ -25,6 +25,7 @@ const hints: Record<PageView, string> = {
   about: 'Find out who is hosting the meeting, or explore the programme.',
   programme: 'Choose a day to save it or add it to Google Calendar.',
   abstracts: 'Check the guidelines before preparing your abstract.',
+  presenter: 'Enter your own registration details on the form. Keep them out of chat.',
   contact: 'Keep your registration reference handy for your next visit.',
   pet: 'ISPAE will confirm the PET School dates and venue.',
   workshops: 'Workshop details will be announced shortly.',

@@ -1,6 +1,6 @@
 import { EVENT_FACTS } from '../src/config/event.js';
 import type { RegistrationSummary } from '../src/config/registration.js';
-import type { AbstractEvent, Status } from '../src/data/abstracts.js';
+import { indianDate, presentBy, presenterDateOver, type AbstractEvent, type Status } from '../src/data/abstracts.js';
 
 export interface EmailMessage {
   subject: string;
@@ -91,7 +91,7 @@ ${button(link, 'Check your registration')}`;
   };
 }
 
-export type AbstractEmailKind = 'abstract_author' | 'abstract_faculty' | 'abstract_coordinator' | 'account_invited' | 'account_enrolled';
+export type AbstractEmailKind = 'abstract_author' | 'abstract_reminder' | 'abstract_faculty' | 'abstract_coordinator' | 'account_invited' | 'account_enrolled';
 
 /** All that an abstract email is made from. No title, text, names, remarks or codes can reach it. */
 export interface AbstractNews {
@@ -101,15 +101,41 @@ export interface AbstractNews {
   event: AbstractEvent | null;
   /** The status that the event led to. */
   status: Status | null;
+  /** The presenter's payment was made by the deadline. */
+  paid?: boolean;
+  paidLate?: boolean;
+  /** A presenter is confirmed, paid or not. */
+  linked?: boolean;
+  /** A later date for this presenter. Null or missing: the date for everyone. */
+  presentBy?: Date | string | null;
+}
+
+/** What the presenter of an accepted abstract still has to do. No amount: the fee after 31 July is not decided. */
+function presenterLines({ paid, paidLate, linked, presentBy: later }: AbstractNews): string[] {
+  if (paid) return ['The presenter is registered and the payment is confirmed. Nothing more is needed.'];
+  const extended = later ? new Date(later).toISOString() : null;
+  const date = indianDate(presentBy(extended));
+  if (paidLate) return [`The presenter paid after the ${date} deadline. Please write to the conference secretariat for review.`];
+  if (presenterDateOver(extended)) return [`The presenter had to be registered and paid by ${date}. That date has passed, so please write to the conference secretariat.`];
+  if (linked) return [`The presenter is registered, but the payment is not confirmed yet. It must be confirmed by ${date}.`, 'If someone else will present, change the presenter on the Abstracts page.'];
+  return [
+    `To present it, the presenting author must be registered and paid by ${date}. The presenter can be you or a co-author.`,
+    'On the Abstracts page, check your submission status. Confirm your own registration or create a private link for your co-author to confirm theirs. The presenter can confirm before payment.',
+  ];
 }
 
 /** DRAFT wording, for the organisers to approve or change. */
-function abstractWording({ kind, number, event, status }: AbstractNews): { title: string; lines: string[] } {
+function abstractWording(news: AbstractNews): { title: string; lines: string[] } {
+  const { kind, number, event, status } = news;
   const it = `Abstract #${number}`;
+  if (kind === 'abstract_reminder' && news.paidLate) return { title: `${it}: the presenter paid after the deadline`, lines: ['Your abstract has been accepted.', ...presenterLines(news)] };
+  if (kind === 'abstract_reminder' && news.linked) return { title: `${it}: the presenter’s payment is not confirmed`, lines: ['Your abstract has been accepted.', ...presenterLines(news)] };
+  if (kind === 'abstract_reminder') return { title: `${it} still needs a registered presenter`, lines: ['Your abstract has been accepted, but we do not have a paid registration for its presenter yet.', ...presenterLines(news)] };
   if (kind === 'account_invited') return { title: 'You are invited to review abstracts', lines: ['A conference coordinator has invited you to review abstracts. They will give you a one-time invitation code themselves. It is not in this email.', 'Please use the code yourself and do not pass it on. Whoever uses it signs in under your name.'] };
   if (kind === 'account_enrolled') return { title: 'Your reviewer sign-in is ready', lines: ['A passkey has been set up for your reviewer account. Decisions made with it are recorded under your name.', 'If you did not do this yourself, tell the conference secretariat at once.'] };
   if (kind === 'abstract_coordinator') {
     if (event === 'submitted') return { title: `${it} is waiting for a reviewer`, lines: ['A new abstract has been submitted. Please assign it to a faculty member.'] };
+    if (event === 'restored') return { title: `${it} is waiting for a reviewer`, lines: ['A withdrawn abstract has been restored. Please assign it to a faculty member.'] };
     return {
       title: `${it} needs a new reviewer`,
       lines: [event === 'handed back'
@@ -124,11 +150,12 @@ function abstractWording({ kind, number, event, status }: AbstractNews): { title
   }
   if (event === 'submitted') return { title: 'We have received your abstract', lines: [`Thank you. Your abstract has the number #${number}. We will email you when there is a decision.`] };
   if (event === 'resubmitted') return { title: 'We have received your revision', lines: [`Thank you. We have your revision of abstract #${number}. We will email you when there is a decision.`] };
+  if (event === 'withdrawn') return { title: `${it} has been withdrawn`, lines: ['The conference has withdrawn your abstract. It is no longer under review and will not be presented at the meeting.', 'If you did not expect this, please write to the conference secretariat.'] };
   if (status === 'Returned') return { title: `${it} needs changes`, lines: ['The reviewer has returned your abstract with remarks. Read them on the conference website and send your revision there.'] };
   if (status === 'Rejected') return { title: `Decision on abstract #${number}`, lines: ['The review of your abstract is complete. It was not selected for presentation at the meeting.', 'The reviewer’s remarks are on the conference website. Thank you for sending your work.'] };
   return {
     title: `${it} has been accepted`,
-    lines: [`Your abstract has been accepted for ${status === 'Accepted (oral)' ? 'oral' : 'e-poster'} presentation. Any remarks from the reviewer are on the conference website.`],
+    lines: [`Your abstract has been accepted for ${status === 'Accepted (oral)' ? 'oral' : 'e-poster'} presentation. Any remarks from the reviewer are on the conference website.`, ...presenterLines(news)],
   };
 }
 
@@ -137,8 +164,10 @@ const SIGN_IN = 'On the Abstracts page, choose Reviewer sign-in and use your pas
 /** `site` holds the pictures. `origin` is where this person uses the portal: a passkey works on one address only. */
 export function abstractEmail(news: AbstractNews, site: string, origin: string, canReply: boolean): EmailMessage {
   const { title, lines } = abstractWording(news);
+  const author = ['Dear author,', 'On the Abstracts page, choose Check status and enter your private tracking code. For your safety, the code is not in this email.', 'Open the Abstracts page'];
   const [greeting, how, label] = {
-    abstract_author: ['Dear author,', 'On the Abstracts page, choose Check status and enter your private tracking code. For your safety, the code is not in this email.', 'Open the Abstracts page'],
+    abstract_author: author,
+    abstract_reminder: author,
     abstract_faculty: ['Dear faculty member,', `${SIGN_IN} If you have not set one up yet, choose Use invitation and enter the code from your coordinator.`, 'Open the Abstracts page'],
     abstract_coordinator: ['Dear coordinator,', SIGN_IN, 'Open the Abstracts page'],
     account_invited: ['Dear faculty member,', 'Once you have the code, open the Abstracts page, choose Reviewer sign-in, then Use invitation.', 'Open the Abstracts page'],

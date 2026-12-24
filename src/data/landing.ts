@@ -2,7 +2,7 @@
 // Anything marked `pending` or `draft` is awaiting the Organising Committee: the page hides it
 // or labels it until a real value is filled in here. Never replace a pending value with a guess.
 
-import { ABSTRACT_OPENS_ISO, ABSTRACT_DEADLINE_ISO, ABSTRACT_NOTIFY_BY_ISO, EVENT_FACTS, EVENT_GATES } from '../config/event.js';
+import { ABSTRACT_OPENS_ISO, ABSTRACT_DEADLINE_ISO, ABSTRACT_NOTIFY_BY_ISO, EVENT_FACTS, EVENT_GATES, PRESENTER_DEADLINE_ISO } from '../config/event.js';
 import { UDS_LANDMARK_DISTANCES } from './conference.js';
 
 /** Opening of the main meeting, in IST. */
@@ -129,6 +129,7 @@ const ABSTRACT_DATES = {
   opens: ABSTRACT_OPENS_ISO ? abstractDate(ABSTRACT_OPENS_ISO) : 'No opening restriction',
   closes: ABSTRACT_DEADLINE_ISO ? abstractDate(ABSTRACT_DEADLINE_ISO, ', 11:59 PM (IST)') : 'No deadline',
   decisions: abstractDate(ABSTRACT_NOTIFY_BY_ISO),
+  presenter: abstractDate(PRESENTER_DEADLINE_ISO),
 };
 
 /**
@@ -141,7 +142,7 @@ export const ABSTRACT_GUIDELINES = {
   opens: ABSTRACT_DATES.opens,
   deadline: ABSTRACT_DATES.closes,
   selection: ABSTRACT_DATES.decisions,
-  presenterRegistration: '15 September 2027',
+  presenterRegistration: ABSTRACT_DATES.presenter,
   posterRules: [
     'Prepare a landscape PowerPoint file (.ppt or .pptx) in a 16:9 aspect ratio. The file must be 5 MB or smaller. Leave out videos and animations.',
     'Use at least 10 pt type. Recommended fonts include Calibri, Cambria, Arial Bold and Adobe Garamond Pro. Use dark text on a light background, preferably white.',
@@ -155,7 +156,8 @@ export const ABSTRACT_GUIDELINES = {
   deadlineAndRegistration: [
     'Abstracts must be written in English and submitted through this website. Abstracts sent by email or any other channel are not accepted.',
     `${ABSTRACT_OPENS_ISO ? `Submissions open on ${ABSTRACT_DATES.opens}` : 'Submissions have no opening restriction'} and ${ABSTRACT_DEADLINE_ISO ? `close on ${ABSTRACT_DATES.closes}` : 'have no deadline'}. Authors will be told the decision by ${ABSTRACT_DATES.decisions}.`,
-    'Only registered delegates who have paid their registration fee can submit. Each registration can submit up to two abstracts.',
+    'Anyone can submit. You do not need to register for the meeting first. Each author can submit up to two abstracts, counted by email address.',
+    `If an abstract is accepted, its presenter must be registered and paid by ${ABSTRACT_DATES.presenter}. The presenter can be you or a co-author. Confirm the presenter under Check status, with the reference and email of that registration.`,
     'After submitting, save your private tracking code. Use it to check decisions and reviewer feedback.',
   ],
   eligibility: [
@@ -206,8 +208,8 @@ export const ABSTRACT_GUIDELINES = {
     'An abstract may be rejected or withdrawn for plagiarism, duplicate submission, inaccuracy, ethical concerns or failure to follow these guidelines.',
   ],
   changes: [
-    'To change the presenting author, write to the secretariat promptly. Changes need the Scientific Committee’s approval.',
-    'The presenting author must register and attend the allocated session. An accepted abstract that is not presented may be removed from the programme.',
+    `You can change the presenter of an accepted abstract under Check status until ${ABSTRACT_DATES.presenter}. After that, write to the secretariat.`,
+    'The presenting author must be registered and paid, and attend the allocated session. An accepted abstract that is not presented may be removed from the programme.',
   ],
 };
 
@@ -297,9 +299,11 @@ export const TERMS = {
       heading: 'Abstracts and presentations',
       items: [
         EVENT_GATES.abstractGuidelinesPublished
-          ? 'Submitting an abstract does not register you for the meeting. The presenting author of an accepted abstract must register.'
+          ? `You do not need to be registered to submit an abstract, and submitting one does not register you for the meeting. The presenting author of an accepted abstract must be registered and paid by ${ABSTRACT_DATES.presenter}.`
           : 'Abstract submission and presenter registration requirements are pending Scientific Committee confirmation.',
-        'Presenters must attend their assigned session. Abstracts whose presenter does not register or attend may be withdrawn from the programme.',
+        EVENT_GATES.abstractGuidelinesPublished
+          ? 'Presenters must attend their assigned session. Abstracts whose presenter is not registered and paid by that date, or does not attend, may be withdrawn from the programme.'
+          : 'Presentation and attendance requirements will be published with the approved guidelines.',
       ],
     },
     {

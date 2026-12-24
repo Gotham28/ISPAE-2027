@@ -106,8 +106,8 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
     payments.set(payment.id, payment);
     return payment;
   }
-  async function event(event, payload) {
-    const fields = { event, payload };
+  async function event(event, payload, created_at) {
+    const fields = { event, payload, created_at };
     await post('webhook', fields, {
       'x-razorpay-event-id': randomUUID(), 'x-razorpay-signature': sign(webhookKey, JSON.stringify(fields)),
     });
@@ -158,10 +158,16 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
     assert.equal((await access(account)).source, 'razorpay');
   }
 
+  const earlier = Math.floor(Date.now() / 1000) - 7200;
+  await event('payment.captured', { payment: { entity: beforePayment } }, earlier);
+  assert.equal((await access(before)).paidAt.getTime(), earlier * 1000);
   const extraPayment = capture(before, 'Extra');
   await captureEvent(extraPayment);
   await refundEvent(beforePayment, 'BeforeFull', amount - 10000);
+  assert.ok((await access(before)).paidAt.getTime() > earlier * 1000);
   const extra = await status(before);
+  assert.equal(extra.receipt.id, beforePayment.id);
+  assert.equal(new Date(extra.receipt.paidAt).getTime(), earlier * 1000);
   assert.equal(extra.status, 'partially_refunded');
   assert.equal(extra.receipt.extraCapture, true);
   assert.equal(extra.receipt.capturedMinor, amount * 2);
@@ -172,6 +178,8 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
   await db.query('UPDATE payment_orders SET reconcile_after=now() WHERE razorpay_order_id=$1', [before.orderId]);
   await reconcileOpenOrders();
   const refunded = await status(before);
+  assert.equal(refunded.receipt.id, beforePayment.id);
+  assert.equal(new Date(refunded.receipt.paidAt).getTime(), earlier * 1000);
   assert.equal(refunded.status, 'refunded');
   assert.equal(refunded.receipt.totalRefundedMinor, 2 * amount);
   assert.equal(await access(before), undefined);
@@ -195,6 +203,7 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
   assert.equal(reportExtra.refundState, 'processed');
   assert.equal(rows.find(row => row.paymentId === unavailablePayment.id).refunded, 1000);
 
+  await apply('database/abstract-emails.sql');
   const recipient = await delegate('receipt');
   const receiptPayment = capture(recipient, 'Receipt');
   await captureEvent(receiptPayment);
@@ -209,6 +218,10 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
   assert.equal(await deliverReceipt(), false);
   assert.equal(mail.length, 0);
   await db.query("UPDATE ispae_2027.email_outbox SET status='sent', sent_at=now() - interval '25 hours' WHERE id=1");
+  assert.equal(await deliverReceipt(), false);
+  await db.query("UPDATE ispae_2027.email_outbox SET status='sent', sent_at=now() - interval '25 hours' WHERE id<=20");
+  assert.equal(await deliverReceipt(), false);
+  await db.query("UPDATE ispae_2027.email_outbox SET status='sent', sent_at=now() - interval '25 hours' WHERE id=21");
   assert.equal(await deliverReceipt(), true);
   assert.deepEqual(mail, ['ispae-receipt/' + receiptPayment.id]);
   await db.query("UPDATE payment_transactions SET receipt_retry_at=now() WHERE razorpay_payment_id=$1", [receiptPayment.id]);
@@ -221,13 +234,18 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
   assert.ok(delivery.receipt_sent_at);
 
   // Hold the eligibility row through a full refund so the access update must be deferred.
-  // Another client must still see the refund when it tries to submit.
-  await apply('database/abstract-emails.sql');
+  // Submission stays open, but the refunded registration must not count as a paid presenter.
   const { submitAbstract } = await app.ssrLoadModule('/server/abstractWorkflow.ts');
   const submit = account => submitAbstract(pool, randomUUID(), account.lookup.ref, account.lookup.email, {
     title: 'Synthetic submission', authors: 'Test Author', institution: 'Fixture', category: 'Test',
     preferredFormat: 'Oral', body: 'Synthetic content', document: null, format: null,
   });
+  const { presenterPaid, presenterPaidOnTime } = await app.ssrLoadModule('/server/presenterPayment.ts');
+  const eligibility = async account => {
+    const submitted = await submit(account);
+    return (await pool.query(`SELECT ${presenterPaid} AS paid, ${presenterPaidOnTime} AS timely
+      FROM ispae_2027.abstracts a WHERE a.id=$1`, [submitted.id])).rows[0];
+  };
   const locked = await delegate('locked');
   const lockedPayment = capture(locked, 'Locked');
   await captureEvent(lockedPayment);
@@ -238,14 +256,13 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
     assert.equal((await access(locked)).source, 'razorpay');
     assert.equal((await db.query('SELECT payment_status FROM registrations WHERE id=$1', [locked.id])).rows[0].payment_status, 'refunded');
     assert.equal((await db.query('SELECT 1 FROM payment_access_sync WHERE registration_id=$1', [locked.id])).rowCount, 1);
-    await assert.rejects(submit(locked), /payment is not confirmed/);
-    assert.equal((await db.query('SELECT 1 FROM ispae_2027.abstracts WHERE registration_id=$1', [locked.id])).rowCount, 0);
+    assert.deepEqual(await eligibility(locked), { paid: false, timely: false });
   } finally {
     await db.query('ROLLBACK');
   }
   await db.query('UPDATE payment_access_sync SET retry_at=now() WHERE registration_id=$1', [locked.id]);
   await retryPaymentAccess();
   assert.equal(await access(locked), undefined);
-  assert.ok((await submit(manual)).id);
-  assert.ok((await submit(after)).id);
+  assert.equal((await eligibility(manual)).paid, true);
+  assert.equal((await eligibility(after)).paid, true);
 });

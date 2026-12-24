@@ -76,7 +76,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: 'When can I submit an abstract?',
     answer:
       EVENT_GATES.abstractGuidelinesPublished
-        ? 'Only registered delegates who have paid can submit, up to two abstracts each. See the Abstracts page for submission dates, presenter requirements and guidelines.'
+        ? 'Anyone can submit, up to two abstracts for each author. You do not need to register first. If an abstract is accepted, its presenter must be registered and paid. See the Abstracts page for the dates and guidelines.'
         : 'Submission eligibility, author limits and presenter requirements are pending Scientific Committee confirmation. See the Abstracts page for updates.',
   },
   {

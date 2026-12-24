@@ -64,7 +64,7 @@ async function activeOrder(client: PoolClient, registrationId: string) {
 
 // All checkout paths lock the registration first. A late failure cannot reverse
 // another attempt's capture, and a delayed capture cannot undo a refund.
-async function recordPayment(client: PoolClient, order: Order, payment: GatewayPayment) {
+async function recordPayment(client: PoolClient, order: Order, payment: GatewayPayment, captureEventTime: number | null = null) {
   paymentId(payment.id);
   if (!['created', 'authorized', 'captured', 'refunded', 'failed'].includes(payment.status)
     || payment.order_id !== order.razorpay_order_id || payment.amount !== Number(order.amount_minor)
@@ -79,7 +79,7 @@ async function recordPayment(client: PoolClient, order: Order, payment: GatewayP
   const saved = await client.query(`
     INSERT INTO payment_transactions AS previous
       (razorpay_payment_id, order_id, amount_minor, currency, status, method, error_code, captured_at, refunded_minor)
-    VALUES ($1,$2,$3,$4,CASE WHEN $9::bigint=$3::bigint THEN 'refunded' ELSE $5 END,$6,$7,CASE WHEN $8 THEN now() END,$9)
+    VALUES ($1,$2,$3,$4,CASE WHEN $9::bigint=$3::bigint THEN 'refunded' ELSE $5 END,$6,$7,CASE WHEN $8 THEN least(clock_timestamp(), to_timestamp($10::double precision)) END,$9)
     ON CONFLICT (razorpay_payment_id) DO UPDATE
     SET status = CASE
           WHEN greatest(previous.refunded_minor, excluded.refunded_minor)=previous.amount_minor THEN 'refunded'
@@ -88,11 +88,11 @@ async function recordPayment(client: PoolClient, order: Order, payment: GatewayP
           WHEN previous.status='authorized' AND excluded.status='created' THEN previous.status
           ELSE excluded.status END,
         refunded_minor=greatest(previous.refunded_minor, excluded.refunded_minor),
-        captured_at=coalesce(previous.captured_at, excluded.captured_at),
+        captured_at=least(previous.captured_at, excluded.captured_at),
         method=coalesce(excluded.method,previous.method), error_code=excluded.error_code, updated_at=now()
     WHERE previous.order_id=excluded.order_id`,
     [payment.id, order.id, payment.amount, payment.currency, payment.status, payment.method, payment.error_code,
-      captured, captured ? refunded : 0]);
+      captured, captured ? refunded : 0, captureEventTime]);
   if (!saved.rowCount) throw new PaymentError('Payment is already linked to a different order.', 409);
 }
 
@@ -103,17 +103,18 @@ async function refreshSettlement(client: PoolClient, order: Order) {
       SELECT 1 FROM payment_transactions WHERE order_id=$1 AND captured_at IS NOT NULL)`, [order.id]);
   const result = await client.query<{ changed: boolean }>(`
     WITH totals AS (
-      SELECT min(p.captured_at) AS first_capture,
+      SELECT min(p.captured_at) FILTER (WHERE p.refunded_minor < p.amount_minor) AS first_capture,
         CASE WHEN bool_and(p.refunded_minor=p.amount_minor) THEN 'refunded'
              WHEN bool_or(p.refunded_minor>0) THEN 'partially_refunded'
              ELSE 'paid' END AS status
       FROM payment_orders o JOIN payment_transactions p ON p.order_id=o.id
       WHERE o.registration_id=$1 AND o.mode=$2 AND p.captured_at IS NOT NULL
+      HAVING count(*) > 0
     ), changed AS (
-      SELECT r.payment_status IS DISTINCT FROM totals.status AS changed, totals.*
-      FROM registrations r CROSS JOIN totals WHERE r.id=$1 AND totals.first_capture IS NOT NULL
+      SELECT (r.payment_status IS DISTINCT FROM totals.status OR r.paid_at IS DISTINCT FROM totals.first_capture) AS changed, totals.*
+      FROM registrations r CROSS JOIN totals WHERE r.id=$1
     )
-    UPDATE registrations r SET paid_at=coalesce(r.paid_at, changed.first_capture), payment_status=changed.status
+    UPDATE registrations r SET paid_at=changed.first_capture, payment_status=changed.status
     FROM changed WHERE r.id=$1 RETURNING changed.changed`, [order.registration_id, paymentMode()]);
   if (!result.rowCount || paymentMode() !== 'live') return;
 
@@ -136,7 +137,8 @@ async function syncAbstractAccess(client: PoolClient, registrationId: string) {
     await client.query(`
       INSERT INTO ispae_2027.paid_registrations (registration_id, paid_at, source)
       SELECT id, paid_at, 'razorpay' FROM registrations WHERE id=$1 AND payment_status IN ('paid','partially_refunded')
-      ON CONFLICT (registration_id) DO NOTHING`, [registrationId]);
+      ON CONFLICT (registration_id) DO UPDATE SET paid_at=excluded.paid_at
+        WHERE paid_registrations.source='razorpay' AND paid_registrations.paid_at IS DISTINCT FROM excluded.paid_at`, [registrationId]);
     await client.query(`
       DELETE FROM ispae_2027.paid_registrations p USING registrations r
       WHERE p.registration_id=r.id AND r.id=$1 AND p.source='razorpay'
@@ -187,7 +189,7 @@ export async function reconcileScheduledOrder(orderId: string) {
 // Return only the local receipt for the configured environment.
 async function snapshot(client: PoolClient, registration: Registration) {
   const { rows } = await client.query(`
-    SELECT r.payment_status, r.paid_at, p.razorpay_payment_id, p.method, p.status AS attempt,
+    SELECT r.payment_status, p.captured_at AS paid_at, p.razorpay_payment_id, p.method, p.status AS attempt,
       p.amount_minor, p.currency, o.status AS order_status, p.refunded_minor,
       totals.captures, totals.captured_minor, totals.refunded_minor AS total_refunded_minor
     FROM registrations r
@@ -298,7 +300,7 @@ export async function webhook(raw: Buffer, signature: unknown, eventId: string |
   if (!webhookConfigured() || !checkoutEnabled()) throw new PaymentError('Webhook is not configured.', 503);
   verifySignature(raw, signature, secret);
   if (!eventId?.trim() || eventId.length > 200) throw new PaymentError('Missing event identifier.');
-  const { event, payload } = JSON.parse(raw.toString()) ?? {};
+  const { event, payload, created_at: eventTime } = JSON.parse(raw.toString()) ?? {};
   if (typeof event !== 'string') throw new PaymentError('Missing webhook event.');
   const refundEvent = ['refund.created', 'refund.processed', 'refund.failed'].includes(event);
   if (!refundEvent && !['payment.authorized', 'payment.captured', 'payment.failed', 'order.paid'].includes(event)) return;
@@ -327,7 +329,10 @@ export async function webhook(raw: Buffer, signature: unknown, eventId: string |
       WHERE o.mode=$1 AND o.razorpay_order_id=$2 FOR UPDATE OF r`, [paymentMode(), payment.order_id]);
     const order = result.rows[0];
     if (!order) return; // The merchant can also have transactions outside ISPAE.
-    await recordPayment(client, order, payment);
+    // Only the signed capture event can establish an earlier capture than our first observation.
+    const captureTime = event === 'payment.captured' && Number.isSafeInteger(eventTime)
+      && eventTime > 0 && eventTime <= Date.now() / 1000 ? eventTime : null;
+    await recordPayment(client, order, payment, captureTime);
     if (refundEvent) {
       if ((refund.currency && refund.currency !== order.currency) || refund.amount > payment.amount ||
           !['captured','refunded'].includes(payment.status)) throw new PaymentError('Refund does not match payment.', 409);

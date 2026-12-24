@@ -1,9 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { recordAccountEvent, RequestError, type Staff } from '../database/reviewerAuth.js';
-import { queueAbstractEmails, sendAbstractEmails, transaction } from './email.js';
-import { RANDOM_REFERENCE } from './registerHandler.js';
-import { ABSTRACTS_PER_REGISTRATION, REJECTED_ABSTRACTS_COUNT } from '../src/config/event.js';
+import { queueAbstractEmails, requeueDecision, sendAbstractEmails, transaction } from './email.js';
+import { mailbox, RANDOM_REFERENCE } from './registerHandler.js';
+import { presenterPaid, presenterPaidOnTime } from './presenterPayment.js';
+import { ABSTRACTS_PER_AUTHOR, REJECTED_ABSTRACTS_COUNT } from '../src/config/event.js';
+import { indianDate, isAccepted, presentBy, presenterDateOver, statuses } from '../src/data/abstracts.js';
 import type {
   AbstractEvent, AccountLogEntry, CoordinatorAbstract, CoordinatorRow, Decision, FacultyAbstract, FacultyMember, FacultyOverview, FacultyRow,
   HistoryEntry, Role, Status, Submission,
@@ -11,16 +13,25 @@ import type {
 
 // ---------- What each person may read ----------
 
-const authorColumns = `id, title, authors, institution, email, category, preferred_format, body, status, feedback,
-  format, version, updated_at`;
-// Blinding: never add author, institution, email or attachment details to these two lists.
-const facultyRow = 'a.id, a.title, a.category, a.preferred_format, a.status, a.version, a.assigned_at, a.updated_at';
+/** Live, so a returned payment or an extension shows at once. */
+const presenterStatus = `CASE WHEN a.registration_id IS NULL THEN 'Not registered'
+  WHEN ${presenterPaidOnTime} THEN 'Paid' WHEN ${presenterPaid} THEN 'Paid after deadline' ELSE 'Registered, unpaid' END`;
+
+/** For the queries below, which call the abstract "a". */
+const authorColumns = `a.id, a.title, a.authors, a.institution, a.email, a.category, a.preferred_format, a.body, a.status, a.feedback,
+  a.format, a.version, a.updated_at, a.present_by, ${presenterStatus} AS presenter_status`;
+// Blinding: never add author, institution, email, attachment, registration, payment or presenter details to these two lists.
+// The version leaves out steps about the presenter, and the time of the last change is not sent: both would give them away.
+const presenterSteps = `(SELECT count(*)::int FROM ispae_2027.abstract_history quiet WHERE quiet.abstract_id=a.id AND quiet.event IN ('presenter', 'extended'))`;
+const facultyRow = `a.id, a.title, a.category, a.preferred_format, a.status, a.version - ${presenterSteps} AS version, a.assigned_at`;
 const facultyAbstract = facultyRow + ', a.body, a.feedback';
 const coordinatorRow = `a.id, a.title, a.authors, a.institution, a.email, a.category, a.preferred_format, a.status,
-  a.format, a.version, a.updated_at, a.assignee_id, a.assigned_at,
+  a.format, a.version, a.updated_at, a.assignee_id, a.assigned_at, a.present_by,
+  ${presenterStatus} AS presenter_status, p.name AS presenter_name, p.category AS presenter_category,
   coalesce(nullif(f.name, ''), f.email) AS assignee_name, f.active AND f.role='faculty' AND f.origin=me.origin AS assignee_active`;
 /** "me" is the signed-in coordinator, checked again here. */
 const coordinatorFrom = `FROM ispae_2027.reviewers me CROSS JOIN ispae_2027.abstracts a LEFT JOIN ispae_2027.reviewers f ON f.id=a.assignee_id
+  LEFT JOIN public.registrations p ON p.id=a.registration_id
   WHERE me.id=$1 AND me.active AND me.role='coordinator'`;
 
 // ---------- Saving changes ----------
@@ -51,15 +62,16 @@ async function recordEvent(
   client: PoolClient, { abstractId, event, actorId, note = '', content = false, newDocument = false }: Recorded,
 ) {
   const saved = await client.query<{ id: string }>(`
-    INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status, actor_id, assignee_id, note,
+    INSERT INTO ispae_2027.abstract_history (abstract_id, version, event, status, actor_id, assignee_id, registration_id, note,
       title, authors, institution, body, category, preferred_format, document, format)
-    SELECT id, version, $2, status, $3, assignee_id, $4,
+    SELECT id, version, $2, status, $3, assignee_id, registration_id, $4,
       CASE WHEN $5 THEN title END, CASE WHEN $5 THEN authors END, CASE WHEN $5 THEN institution END,
       CASE WHEN $5 THEN body END, CASE WHEN $5 THEN category END, CASE WHEN $5 THEN preferred_format END,
       CASE WHEN $6 THEN document END, CASE WHEN $6 THEN format END
     FROM ispae_2027.abstracts WHERE id=$1 RETURNING id`,
     [abstractId, event, actorId, note, content, newDocument]);
   await queueAbstractEmails(client, saved.rows[0].id);
+  if (event === 'restored') await requeueDecision(client, abstractId);
 }
 
 // ---------- Author ----------
@@ -76,48 +88,41 @@ export interface AbstractContent {
 }
 
 /**
- * Who may submit: anyone holding the reference of a paid registration together with its registered email.
- * The only place this is decided. Someone without both never learns whether a registration is paid.
+ * The registration with this reference and this registered email. One message for every wrong pair: it never says
+ * which part is wrong. Whether the registration is paid does not matter here.
  */
-async function eligibleRegistration(client: PoolClient, reference: string, email: string) {
-  // The lock makes simultaneous submissions for one registration wait for each other.
-  // Lock before reading the access row. A refund may commit while this request waits.
-  // Older, manual-only installations have no payment_status column.
-  const result = await client.query<{ id: string; email: string; settlement: string | null }>(`
-    SELECT r.id, r.email, to_jsonb(r)->>'payment_status' AS settlement
-    FROM public.registrations r WHERE r.reference_code=$1 AND lower(r.email)=$2 FOR NO KEY UPDATE OF r`,
-    [reference.toUpperCase(), email.toLowerCase()]);
+async function registrationOf(client: PoolClient, reference: string, email: string, ownEmail = email) {
+  const result = await client.query<{ id: string }>(
+    'SELECT id FROM public.registrations WHERE reference_code=$1 AND lower(email)=$2', [reference.toUpperCase(), email.toLowerCase()]);
   // Imported registrations have numbered references that anyone could guess, so they need a new one first.
-  if (!result.rowCount || !RANDOM_REFERENCE.test(reference.toUpperCase())) {
-    throw new RequestError('No registration matches this reference and email. Use both exactly as in your registration. If your reference is not ISPAE27- followed by 24 letters and numbers, ask the secretariat for a new one.', 403);
+  if (!result.rowCount || !RANDOM_REFERENCE.test(reference.toUpperCase()) || ownEmail.toLowerCase() !== email.toLowerCase()) {
+    throw new RequestError('No registration matches this reference and email. Use both exactly as in the registration. If the reference is not ISPAE27- followed by 24 letters and numbers, ask the secretariat for a new one.', 403);
   }
-  const registration = result.rows[0];
-  // Settlement can finish while the access-table update is waiting for a retry.
-  const access = await client.query(`
-    SELECT 1 FROM ispae_2027.paid_registrations
-    WHERE registration_id=$1 AND (source <> 'razorpay' OR $2::text IN ('paid','partially_refunded'))`,
-  [registration.id, registration.settlement]);
-  if (!access.rowCount) {
-    throw new RequestError('Your registration was found, but its payment is not confirmed yet. You can submit once it is.', 403);
-  }
-  return { id: registration.id, email: registration.email };
+  return result.rows[0].id;
 }
 
+/**
+ * Anyone may submit. `reference` may be empty; if not, it must belong to a registration with this email.
+ * `email` is not verified, so a refusal says nothing about the abstracts already sent with it.
+ */
 export function submitAbstract(pool: Pool, codeHash: string, reference: string, email: string, content: AbstractContent) {
   return step(pool, async client => {
-    const registration = await eligibleRegistration(client, reference, email);
+    const registration = reference ? await registrationOf(client, reference, email) : null;
     const values = [
-      codeHash, registration.id, content.title, content.authors, content.institution, registration.email,
+      codeHash, registration, content.title, content.authors, content.institution, email,
       content.category, content.preferredFormat, content.body, content.document, content.format,
     ];
+    // Simultaneous submissions from one mailbox wait for each other here, or they could pass the limit together.
+    await client.query(`SELECT pg_advisory_xact_lock(2028, hashtext(${mailbox('$1::text')}))`, [email]);
     const earlier = await client.query<{ others: number; retry: boolean }>(`
-      SELECT count(*) FILTER (WHERE registration_id=$2 AND ($3 OR status<>'Rejected'))::int AS others, coalesce(bool_or(code_hash=$1), false) AS retry
-      FROM ispae_2027.abstracts WHERE registration_id=$2 OR code_hash=$1`, [codeHash, registration.id, REJECTED_ABSTRACTS_COUNT]);
-    if (!earlier.rows[0].retry && earlier.rows[0].others >= ABSTRACTS_PER_REGISTRATION) {
-      throw new RequestError(`This registration already has ${earlier.rows[0].others} abstracts. That is the most allowed.`, 403);
+      SELECT count(*) FILTER (WHERE ${mailbox('email')} = ${mailbox('$2::text')} AND status<>'Withdrawn' AND ($3 OR status<>'Rejected'))::int AS others,
+        coalesce(bool_or(code_hash=$1), false) AS retry
+      FROM ispae_2027.abstracts`, [codeHash, email, REJECTED_ABSTRACTS_COUNT]);
+    if (!earlier.rows[0].retry && earlier.rows[0].others >= ABSTRACTS_PER_AUTHOR) {
+      throw new RequestError(`No more abstracts can be sent with this email address. The limit is ${ABSTRACTS_PER_AUTHOR} for each author. If you did not send any, write to the secretariat.`, 403);
     }
     const inserted = await client.query<Submission>(`
-      INSERT INTO ispae_2027.abstracts (code_hash, registration_id, title, authors, institution, email, category,
+      INSERT INTO ispae_2027.abstracts AS a (code_hash, registration_id, title, authors, institution, email, category,
         preferred_format, body, document, format)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
       ON CONFLICT (code_hash) DO NOTHING RETURNING ${authorColumns}`, values);
@@ -130,7 +135,7 @@ export function submitAbstract(pool: Pool, codeHash: string, reference: string, 
     }
     // A retry with the same tracking code and content returns the previous receipt.
     const existing = await client.query<Submission>(`
-      SELECT ${authorColumns} FROM ispae_2027.abstracts WHERE code_hash=$1 AND registration_id=$2 AND title=$3
+      SELECT ${authorColumns} FROM ispae_2027.abstracts a WHERE code_hash=$1 AND registration_id IS NOT DISTINCT FROM $2 AND title=$3
       AND authors=$4 AND institution=$5 AND email=$6 AND category=$7 AND preferred_format=$8 AND body=$9
       AND document IS NOT DISTINCT FROM $10 AND format IS NOT DISTINCT FROM $11`, values);
     if (!existing.rowCount) throw new RequestError('This code already has a submission. Check its status.', 409);
@@ -170,9 +175,72 @@ export function reviseAbstract(pool: Pool, codeHash: string, version: number, co
 
 export async function abstractByCode(pool: Pool, codeHash: string) {
   const result = await pool.query<Submission>(
-    `SELECT ${authorColumns} FROM ispae_2027.abstracts WHERE code_hash=$1`, [codeHash]);
+    `SELECT ${authorColumns} FROM ispae_2027.abstracts a WHERE code_hash=$1`, [codeHash]);
   if (!result.rowCount) throw new RequestError('No submission found for this tracking code.', 404);
   return result.rows[0];
+}
+
+type PresenterAbstract = { id: number; version: number; status: Status; email: string; registration_id: string | null; present_by: Date | null };
+
+async function presenterAbstract(client: PoolClient, hash: string, byInvite = false) {
+  const predicate = byInvite ? 'presenter_invite_hash=$1 AND presenter_invite_version=version' : 'code_hash=$1';
+  const found = await client.query<PresenterAbstract>(`
+    SELECT id, version, status, email, registration_id, present_by FROM ispae_2027.abstracts
+    WHERE ${predicate} FOR UPDATE`, [hash]);
+  const current = found.rows[0];
+  if (!current) {
+    if (byInvite) throw new RequestError('This confirmation link is no longer valid. Ask the submitting author for a new link.', 403);
+    throw new RequestError('No submission found for this tracking code.', 404);
+  }
+  if (!isAccepted(current.status)) throw new RequestError('A presenter can be confirmed once the abstract is accepted. Check the latest status.', 409);
+  const extended = current.present_by?.toISOString() ?? null;
+  if (presenterDateOver(extended)) {
+    throw new RequestError(`The last day to confirm a presenter was ${indianDate(presentBy(extended))}. Write to the secretariat.`, 403);
+  }
+  return current;
+}
+
+async function setPresenter(client: PoolClient, current: PresenterAbstract, registration: string) {
+  const changed = current.registration_id !== registration;
+  await client.query(`
+    UPDATE ispae_2027.abstracts SET registration_id=$2, presenter_invite_hash=NULL, presenter_invite_version=NULL,
+      version=version+$3, updated_at=CASE WHEN $3 > 0 THEN now() ELSE updated_at END WHERE id=$1`,
+    [current.id, registration, Number(changed)]);
+  if (changed) await recordEvent(client, { abstractId: current.id, event: 'presenter', actorId: null });
+}
+
+/** The holder of the tracking code can confirm a registration under the abstract's contact email. */
+export function confirmPresenter(pool: Pool, codeHash: string, version: number, reference: string, email: string) {
+  return step(pool, async client => {
+    const current = await presenterAbstract(client, codeHash);
+    const registration = await registrationOf(client, reference, email, current.email);
+    if (current.registration_id !== registration && current.version !== version) {
+      throw new RequestError('Check the latest status before confirming the presenter.', 409);
+    }
+    if (current.version === version) await setPresenter(client, current, registration);
+    return (await client.query<Submission>(`SELECT ${authorColumns} FROM ispae_2027.abstracts a WHERE id=$1`, [current.id])).rows[0];
+  });
+}
+
+/** Replace any previously issued link without disclosing the tracking code or changing the abstract version. */
+export function invitePresenter(pool: Pool, codeHash: string, version: number) {
+  const invite = randomBytes(24).toString('base64url');
+  return transaction(pool, async client => {
+    const current = await presenterAbstract(client, codeHash);
+    if (current.version !== version) throw new RequestError('Check the latest status before inviting a presenter.', 409);
+    await client.query(`UPDATE ispae_2027.abstracts SET presenter_invite_hash=$2, presenter_invite_version=version WHERE id=$1`,
+      [current.id, createHash('sha256').update(invite).digest('hex')]);
+    return { invite };
+  });
+}
+
+/** The limited link lets its holder prove and link their registration, without access to the abstract. */
+export function confirmInvitedPresenter(pool: Pool, inviteHash: string, reference: string, email: string) {
+  return step(pool, async client => {
+    const current = await presenterAbstract(client, inviteHash, true);
+    await setPresenter(client, current, await registrationOf(client, reference, email));
+    return { confirmed: true };
+  });
 }
 
 // ---------- Staff: the only allowed status changes ----------
@@ -180,15 +248,18 @@ export async function abstractByCode(pool: Pool, codeHash: string) {
 interface Rule {
   role: Role;
   from: readonly Status[];
-  /** Missing: the status is the decision itself. */
-  to?: Status;
-  /** Who has the abstract afterwards. */
-  assignee: 'chosen' | 'same' | 'nobody';
+  /** Missing: the status is the decision itself. 'earlier': the one before it was withdrawn. */
+  to?: Status | 'earlier';
+  /** Who has the abstract afterwards. 'untouched': as it is, also when nobody has it. */
+  assignee: 'chosen' | 'same' | 'nobody' | 'untouched';
 }
+const accepted = ['Accepted (oral)', 'Accepted (e-poster)'] as const;
 const rules = {
   assign: { role: 'coordinator', from: ['Submitted'], to: 'With faculty', assignee: 'chosen' },
   reassign: { role: 'coordinator', from: ['With faculty'], to: 'With faculty', assignee: 'chosen' },
-  reopen: { role: 'coordinator', from: ['Accepted (oral)', 'Accepted (e-poster)', 'Rejected'], to: 'With faculty', assignee: 'same' },
+  reopen: { role: 'coordinator', from: [...accepted, 'Rejected'], to: 'With faculty', assignee: 'same' },
+  withdraw: { role: 'coordinator', from: statuses.filter(status => status !== 'Withdrawn'), to: 'Withdrawn', assignee: 'untouched' },
+  restore: { role: 'coordinator', from: ['Withdrawn'], to: 'earlier', assignee: 'untouched' },
   decide: { role: 'faculty', from: ['With faculty'], assignee: 'same' },
   handBack: { role: 'faculty', from: ['With faculty'], to: 'Submitted', assignee: 'nobody' },
 } as const satisfies Record<string, Rule>;
@@ -214,6 +285,8 @@ const decisionEvents: Record<Decision, AbstractEvent> = {
  */
 async function change(pool: Pool, staff: Staff, name: keyof typeof rules, { id, version, event, to, facultyId, note, feedback }: Change) {
   const rule: Rule = rules[name];
+  // Faculty count versions without the steps about the presenter. None can be added while they have the abstract.
+  const hidden = rule.role === 'faculty' ? presenterSteps : '0';
   return step(pool, async client => {
     const result = await client.query<{ id: number; version: number; status: Status }>(`
       WITH actor AS (
@@ -223,16 +296,18 @@ async function change(pool: Pool, staff: Staff, name: keyof typeof rules, { id, 
       )
       UPDATE ispae_2027.abstracts a
       -- An abstract rejected before the migration has nobody to go back to, so reopening gives it to the coordinators.
-      SET status=CASE WHEN $6='same' AND a.assignee_id IS NULL THEN 'Submitted' ELSE $4 END, feedback=coalesce($5, a.feedback), version=a.version+1, updated_at=now(),
-          assignee_id=CASE $6 WHEN 'chosen' THEN (SELECT id FROM chosen) WHEN 'same' THEN a.assignee_id END,
-          assigned_at=CASE WHEN $6='nobody' OR ($6='same' AND a.assignee_id IS NULL) THEN NULL WHEN $4='With faculty' THEN now() ELSE a.assigned_at END
+      SET status=CASE WHEN $6='same' AND a.assignee_id IS NULL THEN 'Submitted'
+            WHEN $4='earlier' THEN (SELECT h.status FROM ispae_2027.abstract_history h
+              WHERE h.abstract_id=a.id AND h.status<>'Withdrawn' ORDER BY h.version DESC LIMIT 1) ELSE $4 END, feedback=coalesce($5, a.feedback), version=a.version+1, updated_at=now(),
+          assignee_id=CASE $6 WHEN 'chosen' THEN (SELECT id FROM chosen) WHEN 'nobody' THEN NULL ELSE a.assignee_id END,
+          assigned_at=CASE WHEN $6='untouched' THEN a.assigned_at WHEN $6='nobody' OR ($6='same' AND a.assignee_id IS NULL) THEN NULL WHEN $4='With faculty' THEN now() ELSE a.assigned_at END
       FROM actor
-      WHERE a.id=$7 AND a.version=$8 AND a.status=ANY($9)
+      WHERE a.id=$7 AND a.version - ${hidden}=$8 AND a.status=ANY($9)
         AND ($2='coordinator' OR a.assignee_id=actor.id)
         AND ($6<>'chosen' OR EXISTS (
           SELECT 1 FROM chosen WHERE chosen.origin=actor.origin AND chosen.id IS DISTINCT FROM a.assignee_id
             AND lower(chosen.email) <> lower(a.email)))
-      RETURNING a.id, a.version, a.status`,
+      RETURNING a.id, a.version - ${hidden} AS version, a.status`,
       [staff.id, rule.role, facultyId ?? null, rule.to ?? to, feedback ?? null, rule.assignee, id, version, rule.from]);
     if (!result.rowCount && facultyId) {
       const own = await client.query(`SELECT 1 FROM ispae_2027.abstracts a JOIN ispae_2027.reviewers r ON lower(r.email)=lower(a.email)
@@ -260,19 +335,41 @@ export const decideAbstract = (pool: Pool, staff: Staff, id: number, version: nu
 export const handBackAbstract = (pool: Pool, staff: Staff, id: number, version: number, reason: string) =>
   change(pool, staff, 'handBack', { id, version, note: reason, event: 'handed back' });
 
+/** Out of the meeting and off the faculty list. The reason is for the coordinators only. Frees the author's place. */
+export const withdrawAbstract = (pool: Pool, staff: Staff, id: number, version: number, reason: string) =>
+  change(pool, staff, 'withdraw', { id, version, note: reason, event: 'withdrawn' });
+
+/** Back to the status and faculty member it had. A coordinator's own choice, so the author's limit does not stop it. */
+export const restoreAbstract = (pool: Pool, staff: Staff, id: number, version: number) =>
+  change(pool, staff, 'restore', { id, version, event: 'restored' });
+
+/** A later last moment for the presenter of one accepted abstract. */
+export function extendPresenterDate(pool: Pool, staff: Staff, id: number, version: number, until: string) {
+  return step(pool, async client => {
+    const result = await client.query<{ id: number; version: number; status: Status }>(`
+      WITH actor AS (SELECT id FROM ispae_2027.reviewers WHERE id=$1 AND active AND role='coordinator' FOR SHARE)
+      UPDATE ispae_2027.abstracts a SET present_by=$4, version=a.version+1, updated_at=now()
+      FROM actor WHERE a.id=$2 AND a.version=$3 AND a.status=ANY($5) RETURNING a.id, a.version, a.status`,
+      [staff.id, id, version, until, accepted]);
+    if (!result.rowCount) throw new RequestError('This abstract has changed or is not accepted. Refresh the list.', 409);
+    await recordEvent(client, { abstractId: id, event: 'extended', actorId: staff.id, note: `Until ${indianDate(until)}` });
+    return result.rows[0];
+  });
+}
+
 // ---------- Faculty reading ----------
 
 export async function facultyList(pool: Pool, staff: Staff) {
   const result = await pool.query<FacultyRow>(`
     SELECT ${facultyRow} FROM ispae_2027.abstracts a JOIN ispae_2027.reviewers me ON me.id=a.assignee_id
-    WHERE me.id=$1 AND me.active AND me.role='faculty' ORDER BY a.assigned_at, a.id`, [staff.id]);
+    WHERE me.id=$1 AND me.active AND me.role='faculty' AND a.status<>'Withdrawn' ORDER BY a.assigned_at, a.id`, [staff.id]);
   return result.rows;
 }
 
 export async function facultyOpen(pool: Pool, staff: Staff, id: number) {
   const result = await pool.query<FacultyAbstract>(`
     SELECT ${facultyAbstract} FROM ispae_2027.abstracts a JOIN ispae_2027.reviewers me ON me.id=a.assignee_id
-    WHERE a.id=$2 AND me.id=$1 AND me.active AND me.role='faculty'`, [staff.id, id]);
+    WHERE a.id=$2 AND me.id=$1 AND me.active AND me.role='faculty' AND a.status<>'Withdrawn'`, [staff.id, id]);
   if (!result.rowCount) throw new RequestError('This abstract is not assigned to you. Refresh the list.', 404);
   return result.rows[0];
 }
@@ -291,10 +388,11 @@ export async function coordinatorOpen(pool: Pool, staff: Staff, id: number): Pro
   if (!result.rowCount) throw new RequestError('Abstract not found. Refresh the list.', 404);
   const history = await pool.query<HistoryEntry>(`
     SELECT h.version, h.event, h.status, coalesce(nullif(p.name, ''), p.email) AS actor,
-      coalesce(nullif(f.name, ''), f.email) AS assignee, h.note, h.title, h.authors, h.institution, h.body,
+      coalesce(nullif(f.name, ''), f.email) AS assignee, r.name AS presenter, h.note, h.title, h.authors, h.institution, h.body,
       h.category, h.preferred_format, h.format, h.created_at
     FROM ispae_2027.abstract_history h
     LEFT JOIN ispae_2027.reviewers p ON p.id=h.actor_id LEFT JOIN ispae_2027.reviewers f ON f.id=h.assignee_id
+    LEFT JOIN public.registrations r ON r.id=h.registration_id
     WHERE h.abstract_id=$1 ORDER BY h.version DESC`, [id]);
   return { ...result.rows[0], history: history.rows };
 }

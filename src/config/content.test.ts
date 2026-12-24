@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { Tba } from '../components/Tba';
 import { PetPage } from '../pages/PetPage';
 import { AbstractsPage } from '../pages/AbstractsPage';
-import { abstractCategories, abstractPortalOpen, authorError, submissionSwitchOpen } from '../data/abstracts';
+import { abstractCategories, abstractPortalOpen, authorError, indianDate, indianDay, presentBy, presenterDateOver, submissionSwitchOpen } from '../data/abstracts';
 import * as conference from '../data/conference';
 import * as landing from '../data/landing';
-import { EVENT_GATES } from './event';
+import { ABSTRACT_NOTIFY_BY_ISO, ABSTRACTS_PER_AUTHOR, EVENT_GATES, PRESENTER_DEADLINE_ISO, PRESENTER_REMINDER_DATES } from './event';
 import { CONTENT_COLLECTIONS, CONTENT_REGISTRY } from './provenance';
 
 vi.mock('../components/useFlyIn', () => ({ useFlyIn: () => undefined }));
@@ -60,14 +60,29 @@ describe('gate driven public content', () => {
     expect(abstractCategories).toEqual(landing.ABSTRACT_GUIDELINES.categories.map(c => `${c.code}. ${c.title}`));
   });
 
+  it('gives presenters the date that the server uses, wherever it is published', () => {
+    const date = landing.ABSTRACT_GUIDELINES.presenterRegistration;
+    expect(date).toBe('15 September 2027');
+    expect(date).toBe(indianDate(presentBy(null)));
+    const end = Date.parse(PRESENTER_DEADLINE_ISO);
+    expect([presenterDateOver(null, end), presenterDateOver(null, end + 1)]).toEqual([false, true]);
+    const published = JSON.stringify([landing.ABSTRACT_GUIDELINES, landing.TERMS]);
+    expect(new Set(published.match(/\d+ September 2027/g))).toEqual(new Set([date]));
+    // Reminders go out after the decisions and while there is still time.
+    for (const day of PRESENTER_REMINDER_DATES) {
+      expect(day > indianDay(Date.parse(ABSTRACT_NOTIFY_BY_ISO)) && day < indianDay(end)).toBe(true);
+    }
+  });
+
   it('does not state draft eligibility in the FAQ or closed submission page', () => {
+    expect(ABSTRACTS_PER_AUTHOR).toBe(2);
     const faq = conference.FAQ_ITEMS.find(item => item.id === 'registration-abstracts')!.answer;
     expect(landing.ABSTRACT_GUIDELINES.draft).toBe(true);
     expect(faq).toMatch(/pending Scientific Committee confirmation/);
-    expect(faq).not.toMatch(/only registered delegates/i);
+    expect(faq).not.toMatch(/anyone can submit|only registered delegates/i);
     const page = renderToStaticMarkup(createElement(AbstractsPage, { onNavigate: () => undefined }));
     expect(page).toContain('has not confirmed submission dates or eligibility requirements yet');
-    expect(page).not.toContain('Only registered delegates who have paid may submit');
+    expect(page).not.toContain('You do not need to register to submit');
   });
 
   it('uses consistent non-invented GST language in tariff notes and terms', () => {

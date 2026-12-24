@@ -5,7 +5,7 @@ import { EVENT_FACTS } from '../config/event';
 import { abbreviated } from '../data/conference';
 import { REGISTER_CTA_LABEL } from '../data/landing';
 
-export type PageView = 'home' | 'programme' | 'pet' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'contact' | 'terms';
+export type PageView = 'home' | 'programme' | 'pet' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'presenter' | 'contact' | 'terms';
 
 interface HeaderProps {
   currentView: PageView;

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import {
-  daysToNotify, isAccepted, isFinal, notifyDate, OVERDUE_DAYS, type AbstractEvent, type AccountEvent, type CoordinatorAbstract, type CoordinatorRow, type EmailOverview,
-  type EmailProblem, type FacultyOverview, type HistoryEntry,
+  daysToNotify, extensionDays, indianDate, isAccepted, isDecided, isFinal, notifyDate, OVERDUE_DAYS, presentBy, presenterDateOver, type CoordinatorAbstract,
+  type CoordinatorRow, type EmailOverview, type EmailProblem, type FacultyOverview, type HistoryEntry,
 } from '../data/abstracts';
 import { download, focusHere, OutOfDate, request, shortDate, showOpened, useRequest } from '../abstractClient';
 
@@ -11,6 +11,9 @@ const late = (row: CoordinatorRow) => !isFinal(row.status) && (daysToNotify() ??
 const daysWaiting = (row: CoordinatorRow) =>
   row.status === 'With faculty' && row.assigned_at ? Math.floor((Date.now() - Date.parse(row.assigned_at)) / 86400000) : 0;
 const needsPerson = (row: CoordinatorRow) => row.status === 'With faculty' && !row.assignee_active;
+/** Accepted, but its presenter cannot present yet. */
+const unpaid = (row: CoordinatorRow) => isAccepted(row.status) && row.presenter_status !== 'Paid';
+const presenterDate = (row: CoordinatorRow) => indianDate(presentBy(row.present_by));
 
 const views: { label: string; shows: (row: CoordinatorRow) => boolean }[] = [
   { label: 'To assign', shows: row => row.status === 'Submitted' || needsPerson(row) },
@@ -18,26 +21,30 @@ const views: { label: string; shows: (row: CoordinatorRow) => boolean }[] = [
   { label: 'Overdue', shows: row => daysWaiting(row) >= OVERDUE_DAYS },
   { label: 'Returned', shows: row => row.status === 'Returned' },
   { label: 'Accepted', shows: row => isAccepted(row.status) },
+  { label: 'Presenter payment review', shows: unpaid },
   { label: 'Rejected', shows: row => row.status === 'Rejected' },
+  { label: 'Withdrawn', shows: row => row.status === 'Withdrawn' },
   { label: 'All', shows: () => true },
 ];
 
-const eventNames: Record<AbstractEvent | AccountEvent, string> = {
+const eventNames: Record<EmailProblem['event'], string> = {
   invited: 'Invited', enrolled: 'Passkey set up', deactivated: 'Deactivated',
   imported: 'Received before assignment began', submitted: 'Submitted', resubmitted: 'Revised by the author', assigned: 'Assigned',
   reassigned: 'Reassigned', returned: 'Returned to the author', accepted: 'Accepted', rejected: 'Rejected', 'handed back': 'Handed back', reopened: 'Reopened',
+  presenter: 'Presenter confirmed', extended: 'Later date for the presenter', withdrawn: 'Withdrawn', restored: 'Restored', reminder: 'Presenter reminder',
 };
 
 function exportList(rows: CoordinatorRow[]) {
   const cells = rows.map(row => [
     row.id, row.title, row.authors, row.institution, row.email, row.category, row.preferred_format, row.status,
     row.assignee_name ?? '', row.assigned_at ?? '', row.updated_at,
+    row.presenter_status, row.presenter_name ?? '', row.presenter_category ?? '', isAccepted(row.status) ? presenterDate(row) : '',
   ].map(value => {
     const text = String(value).replace(/"/g, '""');
     return '"' + (/^\s*[=+@-]/.test(text) ? "'" : '') + text + '"';
   }).join(','));
   download('ISPAE-abstracts.csv',
-    '\uFEFFID,Title,Authors,Institution,Email,Category,Preferred,Status,Faculty,Assigned,Updated\r\n' + cells.join('\r\n'));
+    '\uFEFFID,Title,Authors,Institution,Email,Category,Preferred,Status,Faculty,Assigned,Updated,Presenter status,Presenter,Presenter category,Presenter deadline\r\n' + cells.join('\r\n'));
 }
 
 const dateAndTime = (value: string) =>
@@ -142,7 +149,7 @@ const emailStates: Record<EmailProblem['state'], string> = {
 const about = (email: EmailProblem) => email.number === null ? 'a faculty account' : '#' + email.number;
 const needAttention = (emails: EmailOverview) => emails.problems.filter(email => email.state !== 'retrying').length;
 
-function EmailPanel({ emails: { on, limit, waiting, since, problems }, reload }: { emails: EmailOverview; reload: () => Promise<void> }) {
+function EmailPanel({ emails: { on, limit, reserved, waiting, since, problems }, reload }: { emails: EmailOverview; reload: () => Promise<void> }) {
   const [asking, setAsking] = useState<string>();
   const [notice, setNotice] = useState('');
   const { busy, error, run } = useRequest();
@@ -162,7 +169,7 @@ function EmailPanel({ emails: { on, limit, waiting, since, problems }, reload }:
     <>
       <p>Emails about abstracts and faculty accounts that did not go out, or may not have. Every submission, assignment and decision is saved all the same.</p>
       {!on && <p className="desk-late">Email is not set up on this website yet. Nothing goes out until it is.</p>}
-      <p>{waiting && since ? `${waiting} waiting to go out, the oldest since ${dateAndTime(since)}. They go out by themselves, at most ${limit} a day: authors first, then faculty, then coordinators.`
+      <p>{waiting && since ? `${waiting} waiting to go out, the oldest since ${dateAndTime(since)}. They go out by themselves, at most ${limit} a day, ${reserved} of them kept for decisions and presenter reminders. Those go first, then receipts, faculty and coordinators.`
         : 'No email is waiting to go out.'}</p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -203,7 +210,8 @@ function History({ entries, busy, getDocument }: {
           <li key={item.version}>
             <p>
               <strong>{eventNames[item.event]}</strong>
-              {item.event === 'accepted' && ` · ${item.status}`}
+              {(item.event === 'accepted' || item.event === 'restored') && ` · ${item.status}`}
+              {item.event === 'presenter' && item.presenter && ` · ${item.presenter}`}
               {(item.event === 'assigned' || item.event === 'reassigned' || item.event === 'reopened') && item.assignee && ` · to ${item.assignee}`}
               <br />{shortDate(item.created_at)} · {item.actor ?? 'Author'}
             </p>
@@ -231,7 +239,7 @@ export function CoordinatorDesk() {
   const [rows, setRows] = useState<CoordinatorRow[]>();
   const [faculty, setFaculty] = useState<FacultyOverview>({ people: [], log: [], elsewhere: 0 });
   const { people } = faculty;
-  const [emails, setEmails] = useState<EmailOverview>({ on: true, limit: 0, waiting: 0, since: null, problems: [] });
+  const [emails, setEmails] = useState<EmailOverview>({ on: true, limit: 0, reserved: 0, waiting: 0, since: null, problems: [] });
   const [entry, setEntry] = useState<CoordinatorAbstract>();
   const [view, setView] = useState('To assign');
   const [query, setQuery] = useState('');
@@ -260,7 +268,7 @@ export function CoordinatorDesk() {
     wasOpen.current = Boolean(entry);
   }, [entry]);
 
-  function save(action: string, data: { id: number; version: number; faculty?: number; reason?: unknown }, message: string) {
+  function save(action: string, data: { id: number; version: number; faculty?: number; reason?: unknown; until?: string }, message: string) {
     void run(async () => {
       try {
         await request(action, data);
@@ -299,6 +307,8 @@ export function CoordinatorDesk() {
           <div><dt>Category</dt><dd>{entry.category || 'Not given'}</dd></div>
           <div><dt>Author prefers</dt><dd>{entry.preferred_format || 'Not given'}</dd></div>
           {entry.assignee_name && <div><dt>Faculty</dt><dd>{entry.assignee_name}{!entry.assignee_active && ' (cannot sign in any more)'}</dd></div>}
+          <div><dt>Presenter</dt><dd>{entry.presenter_status}{entry.presenter_name && ` · ${entry.presenter_name} · ${entry.presenter_category}`}</dd></div>
+          {isAccepted(entry.status) && <div><dt>Presenter registered and paid by</dt><dd>{presenterDate(entry)}{unpaid(entry) && presenterDateOver(entry.present_by) && <span className="desk-late"> · Late</span>}</dd></div>}
         </dl>
         <p className="desk-text">{entry.body}</p>
         {entry.format && (
@@ -328,7 +338,22 @@ export function CoordinatorDesk() {
             <button className="btn-lime" disabled={busy || !available.length}>{busy ? 'Saving…' : assigned ? 'Reassign' : 'Assign'}</button>
           </form>
         )}
-        {isFinal(entry.status) && (
+        {isAccepted(entry.status) && (
+          <form onSubmit={event => {
+            event.preventDefault();
+            const until = String(new FormData(event.currentTarget).get('until'));
+            save('extend', { ...target, until }, `The presenter of #${entry.id} has until ${indianDate(until + 'T12:00:00+05:30')}.`);
+          }}>
+            <h4>Give the presenter more time</h4>
+            <p className="review-note">For this abstract only, until the end of that day in India. The author sees the new date under Check status, but gets no email about it.</p>
+            <div className="form-field">
+              <label htmlFor="until">New last day to be registered and paid</label>
+              <input id="until" name="until" type="date" {...extensionDays()} required disabled={busy} />
+            </div>
+            <button className="btn-outline" disabled={busy}>Save the date</button>
+          </form>
+        )}
+        {isDecided(entry.status) && (
           <form onSubmit={event => {
             event.preventDefault();
             save('reopen', { ...target, reason: new FormData(event.currentTarget).get('reason') }, `#${entry.id} is open again${entry.assignee_name ? ` with ${entry.assignee_name}` : ' and needs a faculty member'}.`);
@@ -339,6 +364,26 @@ export function CoordinatorDesk() {
               <textarea id="reopen-reason" name="reason" rows={3} maxLength={1000} required disabled={busy} />
             </div>
             <button className="btn-outline" disabled={busy}>Reopen</button>
+          </form>
+        )}
+        {entry.status === 'Withdrawn' ? (
+          <section>
+            <h4>Restore the abstract</h4>
+            <p className="review-note">It gets back the status and faculty member it had before. The author is not emailed about this, so tell them yourself. An earlier decision email that had not gone out yet still goes.</p>
+            <button className="btn-lime" disabled={busy} onClick={() => save('restore', target, `#${entry.id} is restored.`)}>{busy ? 'Saving…' : 'Restore'}</button>
+          </section>
+        ) : (
+          <form onSubmit={event => {
+            event.preventDefault();
+            save('withdraw', { ...target, reason: new FormData(event.currentTarget).get('reason') }, `#${entry.id} is withdrawn.`);
+          }}>
+            <h4>Withdraw the abstract</h4>
+            <p className="review-note">It leaves the review and the meeting, and no longer counts towards the author’s limit. The author gets an email without the reason. You can restore it later.</p>
+            <div className="form-field">
+              <label htmlFor="withdraw-reason">Reason, for coordinators only</label>
+              <textarea id="withdraw-reason" name="reason" rows={3} maxLength={1000} required disabled={busy} />
+            </div>
+            <button className="btn-outline" disabled={busy}>Withdraw</button>
           </form>
         )}
         <History entries={entry.history} busy={busy} getDocument={getDocument} />
@@ -402,6 +447,12 @@ export function CoordinatorDesk() {
                       <><br /><span className={needsPerson(row) || days >= OVERDUE_DAYS ? 'desk-late' : 'desk-quiet'}>
                         {needsPerson(row) ? `${row.assignee_name} cannot sign in any more. Choose someone else.`
                           : `${row.assignee_name} · ${days === 0 ? 'since today' : days === 1 ? '1 day' : days + ' days'}${days >= OVERDUE_DAYS ? ', overdue' : ''}`}
+                      </span></>
+                    )}
+                    {isAccepted(row.status) && (
+                      <><br /><span className={unpaid(row) && presenterDateOver(row.present_by) ? 'desk-late' : 'desk-quiet'}>
+                        Presenter: {row.presenter_status}{row.presenter_name && ` · ${row.presenter_name}`}
+                        {unpaid(row) && ` · ${presenterDateOver(row.present_by) ? 'was due' : 'due'} by ${presenterDate(row)}`}
                       </span></>
                     )}
                   </span>
