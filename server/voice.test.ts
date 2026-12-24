@@ -28,8 +28,11 @@ it('rejects cross-origin and unconfigured calls before contacting OpenAI', async
   const send = vi.fn();
   vi.stubGlobal('fetch', send);
   vi.stubEnv('OPENAI_API_KEY', '');
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   expect((await request('https://other.example')).statusCode).toBe(403);
   expect((await request()).statusCode).toBe(503);
+  expect(log.mock.calls).toEqual([['Unni is paused: OPENAI_API_KEY is not set.']]);
+  log.mockRestore();
   expect(send).not.toHaveBeenCalled();
 });
 
@@ -102,4 +105,30 @@ it('handles typed questions without SDP and rejects privileged roles', async () 
     model: 'gpt-6-luna', reasoning: { effort: 'none' }, input: messages, store: false,
   });
   expect(ok.end).toHaveBeenCalledWith(JSON.stringify({ reply: 'Kovalam' }));
+});
+
+it.each([
+  [{ code: 'project_spend_limit_exceeded' }, 429, 503],
+  [{ code: 'organization_spend_limit_exceeded' }, 429, 503],
+  [{ code: 'api_key_spend_limit_exceeded' }, 429, 503],
+  [{ code: 'organization_usage_limit_exceeded' }, 429, 503],
+  [{ code: 'credit_balance_exhausted' }, 429, 503],
+  [{ code: 'credit_balance_exhausted', type: 'insufficient_quota' }, 429, 503],
+  [{ code: null, type: 'insufficient_quota' }, 429, 503],
+  [{ code: null, type: 'rate_limit_error' }, 429, 429],
+  [null, 429, 429],
+  [{ code: 'credit_balance_exhausted' }, 500, 502],
+])('answers typed and voice questions alike when OpenAI refuses with %j and %i', async (error, status, expected) => {
+  vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.stubGlobal('fetch', vi.fn(async () =>
+    new Response(error ? JSON.stringify({ error: { message: 'private detail', ...error } }) : 'busy', { status })));
+  for (const body of [undefined, { messages: [{ role: 'user', content: 'Where is it?' }] }]) {
+    const refused = await request(undefined, body);
+    expect(refused.statusCode).toBe(expected);
+    expect(refused.end).toHaveBeenCalledWith();
+  }
+  expect(log).toHaveBeenCalledTimes(expected === 503 ? 2 : 0);
+  expect(JSON.stringify(log.mock.calls)).not.toContain('private detail');
+  log.mockRestore();
 });

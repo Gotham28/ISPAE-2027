@@ -61,7 +61,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
               </button>
             </li>
             <li><button type="button" onClick={() => onNavigate('pet')}>PET programme</button></li>
-            <li><button type="button" onClick={() => onNavigate('workshops')}>Clinical Workshops</button></li>
+            <li><button type="button" onClick={() => onNavigate('workshops')}>Workshops</button></li>
             <li><button type="button" onClick={() => onNavigate('abstracts')}>Abstracts</button></li>
             <li>
               <button type="button" onClick={() => onNavigate('faculty')}>

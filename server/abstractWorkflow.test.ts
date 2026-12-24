@@ -237,13 +237,14 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect((await call('status', { code })).body).toMatchObject({ status: 'Submitted', email: 'asha@example.org' });
     });
 
-    it('checks words, declarations, category, format and attachment on the server', async () => {
+    it('checks authors, words, declarations, category, format and attachment on the server', async () => {
       const bad = [
+        { authors: 'Presenter\nA\nB\nC\nD\nE\nF' },
         { body: 'word '.repeat(301) }, { declarations: declarations.slice(1) }, { declarations: undefined },
         { category: 'Z. Other' }, { preferred_format: 'Video' }, { title: ' ' }, { format: 'pdf', document: 'AAAA' },
       ];
       for (const extra of bad) expect((await call('submit', { ...entry, code: randomUUID(), ...extra })).status).toBe(400);
-      await submit({ body: 'word '.repeat(300) });
+      await submit({ authors: 'Presenter\nA\nB\nC\nD\nE', body: 'word '.repeat(300) });
     });
 
     it('returns the first receipt for a repeated request', async () => {

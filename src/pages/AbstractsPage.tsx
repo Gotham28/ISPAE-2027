@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
-  ArrowDown, ArrowUpRight, CalendarClock, CalendarDays, Download, FileText, HandHeart, Mail, Mic, Presentation, Scale, Send, ShieldCheck,
+  ArrowDown, ArrowUpRight, CalendarClock, CalendarDays, Download, FileText, HandHeart, Mic, Presentation, Scale, Send, ShieldCheck,
 } from 'lucide-react';
-import { EVENT_2027 } from '../data/conference';
+import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
 import { ABSTRACT_GUIDELINES } from '../data/landing';
 import {
-  abstractCategories, abstractPortalOpen, closedMessage, countWords, declarations, presentationFormats, WORD_LIMIT, type Submission, type SubmissionWindow,
+  abstractCategories, abstractPortalOpen, authorError, closedMessage, countWords, declarations, presentationFormats, WORD_LIMIT, type Submission, type SubmissionWindow,
 } from '../data/abstracts';
 import { download, readAttachment, request, useRequest } from '../abstractClient';
 import { ReviewQueue } from '../components/ReviewQueue';
@@ -25,8 +25,9 @@ const SECTIONS = [
   { id: 'structure', label: 'Format and structure' },
   { id: 'ethics', label: 'Ethics and consent' },
   { id: 'categories', label: 'Categories' },
-  { id: 'review', label: 'Review and decisions' },
+  { id: 'e-poster', label: 'E-poster guidelines' },
   { id: 'changes', label: 'Changes and withdrawals' },
+  { id: 'review', label: 'Review and important dates' },
 ] as const;
 
 const ETHICS_ICONS = [ShieldCheck, HandHeart, Scale];
@@ -67,7 +68,7 @@ function useActiveSection() {
   return active;
 }
 
-function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; onNavigate: (view: PageView) => void }) {
+function AbstractGuidelines({ onSubmit, open, onNavigate }: { onSubmit: () => void; open: boolean; onNavigate: (view: PageView) => void }) {
   const g = ABSTRACT_GUIDELINES;
   const active = useActiveSection();
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: smooth() });
@@ -86,12 +87,12 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; o
             </li>
           ))}
         </ol>
-        {onSubmit && <button type="button" className="gold-button abs-index-cta" onClick={onSubmit}>Submit abstract <ArrowDown size={16} aria-hidden="true" /></button>}
+        <button type="button" className="gold-button abs-index-cta" onClick={onSubmit}>{open ? 'Submit abstract' : 'Go to form'} <ArrowDown size={16} aria-hidden="true" /></button>
       </nav>
 
       <div className="abs-sections">
         <section id="formats" className="abs-sec" aria-labelledby="formats-title">
-          <SectionHead n={1} id="formats" title="Presentation formats" lede="The meeting invites original pediatric research for oral or poster presentation." />
+          <SectionHead n={1} id="formats" title="Presentation formats" lede="The meeting invites original pediatric research for oral or e-poster presentation." />
           <div className="abs-pair">
             {g.formats.map((f, i) => {
               const Icon = FORMAT_ICONS[i];
@@ -109,17 +110,9 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; o
 
         <section id="deadline" className="abs-sec" aria-labelledby="deadline-title">
           <SectionHead n={2} id="deadline" title="Deadline and registration" />
-          <table className="abs-milestones">
-            <caption>Important dates for abstract submission</caption>
-            <tbody>
-              <tr><th scope="row">Submissions open</th><td>{g.opens}</td></tr>
-              <tr><th scope="row">Submission deadline</th><td>{g.deadline}</td></tr>
-              <tr><th scope="row">Notification of selection by</th><td>{g.selection}</td></tr>
-              <tr><th scope="row">Presenter registration deadline</th><td>{g.presenterRegistration}</td></tr>
-            </tbody>
-          </table>
           <p className="abs-deadline">Submit online by {g.deadline}. Late submissions will not be accepted.</p>
           <Rules items={g.deadlineAndRegistration} />
+          <button type="button" className="abs-withdraw" onClick={() => jump('important-dates')}>View important dates and poster resources</button>
         </section>
 
         <section id="eligibility" className="abs-sec" aria-labelledby="eligibility-title">
@@ -133,7 +126,7 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; o
             <strong>{g.wordLimit}</strong>
             <div><b>words at most</b><p>{g.wordLimitNote}</p></div>
           </div>
-          <p className="abs-subhead" data-fly>Use these four headings</p>
+          <p className="abs-subhead" data-fly>Use these six headings</p>
           <div className="abs-structure">
             {g.structure.map((s, i) => (
               <article key={s.heading} className="abs-card abs-step" data-fly style={{ '--d': i } as CSSProperties}>
@@ -175,28 +168,57 @@ function AbstractGuidelines({ onSubmit, onNavigate }: { onSubmit?: () => void; o
           </div>
         </section>
 
-        <section id="review" className="abs-sec" aria-labelledby="review-title">
-          <SectionHead n={7} id="review" title="Review and decisions" />
-          <p>Reviewers assess each abstract against five criteria in a blinded peer review.</p>
-          <ul className="abs-criteria">{g.criteria.map(item => <li key={item}>{item}</li>)}</ul>
-          <Rules items={g.review} />
+        <section id="e-poster" className="abs-sec" aria-labelledby="e-poster-title">
+          <SectionHead n={7} id="e-poster" title="E-Poster Guidelines" lede="For authors selected to present an e-poster at the meeting." />
+          <Rules items={g.posterRules} />
+          <h3 className="abs-subhead">Presenting in Kovalam</h3>
+          <Rules items={[
+            `Register for the conference and confirm your attendance by ${g.presenterRegistration}. You must register before uploading your e-poster.`,
+            'Attend your session in person. A judge will ask you to summarise your work and answer questions. Remote presentations are not available.',
+            `If you cannot attend, send the replacement presenter’s name to the secretariat before ${g.presenterRegistration}. Only a listed co-author may present in your place, subject to committee approval.`,
+          ]} />
+          <a className="abs-withdraw" href="/ISPAE-2027-E-Poster-Guidelines.pdf" download>Download guidelines (PDF)</a>
         </section>
 
         <section id="changes" className="abs-sec" aria-labelledby="changes-title">
           <SectionHead n={8} id="changes" title="Changes and withdrawals" />
-          <p>To withdraw an abstract, email the secretariat at <a className="abs-withdraw" href={`mailto:${g.withdrawalEmail}`}>{g.withdrawalEmail}</a>.</p>
+          <p>To withdraw an abstract, notify the conference secretariat in writing. Include the abstract title and presenting author’s name.</p>
           <Rules items={g.changes} />
+          <address className="abs-secretary">
+            <strong>Organising Secretary · {SECRETARIAT_CONTACT.secretary}</strong>
+            {SECRETARIAT_CONTACT.address}
+            <button type="button" className="abs-withdraw" onClick={() => onNavigate('contact')}>Conference contact details</button>
+          </address>
         </section>
 
-        {onSubmit && <section className="abs-ready" aria-labelledby="ready-title" data-fly="zoom">
-          <Kasavu />
-          <h2 id="ready-title">Ready to submit?</h2>
-          <p>Submission deadline: <strong>{g.deadline || 'to be announced'}</strong>. Read the guidelines above, then submit in English through this page.</p>
+        <section id="review" className="abs-sec" aria-labelledby="review-title">
+          <SectionHead n={9} id="review" title="Review and decisions" />
+          <Rules items={g.review} />
+          <h3 className="abs-subhead">Blinded peer review criteria</h3>
+          <ul className="abs-criteria">{g.criteria.map(item => <li key={item}>{item}</li>)}</ul>
+          <table id="important-dates" className="abs-milestones">
+            <caption>Abstract Submission Important Dates</caption>
+            <tbody>
+              <tr><th scope="row">Submissions open</th><td>{g.opens}</td></tr>
+              <tr><th scope="row">Submission deadline</th><td>{g.deadline}</td></tr>
+              <tr><th scope="row">Notification of selection by</th><td>{g.selection}</td></tr>
+              <tr><th scope="row">Presenter registration deadline</th><td>{g.presenterRegistration}</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section className="abs-ready" aria-label="Abstract submission and poster resources">
           <div className="abs-ready-actions">
-            <button type="button" className="gold-button" onClick={onSubmit}>Submit abstract <ArrowDown size={16} aria-hidden="true" /></button>
-            <button type="button" className="abs-ghost" onClick={() => onNavigate('contact')}><Mail size={16} aria-hidden="true" />Need help? Contact the secretariat</button>
+            <button type="button" className="gold-button" onClick={onSubmit} aria-describedby="submission-note">
+              Submit Your Abstract <ArrowDown size={16} aria-hidden="true" />
+            </button>
+            <a className="abs-ghost" href="/ISPAE-2027-E-Poster-Guidelines.pdf" target="_blank" rel="noopener">
+              E-Poster Guidelines <ArrowUpRight size={17} aria-hidden="true" /><span className="visually-hidden">PDF, opens in a new tab</span>
+            </a>
+            <a className="abs-ghost" href="/ISPAE-2027-E-Poster.pptx" download><Download size={17} aria-hidden="true" />Sample Poster Template<span className="visually-hidden">PowerPoint</span></a>
           </div>
-        </section>}
+          <p id="submission-note">{open ? 'Save your tracking code after submitting to check your status.' : abstractPortalOpen() ? 'New submissions are currently closed.' : 'Submissions are closed. You can still download a draft to your device.'}</p>
+        </section>
       </div>
     </div>
   );
@@ -213,6 +235,7 @@ function SubmissionForm({ available, revision, onSaved }: {
   const prefix = revision ? 'revision-' : '';
   const code = useRef(revision?.code);
   const [body, setBody] = useState(entry?.body ?? '');
+  const [authorWarning, setAuthorWarning] = useState(authorError(entry?.authors ?? ''));
   const words = countWords(body);
   const { busy, error, unclear, run } = useRequest();
 
@@ -274,10 +297,17 @@ function SubmissionForm({ available, revision, onSaved }: {
         <div className="desk-pair">
           <div className="form-field">
             <label htmlFor={prefix + 'authors'}>Authors</label>
-            <input id={prefix + 'authors'} name="authors" defaultValue={entry?.authors} maxLength={1000} required={available} />
+            <textarea rows={3} id={prefix + 'authors'} name="authors" defaultValue={entry?.authors} maxLength={1000} required={available}
+              aria-describedby={prefix + 'authors-note'} aria-invalid={!!authorWarning}
+              onChange={e => {
+                const warning = authorError(e.currentTarget.value);
+                e.currentTarget.setCustomValidity(warning);
+                setAuthorWarning(warning);
+              }} />
+            <small id={prefix + 'authors-note'} aria-live="polite">{authorWarning || 'Enter one name per line, starting with the presenter. You may add up to five co-authors.'}</small>
           </div>
           <div className="form-field">
-            <label htmlFor={prefix + 'institution'}>Institution</label>
+            <label htmlFor={prefix + 'institution'}>Institution and location</label>
             <input id={prefix + 'institution'} name="institution" defaultValue={entry?.institution} maxLength={500} required={available} />
           </div>
         </div>
@@ -297,8 +327,9 @@ function SubmissionForm({ available, revision, onSaved }: {
           </div>
         </div>
         <div className="form-field">
-          <label htmlFor={prefix + 'abstract'}>Abstract text: Background, Methods, Results, Conclusion</label>
-          <textarea id={prefix + 'abstract'} rows={8} maxLength={20000} value={body} onChange={e => setBody(e.target.value)} required />
+          <label htmlFor={prefix + 'abstract'}>Abstract text</label>
+          <small id={prefix + 'headings'}>{ABSTRACT_GUIDELINES.structure.map(s => s.heading).join(', ')}. Do not include references.</small>
+          <textarea id={prefix + 'abstract'} aria-describedby={prefix + 'headings'} rows={10} maxLength={20000} value={body} onChange={e => setBody(e.target.value)} required />
           <small aria-live="polite">
             {words} of {WORD_LIMIT} words{words > WORD_LIMIT ? `. Shorten by ${words - WORD_LIMIT} words before submitting.` : ''}
           </small>
@@ -306,6 +337,7 @@ function SubmissionForm({ available, revision, onSaved }: {
         {available && (
           <div className="form-field">
             <label htmlFor={prefix + 'attachment'}>Optional attachment · PDF or DOCX up to 2 MB</label>
+            <small>Use single spacing and 11 pt Times New Roman. Place up to one captioned image and one captioned table at the end. Submit the e-poster separately if selected.</small>
             <input type="file" id={prefix + 'attachment'} name="attachment" accept=".pdf,.docx" />
             {entry?.format && <small>The original attachment will be kept unless you replace it.</small>}
           </div>
@@ -327,7 +359,7 @@ function SubmissionForm({ available, revision, onSaved }: {
         )}
         <div className="reg-success-actions">
           {available && (
-            <button className="btn-lime" type="submit" disabled={words > WORD_LIMIT}>
+            <button className="btn-lime" type="submit" disabled={words > WORD_LIMIT || !!authorWarning}>
               <Send size={16} />{busy ? 'Sending…' : revision ? 'Submit revision' : 'Submit abstract'}
             </button>
           )}
@@ -405,6 +437,12 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
   const root = useRef<HTMLDivElement>(null);
   useFlyIn(root, `${service?.available}-${tab}`);
 
+  const toPortal = (next?: Tab) => {
+    if (next) setTab(next);
+    portal.current?.focus({ preventScroll: true });
+    portal.current?.scrollIntoView({ block: 'start', behavior: smooth() });
+  };
+
   if (!abstractPortalOpen()) {
     return (
       <div ref={root} className="abs-page">
@@ -427,15 +465,14 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
         {ABSTRACT_GUIDELINES.draft && <p className="abs-draft tana-shell" role="note">
           Draft guidelines for planning only. The Scientific Committee will confirm the requirements before submissions open.
         </p>}
-        <AbstractGuidelines onNavigate={onNavigate} />
+        <AbstractGuidelines open={false} onSubmit={() => toPortal('Submit abstract')} onNavigate={onNavigate} />
+        <section ref={portal} tabIndex={-1} id="abstract-portal" className="abstract-portal tana-shell" aria-label="Abstract draft">
+          <SubmissionForm available={false} onSaved={saved} />
+        </section>
       </div>
     );
   }
 
-  const toPortal = (next?: Tab) => {
-    if (next) setTab(next);
-    portal.current?.scrollIntoView({ block: 'start', behavior: smooth() });
-  };
   const g = ABSTRACT_GUIDELINES;
 
   return (
@@ -478,7 +515,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
         </div>
         <div data-fly style={{ '--d': 2 } as CSSProperties}>
           <dt><FileText size={22} aria-hidden="true" />Scientific presentations</dt>
-          <dd>Oral and poster<small>During the meeting</small></dd>
+          <dd>Oral and e-poster<small>During the meeting</small></dd>
         </div>
       </dl>
 
@@ -486,9 +523,9 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
         <p className="abs-draft tana-shell" role="note">These guidelines are a draft and will be confirmed by the Scientific Committee.</p>
       )}
 
-      <AbstractGuidelines onSubmit={() => toPortal('Submit abstract')} onNavigate={onNavigate} />
+      <AbstractGuidelines open={!!service?.submissions} onSubmit={() => toPortal('Submit abstract')} onNavigate={onNavigate} />
 
-      <section ref={portal} id="abstract-portal" className="tana-section abstract-portal tana-shell" aria-labelledby="portal-title">
+      <section ref={portal} tabIndex={-1} id="abstract-portal" className="tana-section abstract-portal tana-shell" aria-labelledby="portal-title">
         <header className="abs-head abs-portal-head" data-fly="left">
           <span className="abs-num" aria-hidden="true">{String(SECTIONS.length + 1).padStart(2, '0')}</span>
           <div>

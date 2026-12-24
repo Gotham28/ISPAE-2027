@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Tba } from '../components/Tba';
 import { PetPage } from '../pages/PetPage';
 import { AbstractsPage } from '../pages/AbstractsPage';
-import { abstractCategories, abstractPortalOpen, submissionSwitchOpen } from '../data/abstracts';
+import { abstractCategories, abstractPortalOpen, authorError, submissionSwitchOpen } from '../data/abstracts';
 import * as conference from '../data/conference';
 import * as landing from '../data/landing';
 import { EVENT_GATES } from './event';
@@ -43,6 +43,17 @@ describe('gate driven public content', () => {
 
   it('keeps the abstract portal and new submissions closed until the opening step', () => {
     expect(EVENT_GATES).toMatchObject({ abstractPortalOpen: false, abstractSubmissionsOpen: false });
+  });
+
+  it('allows a presenter and up to five co-authors', () => {
+    expect(authorError('A\nB\nC\nD\nE\nF\n')).toBe('');
+    expect(authorError('A\nB\nC\nD\nE\nF\nG')).toContain('five co-authors');
+  });
+
+  it('uses the six abstract headings in order', () => {
+    expect(landing.ABSTRACT_GUIDELINES.structure.map(s => s.heading)).toEqual([
+      'Introduction', 'Aims', 'Methods', 'Results', 'Discussion', 'Conclusion',
+    ]);
   });
 
   it('offers the same abstract categories as the guidelines', () => {
