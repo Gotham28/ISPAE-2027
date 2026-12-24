@@ -19,7 +19,6 @@ export const HOTEL_SOURCES = {
   rooms: `${site}/rooms.html`,
   events: `${site}/events/events-in-kovalam.html`,
   facilities: `${site}/facilities/facilities-at-uday-samudra-leisure-beach-hotel.html`,
-  spa: `${site}/rejuvenate/spa-in-kovalam.html`,
   dining: `${site}/dining.html`,
 } as const;
 
@@ -37,14 +36,12 @@ export interface HotelFact {
   label: string;
   /** The hotel page the number comes from. */
   source: string;
-  /** Set when the number is our own reading of that page, not a figure the hotel states. */
-  note?: string;
 }
 
 export interface HotelStop {
   /** Name under the lamp on the boat line. */
   name: string;
-  image: 'welcome' | 'beachfront' | 'room' | 'suite' | 'pool' | 'spa' | 'restaurant' | 'sunset' | 'veranda';
+  image: 'welcome' | 'beachfront' | 'room' | 'pool' | 'restaurant' | 'sunset' | 'veranda';
   /** Where the tour rests, and the stretch over which the words show, as positions from 0 to 1. */
   rest: number;
   from: number;
@@ -53,42 +50,30 @@ export interface HotelStop {
   text: string;
   facts?: HotelFact[];
   roomsLink?: boolean;
-  place?: 'right' | 'high';
+  place?: 'high';
 }
 
 export const HOTEL_STOPS: readonly HotelStop[] = [
-  { name: 'Welcome', image: 'welcome', rest: .012, from: 0, to: .06, title: 'A Kerala welcome',
+  { name: 'Welcome', image: 'welcome', rest: .0158, from: 0, to: .0789, title: 'A Kerala welcome',
     text: 'Marigolds, oil lamps and folded hands at the entrance to one of the largest beach hotels in Kerala.',
     facts: [
       { value: '5', label: 'star hotel', source: HOTEL_SOURCES.location },
       { value: String(EVENT_VENUES), label: 'event venues', source: HOTEL_SOURCES.events },
     ] },
-  { name: 'Beach', image: 'beachfront', rest: .125, from: .105, to: .165, title: 'Straight off the beach',
+  { name: 'Beach', image: 'beachfront', rest: .1645, from: .1382, to: .2171, title: 'Straight off the beach',
     text: 'The hotel stands right on Samudra Beach, facing the Arabian Sea.' },
-  { name: 'Rooms', image: 'room', rest: .245, from: .222, to: .285, title: 'Wake up to the sea',
+  { name: 'Rooms', image: 'room', rest: .3224, from: .2921, to: .375, title: 'Wake up to the sea',
     text: 'Carved wood, a sitting room of your own and a balcony facing the water.',
     facts: [{ value: '9', label: 'room types', source: HOTEL_SOURCES.rooms }], roomsLink: true },
-  { name: 'Suites', image: 'suite', rest: .365, from: .342, to: .405, title: 'A suite with its own sunset',
-    text: 'The Lounge Sea View Suite has a jacuzzi, a dining table and a balcony over the Arabian Sea.',
-    facts: [
-      { value: '4', label: 'suite types', source: HOTEL_SOURCES.rooms, note: 'Our own count of the suites in the hotel’s room list.' },
-      { value: '6', label: 'guests in the largest', source: HOTEL_SOURCES.rooms },
-    ] },
-  { name: 'Pools', image: 'pool', rest: .485, from: .462, to: .535, title: 'Swim between sessions',
+  { name: 'Pools', image: 'pool', rest: .4803, from: .45, to: .5461, title: 'Swim between sessions',
     text: 'Outdoor pools under the palms, with the sea just beyond.',
     facts: [{ value: '3', label: 'pools', source: HOTEL_SOURCES.facilities }] },
-  { name: 'Spa', image: 'spa', rest: .605, from: .583, to: .645, title: 'Ayurveda in the courtyard', place: 'right',
-    text: 'Ayur Ashram has its own physicians, therapists and herb garden. Ocean Spa adds massage, steam and a jacuzzi.',
-    facts: [
-      { value: '13', label: 'Ayurveda rooms', source: HOTEL_SOURCES.spa },
-      { value: '6', label: 'spa rooms', source: HOTEL_SOURCES.spa },
-    ] },
-  { name: 'Dining', image: 'restaurant', rest: .725, from: .703, to: .77, title: 'Six places to eat',
+  { name: 'Dining', image: 'restaurant', rest: .6382, from: .6092, to: .6974, title: 'Six places to eat',
     text: 'Buffets at Grasshopper, garden tables at Courtyard, pure vegetarian at Swastha and evenings at Reunion.',
     facts: [{ value: '6', label: 'restaurants and bars', source: HOTEL_SOURCES.dining }] },
-  { name: 'Sunset', image: 'sunset', rest: .845, from: .822, to: .885, title: 'Dinner by the sea', place: 'high',
+  { name: 'Sunset', image: 'sunset', rest: .7961, from: .7658, to: .8487, title: 'Dinner by the sea', place: 'high',
     text: 'Ask the team for a moonlit dinner by the beach, or a private party with your own theme.' },
-  { name: 'Breakfast', image: 'veranda', rest: .972, from: .948, to: 1.01, title: 'Breakfast in the garden',
+  { name: 'Breakfast', image: 'veranda', rest: .9632, from: .9316, to: 1.0132, title: 'Breakfast in the garden',
     text: 'Eat beside the bougainvillea, then walk to your first session. It is in the same hotel.', roomsLink: true },
 ];
 
@@ -97,10 +82,9 @@ export const HOTEL_FILM = { id: 'QthOb6cCAjw', end: 47 } as const;
 
 /** Moving shots inside the tour: from and to on the tour, then start and end seconds in the film. */
 export const FILM_SHOTS: readonly (readonly [from: number, to: number, start: number, end: number])[] = [
-  [.006, .055, 4.1, 6.9],
-  [.476, .525, 37.3, 39.8],
-  [.596, .64, 24.9, 28],
-  [.716, .762, 20.6, 22.9],
+  [.0079, .0724, 4.1, 6.9],
+  [.4684, .5329, 37.3, 39.8],
+  [.6263, .6868, 20.6, 22.9],
 ];
 
 /** Seats and areas are the hotel's own figures. */

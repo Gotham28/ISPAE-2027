@@ -7,7 +7,7 @@ export const pageTop = (el: Element) => el.getBoundingClientRect().top + window.
 interface Move { next: number; t: number }
 
 /**
- * One scroll, one stop: the opening film, nine stops, then the halls. A wheel turn, swipe or arrow key
+ * One scroll, one stop: the opening film, seven stops, then the halls. A wheel turn, swipe or arrow key
  * moves exactly one stop; below the tour the page scrolls normally.
  */
 export function controlTourScroll(flight: HTMLElement, after: HTMLElement, signal: AbortSignal) {

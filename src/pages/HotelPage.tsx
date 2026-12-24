@@ -106,7 +106,7 @@ function Arrival() {
 function Credits() {
   return (
     <p className="hp-note">
-      The opening film and the moving lobby, pool, spa and dining shots belong to UDS Hotels and play from
+      The opening film and the moving lobby, pool and dining shots belong to UDS Hotels and play from
       its <a href={`https://www.youtube.com/watch?v=${HOTEL_FILM.id}`} target="_blank" rel="noopener noreferrer">YouTube channel</a>.
       The boat tour is made from the hotel’s own photographs, joined with camera moves; the order of places is not the real walking route.
       Hotel photographs: UDS Group of Hotels. Places, from Wikimedia Commons, cropped:{' '}
