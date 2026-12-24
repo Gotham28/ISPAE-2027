@@ -25,7 +25,7 @@ export function HomePage({ onNavigate, onOpenPoster, onOpenHotel }: HomePageProp
       <OrganisingCommittee />
       <VenuesRoute />
       <ExploreDeck onNavigate={onNavigate} onOpenHotel={onOpenHotel} />
-      <VenueScene onNavigate={onNavigate} />
+      <VenueScene onNavigate={onNavigate} onOpenHotel={onOpenHotel} />
       <StatsBand />
       <section className="meeting-intro tana-shell" aria-label="Conference dates">
         <div>
