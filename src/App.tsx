@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Header, type PageView } from './components/Header';
 import { scrollWindowTo } from './smoothScroll';
@@ -14,6 +14,7 @@ import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { TermsPage } from './pages/TermsPage';
 import { EVENT_2027 } from './data/conference';
+import { HOTEL_PAGE_PUBLISHED, HOTEL_PATH, hotelPageVisible } from './data/hotel';
 import { useSectionReveal } from './hooks/useSectionReveal';
 import { transitionView } from './transitionView';
 import { UnniGuide } from './components/UnniGuide';
@@ -48,8 +49,18 @@ const VIEW_TO_PATH: Record<PageView, string> = {
   terms: '/terms',
 };
 
+// Part of the Venue view: the header, the guide and the passport stamp treat it as Venue & Travel.
+const HotelPage = hotelPageVisible(HOTEL_PAGE_PUBLISHED, import.meta.env.DEV) ? lazy(() => import('./pages/HotelPage')) : null;
+
+const currentPath = () => window.location.pathname.replace(/\/+$/, '') || '/';
+const isHotelPath = () => currentPath() === HOTEL_PATH;
+
 function getInitialView(): PageView {
-  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  const path = currentPath();
+  if (path === HOTEL_PATH) {
+    if (!HotelPage) window.history.replaceState(window.history.state, '', VIEW_TO_PATH.venue);
+    return 'venue';
+  }
   // Keep links shared before the registration portal opened working.
   return PATH_TO_VIEW[path === '/contact' ? '/register' : path] ?? 'home';
 }
@@ -57,9 +68,11 @@ function getInitialView(): PageView {
 export function App() {
   const [view, setView] = useState<PageView>(getInitialView);
   const [routeFilter, setRouteFilter] = useState('');
+  const [hotelOpen, setHotelOpen] = useState(isHotelPath);
   const plan = useRef<(() => void) | null>(null);
   const poster = useRef<HTMLDialogElement>(null);
-  useSectionReveal(view);
+  const hotel = HotelPage !== null && view === 'venue' && hotelOpen;
+  useSectionReveal(hotel ? 'hotel' : view);
 
   useEffect(() => {
     const fine = matchMedia('(hover: hover) and (pointer: fine)');
@@ -82,6 +95,7 @@ export function App() {
       document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(dialog => dialog.close());
       transitionView(() => {
         setView(nextView);
+        setHotelOpen(isHotelPath());
         setRouteFilter(event.state?.filterQuery ?? '');
       });
     };
@@ -106,7 +120,18 @@ export function App() {
     }
     transitionView(() => {
       setView(nextView);
+      setHotelOpen(false);
       setRouteFilter(filterQuery);
+      scrollWindowTo(0, false);
+    });
+  };
+
+  const openHotel = () => {
+    window.history.pushState({ filterQuery: '' }, '', HOTEL_PATH);
+    transitionView(() => {
+      setView('venue');
+      setHotelOpen(true);
+      setRouteFilter('');
       scrollWindowTo(0, false);
     });
   };
@@ -120,7 +145,7 @@ export function App() {
       <div className="reading-line" aria-hidden="true" />
       <Header currentView={view} onNavigate={navigate} />
 
-      <main key={view} className={view === 'home' ? undefined : 'view-enter'}>
+      <main key={hotel ? 'hotel' : view} className={view === 'home' || hotel ? undefined : 'view-enter'}>
         {view === 'home' && (
           <HomePage onNavigate={navigate} onOpenPoster={openPoster} />
         )}
@@ -132,7 +157,10 @@ export function App() {
         {view === 'faculty' && <FacultyPage initialQuery={routeFilter} />}
         {view === 'abstracts' && <AbstractsPage onNavigate={navigate} />}
         {view === 'presenter' && <PresenterConfirmationPage />}
-        {view === 'venue' && <VenuePage section={routeFilter} />}
+        {view === 'venue' && !hotel && <VenuePage section={routeFilter} onOpenHotel={HotelPage ? openHotel : undefined} />}
+        {hotel && HotelPage && (
+          <Suspense fallback={<div style={{ minHeight: '100svh', background: '#1c0306' }} />}><HotelPage /></Suspense>
+        )}
         {view === 'about' && <AboutPage onOpenPoster={openPoster} />}
         {view === 'contact' && <ContactPage onNavigate={navigate} />}
         {view === 'terms' && <TermsPage />}

@@ -10,6 +10,7 @@ import 'lenis/dist/lenis.css';
  * Lenis never starts and the page scrolls natively.
  */
 let lenis: Lenis | null = null;
+let intro: MutationObserver | null = null;
 
 export function startSmoothScroll() {
   if (lenis || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -28,8 +29,21 @@ export function startSmoothScroll() {
     if (root.classList.contains('intro-lock')) lenis?.stop();
     else lenis?.start();
   };
-  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['class'] });
+  intro = new MutationObserver(sync);
+  intro.observe(root, { attributes: true, attributeFilter: ['class'] });
   sync();
+}
+
+/**
+ * Hand scrolling back to the browser while a page runs its own scroll control, and return the way to
+ * undo it. Lenis is removed, not stopped: a stopped Lenis blocks the wheel for the whole page.
+ */
+export function pauseSmoothScroll() {
+  intro?.disconnect();
+  lenis?.destroy();
+  lenis = null;
+  // Also when Lenis was off: reduced motion may be turned off before the visitor leaves.
+  return startSmoothScroll;
 }
 
 /** Scroll the window, through Lenis when it is running so the two never disagree. */
