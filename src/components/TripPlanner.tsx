@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, CloudRain, Navigation, Pencil, Plus, Printer, Repeat2, Share2, Trash2, X } from 'lucide-react';
+import {
+  ArrowRight, ArrowUpRight, Baby, Check, CloudRain, Heart, Navigation, Palmtree, Pencil, Plus, Presentation, Printer, Repeat2, Share2, Trash2,
+  User, Users, X, type LucideIcon,
+} from 'lucide-react';
 import {
   DAY_REMINDER, DEFAULT_ANSWERS, LIKES, MAX_EXTRA, PARTIES, PURPOSES, dayLabel, emptyText, howTo, makePlan, mapLink, placeOf,
   planText, rainPlan, readTrip, removePlace, swapOptions, swapPlace, timeOfDay, travelBase, travelTo, tripDays,
   type Answers, type SavedTrip,
 } from '../data/tripPlan';
+import { useMotionPaused } from './MotionToggle';
 import '../styles/trip.css';
 
 const storageKey = 'ispae-kerala-trip-2027';
@@ -27,6 +31,51 @@ export function TripInvite() {
   </section>;
 }
 
+const icons: Record<string, LucideIcon> = {
+  meeting: Presentation, kerala: Palmtree, alone: User, partner: Heart, children: Baby, parents: Users,
+};
+
+/** unni-boat-sprite.webp starts with 27 frames of one rowing stroke, seven to a row and seven rows. */
+function RowingUnni() {
+  const boat = useRef<HTMLDivElement>(null);
+  const paused = useMotionPaused();
+  useEffect(() => {
+    if (paused) return;
+    let frame = 0;
+    const timer = setInterval(() => {
+      frame = (frame + 1) % 27;
+      if (boat.current) boat.current.style.backgroundPosition = `${frame % 7 * 100 / 6}% ${Math.floor(frame / 7) * 100 / 6}%`;
+    }, 70);
+    return () => clearInterval(timer);
+  }, [paused]);
+  return <div className="trip-boat"><div ref={boat} /></div>;
+}
+
+/** The lagoon painted down both sides of a wide window. It stays put while the paper scrolls. */
+function Lagoon() {
+  const paused = useMotionPaused();
+  return <div className="trip-sides" aria-hidden="true">
+    {['/video/trip-left.mp4', '/video/trip-right.mp4'].map(film => <div key={film}>
+      {!paused && <video autoPlay loop muted playsInline>
+        <source src={film} type="video/mp4" media="(min-width: 1180px)" />
+      </video>}
+    </div>)}
+  </div>;
+}
+
+/** The days so far, as lily pads on the water. */
+function LilyDays({ answers }: { answers: Answers }) {
+  const days = tripDays(answers);
+  return <div className="trip-lilies">
+    <ol aria-hidden="true">
+      {days.map(({ date, kind }) => <li key={date} data-kind={kind}>
+        <small>{dayLabel(date).slice(0, 3)}</small>{Number(date.slice(-2))}
+      </li>)}
+    </ol>
+    <p role="status">{days.length} days: {dayLabel(days[0].date)} to {dayLabel(days[days.length - 1].date)}</p>
+  </div>;
+}
+
 function Choices<T extends string>({ legend, name, options, value, onPick }: {
   legend: string; name: string; value: T; onPick: (id: T) => void;
   options: readonly { id: T; label: string; detail?: string }[];
@@ -34,10 +83,13 @@ function Choices<T extends string>({ legend, name, options, value, onPick }: {
   return <fieldset>
     <legend>{legend}</legend>
     <div className="trip-pills">
-      {options.map(option => <label key={option.id}>
+      {options.map(option => {
+        const Icon = icons[option.id];
+        return <label key={option.id}>
         <input type="radio" name={name} checked={value === option.id} onChange={() => onPick(option.id)} />
-        <span>{option.label}{option.detail && <small>{option.detail}</small>}</span>
-      </label>)}
+        <span>{Icon && <Icon aria-hidden="true" />}<b>{option.label}{option.detail && <small> {option.detail}</small>}</b></span>
+      </label>;
+      })}
     </div>
   </fieldset>;
 }
@@ -53,16 +105,17 @@ function Questions({ initial, onDone, onKeep }: { initial: Answers; onDone: (ans
       <h3 id="trip-extras-title">How many extra days?</h3>
       <Choices legend="Before" name="trip-before" options={extras} value={String(answers.before)} onPick={n => set({ before: Number(n) })} />
       <Choices legend="After" name="trip-after" options={extras} value={String(answers.after)} onPick={n => set({ after: Number(n) })} />
+      <LilyDays answers={answers} />
     </div>
     <Choices legend="Who is coming with you?" name="trip-party" options={PARTIES} value={answers.party} onPick={party => set({ party })} />
     <fieldset>
       <legend>What do you enjoy? <small>Pick any</small></legend>
-      <div className="trip-pills">
+      <div className="trip-photos">
         {LIKES.map(({ id, label }) => <label key={id}>
           <input type="checkbox" checked={answers.likes.includes(id)} onChange={event => set({
             likes: event.target.checked ? [...answers.likes, id] : answers.likes.filter(like => like !== id),
           })} />
-          <span>{label}</span>
+          <span><img src={`/images/trip/${id}.webp`} width="360" height="270" alt="" /><b>{label}</b><Check aria-hidden="true" /></span>
         </label>)}
       </div>
     </fieldset>
@@ -191,12 +244,18 @@ export function TripPlanner() {
     <dialog ref={dialog} className="trip-dialog kerala-trip" aria-labelledby="kerala-trip-title" data-lenis-prevent=""
       onClose={() => { setOpen(false); setEditing(false); setChoosing(''); }}>
       <button type="button" className="plan-close" aria-label="Close trip planner" onClick={() => dialog.current?.close()}><X /></button>
-      <h2 id="kerala-trip-title" tabIndex={-1} data-trip-focus="title">{asking ? 'Plan my Kerala trip' : 'My Kerala trip'}</h2>
+      {open && <Lagoon />}
+      <header className="trip-scene" data-plan={!asking || undefined}>
+        {open && <div className="trip-view" aria-hidden="true"><RowingUnni /></div>}
+        <h2 id="kerala-trip-title" tabIndex={-1} data-trip-focus="title">{asking ? 'Plan my' : 'My'} <span>Kerala trip</span></h2>
+        <p>{asking ? 'Four quick questions, and I will plan your days in Kerala.' : 'Your days in Kerala, from one stop to the next.'}</p>
+      </header>
+      <div className="trip-body">
       {/* The window stays mounted while closed; its contents do not. */}
       {open && asking && <Questions initial={trip?.answers ?? DEFAULT_ANSWERS} onDone={finish}
         onKeep={trip ? () => { setEditing(false); focusNext.current = 'title'; dialog.current?.scrollTo(0, 0); } : undefined} />}
       {open && !asking && <>
-        <p>{travelBase(trip.answers)} {temporary ? 'Saved for this tab only.' : 'Saved in this browser only.'}</p>
+        <p className="trip-base">{travelBase(trip.answers)} {temporary ? 'Saved for this tab only.' : 'Saved in this browser only.'}</p>
         <div className="trip-tools">
           <button type="button" onClick={() => { setEditing(true); setMessage(''); focusNext.current = 'title'; }}><Pencil size={16} /> Change answers</button>
           <button type="button" onClick={() => window.print()}><Printer size={16} /> Print or save PDF</button>
@@ -208,6 +267,7 @@ export function TripPlanner() {
             const rain = rainPlan(trip.answers, trip.plan, i);
             const adding = choosing === `${i}-`;
             return <li key={day.date} data-kind={day.kind}>
+              <span className="trip-pad" aria-hidden="true">{Number(day.date.slice(-2))}</span>
               <h3 tabIndex={-1} data-trip-focus={`day-${i}`}>{dayLabel(day.date)} <span>{day.title}</span></h3>
               {trip.plan[i].map((id, k) => {
                 const place = placeOf(id);
@@ -247,6 +307,7 @@ export function TripPlanner() {
           })}
         </ol>
       </>}
+      </div>
       <p className="trip-status" role="status">{message}</p>
     </dialog>
     {open && !asking && <PrintedTrip {...trip} />}

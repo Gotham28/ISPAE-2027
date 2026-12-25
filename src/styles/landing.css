@@ -163,7 +163,7 @@
 
 /* ---------- About the city ---------- */
 .about-city-head { max-width: 70ch; }
-.about-city-head h2 { font: 600 clamp(38px, 4.2vw, 62px)/1.05 var(--font-display); color: var(--foreground); overflow-wrap: break-word; min-width: 0; }
+.about-city-head h2 { font: 600 clamp(min(38px, 9vw), 4.2vw, 62px)/1.05 var(--font-display); color: var(--foreground); overflow-wrap: break-word; min-width: 0; }
 .about-city-tagline { margin-top: 8px; font: 400 clamp(26px, 2.4vw, 36px)/1.25 var(--font-script); color: var(--coral); }
 .about-city-head p:last-child { margin-top: 14px; font-size: 18px; line-height: 1.65; color: var(--muted); }
 .about-city-places {

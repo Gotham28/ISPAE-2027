@@ -1,0 +1,111 @@
+/* hallmark · design.md locked · Unni's tour: the mascot over the page, his speech bubble, and the page's own Unnis while he is out */
+
+/* He holds still in the countdown until his tour is ready, then leaves it. There is only ever one of him. */
+.unni-is-ready .countdown-unni, .unni-has-left .countdown-unni { visibility: hidden; }
+.unni-is-ready .countdown-mascot { background: url('/images/mascot/unni-excited-still.webp') 0 0 / 100% 100% no-repeat; }
+.unni-is-out .unni-launch { visibility: hidden; }
+.unni-is-out .ks-boat { background: url('/images/mascot/show/boat-empty.webp') 0 0 / 100% 100% no-repeat !important; animation: none; }
+/* Once in the boat he is drawn inside it, in place of its own picture, and it eases from still into its usual rocking. */
+.unni-is-aboard .ks-boat { background: none !important; }
+.ks-vessel > .unni-show-figure { inset: 0; transform-origin: 46% 86%; }
+.unni-is-rowing .ks-vessel > .unni-show-figure { animation: unni-set-off 2.4s ease-in-out, ks-float 4.8s 2.4s ease-in-out infinite; }
+@keyframes unni-set-off { from { transform: none; } to { transform: translateY(1%) rotate(-1.5deg); } }
+
+.unni-is-touring .unni-launch { visibility: visible !important; } /* he shows it at the end, so it stays in sight */
+/* The boat's last stop is where it stands, so while the boat sails it waits up beside Skip. */
+.unni-is-touring .unni-launch { transition: translate 0.8s var(--ease-out); }
+.unni-is-touring body:has(.ks-route.is-sailing) .unni-launch { translate: -84px calc(100% + 34px - 100dvh); }
+
+/* His see-through window over the page. It is drawn before it opens; open, it is above everything and nothing under it can be used. */
+:root dialog.unni-show { position: fixed; inset: 0; z-index: 42; display: block; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--foreground); opacity: 1; overflow: clip; pointer-events: none; transition: none; animation: none; outline: none; }
+:root dialog.unni-show[open] { pointer-events: auto; touch-action: none; overscroll-behavior: contain; }
+.unni-show-stage { position: absolute; inset: 0; pointer-events: none; }
+.unni-show :is(.unni-bubble, .unni-show-skip) { pointer-events: auto; }
+.unni-is-touring body { padding-right: var(--unni-gutter, 0px); }
+.unni-is-touring .unni-launch { margin-right: var(--unni-gutter, 0px); }
+.unni-show-shade { position: absolute; left: 0; top: 0; max-width: none; width: 1600px; height: 1600px; visibility: hidden; pointer-events: none; will-change: transform; }
+
+/* His guide and its trip planner make room for him: he stands to their left, and on a phone below them. UnniShow.tsx reckons with these places. */
+.unni-is-touring dialog.trip-dialog { margin: auto max(24px, calc((100vw - 690px) / 2 - 160px)) auto auto; }
+.unni-is-touring dialog.trip-dialog.kerala-trip { width: min(690px, 94vw); max-height: 82dvh; }
+@media (min-width: 1180px) {
+  .unni-is-touring dialog.trip-dialog.kerala-trip { --tall: min(76dvh, 690px); --edge: calc(var(--tall) * .3); width: calc(666px + max(24px, (100vw - 690px) / 2 - 160px)); margin-right: 24px; }
+}
+.unni-is-touring dialog.trip-dialog .plan-close { visibility: hidden; } /* Skip is the way out */
+@media (max-width: 699px) {
+  .unni-is-touring dialog.trip-dialog { margin: 58px auto auto; }
+  .unni-is-touring dialog.trip-dialog.kerala-trip { max-height: calc(100dvh - 58px - 300px); }
+  .unni-is-touring dialog.unni-panel .scroll-content { max-height: calc(100dvh - 58px - 300px); }
+  .unni-is-touring dialog.unni-panel[data-screen='makers'] .scroll-content { max-height: calc(100dvh - 58px - 150px); } /* he is in the film, not below */
+}
+/* The film of him and Mochi waits, unseen, until he has hopped into it. */
+.unni-is-touring:not(.unni-is-filmed) .makers-film > * { visibility: hidden; }
+.unni-show-figure, .unni-show-near, .unni-show-shadow { position: absolute; left: 0; top: 0; visibility: hidden; }
+.unni-show-figure canvas { display: block; transform-origin: 0 0; will-change: transform; }
+.unni-show-near { max-width: none; }
+.unni-show-shadow { width: 100px; height: 16px; margin: -8px 0 0 -50px; border-radius: 50%; background: radial-gradient(closest-side, #28190359, #28190300); }
+
+.unni-bubble {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 51;
+  width: max-content;
+  max-width: min(600px, calc(100vw - 24px));
+  padding: 29px 26px 27px;
+  border: 2px solid #a8742c;
+  border-radius: 12px;
+  background:
+    url('./kasavu-band.svg') 0 6px / 16px 10px repeat-x,
+    url('./kasavu-band.svg') 0 calc(100% - 6px) / 16px 10px repeat-x,
+    radial-gradient(ellipse at 50% 45%, #fffbec 35%, #f8e8c8 85%, #ecd0a0);
+  color: #173f32;
+  font: 600 clamp(20px, 1.6vw, 23px)/1.32 var(--font-display);
+  text-wrap: pretty;
+  box-shadow: 0 0 0 3px #fff6dd, 0 0 0 4.5px #c8963c, 0 14px 30px #26130247;
+}
+.unni-bubble p { margin: 0; animation: unni-bubble-in 0.35s var(--ease-out) both; }
+/* The same red and gold name plate as on his corner button. */
+.unni-bubble > b { position: absolute; left: 20px; top: -17px; z-index: 1; padding: 4px 14px 3px; border: 1.5px solid #ffd98a; border-radius: 6px; background: var(--coral); color: #fffaf0; font: 600 16px/1.2 var(--font-display); }
+.unni-bubble::after {
+  content: '';
+  position: absolute;
+  left: var(--tail, 34px);
+  bottom: -14px;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border: solid #c8963c;
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 4px 0;
+  background: #f8e8c8;
+  transform: rotate(45deg);
+  clip-path: polygon(100% -10%, 110% 110%, -10% 100%);
+}
+.unni-bubble[data-point='left']::after { left: -4px; bottom: calc(50% - 10px); transform: rotate(135deg); }
+.unni-bubble[data-point='right']::after { left: calc(100% + 4px); bottom: calc(50% - 10px); transform: rotate(-45deg); }
+.unni-bubble[data-point='above']::after { bottom: calc(100% - 6px); transform: rotate(225deg); }
+.unni-bubble[data-point='none']::after { content: none; }
+@keyframes unni-bubble-in { from { opacity: 0; transform: translateY(6px); } }
+.unni-bubble-answers { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.unni-bubble-answers button, .unni-show-skip {
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 1.5px solid #c8963c;
+  border-radius: 999px;
+  background: #fffdf5;
+  color: #604021;
+  font: 600 18px/1.2 var(--font-display);
+  cursor: pointer;
+}
+.unni-bubble-answers button:first-child { border-color: #ffd98a; background: #174938; color: #fffaf0; }
+.unni-bubble-answers button:hover, .unni-show-skip:hover { text-decoration: underline; text-underline-offset: 4px; }
+.unni-bubble-answers button:focus-visible, .unni-show-skip:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.unni-show-skip { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 18px; z-index: 51; box-shadow: var(--shadow-float); }
+@media (max-width: 699px) {
+  .unni-bubble { padding: 26px 18px 24px; font-size: 18px; line-height: 1.28; }
+  .unni-show-skip { right: 10px; top: 8px; padding-inline: 13px; font-size: 16px; }
+  .unni-is-touring body:has(.ks-route.is-sailing) .unni-launch { translate: -72px calc(100% + 22px - 100dvh); scale: 0.8; }
+  .unni-is-touring .unni-launch { transform-origin: 100% 0; transition-property: translate, scale; }
+}
+@media print { .unni-show { display: none !important; } }

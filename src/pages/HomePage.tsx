@@ -5,6 +5,7 @@ import { ClosingMark, ExploreDeck, VenueScene, VenuesRoute } from '../components
 import { OrganisingCommittee } from '../components/OrganisingCommittee';
 import { AboutCity, Countdown, StatsBand, WelcomeMessage } from '../components/LandingSections';
 import { TripInvite } from '../components/TripPlanner';
+import { UnniShow } from '../components/UnniShow';
 import { EVENT_2027, FAQ_ITEMS } from '../data/conference';
 import type { PageView } from '../components/Header';
 
@@ -21,10 +22,11 @@ export function HomePage({ onNavigate, onOpenPoster, onOpenHotel }: HomePageProp
     <>
       <Hero onNavigate={onNavigate} />
       <Countdown onNavigate={onNavigate} />
+      <UnniShow />
       <WelcomeMessage />
       <OrganisingCommittee />
-      <VenuesRoute />
       <ExploreDeck onNavigate={onNavigate} onOpenHotel={onOpenHotel} />
+      <VenuesRoute />
       <VenueScene onNavigate={onNavigate} onOpenHotel={onOpenHotel} />
       <StatsBand />
       <section className="meeting-intro tana-shell" aria-label="Conference dates">
