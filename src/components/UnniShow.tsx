@@ -255,6 +255,16 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
 
   /** Plays a clip from its first picture; the last picture of the one before stays up until that is ready. */
   async function play(name: ClipName) {
+    const mine = Symbol(name);
+    playing = mine;
+    try {
+      await run(name);
+    } finally {
+      if (playing === mine) playing = null;
+    }
+  }
+  let playing: symbol | null = null; // the clip he is waiting for, so `watch` can tell sitting still from being stuck
+  async function run(name: ClipName) {
     const video = await openClip(name);
     return new Promise<void>((done, fail) => {
       video.playbackRate = 1;
@@ -412,7 +422,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   /** The window has a new size or shape: the page stays at the same place of the tour. */
   const resized = () => {
     const top = place && placeTop(place);
-    if (!touring || top === null || top === undefined) return;
+    if (!touring || leaving || covering || top === null || top === undefined) return;
     if (glide) glide.to = Math.max(top, glide.from);
     else scrollWindowTo(top, false);
   };
@@ -599,13 +609,22 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     el.style.setProperty('--tail', `${clamp(tail - x, 28, w - 28)}px`);
   }
 
-  /** While the page is locked he must be moving, if only breathing. If nothing has for ten seconds, let the visitor go. */
+  /**
+   * While the page is locked he must be moving, if only breathing, and a clip he waits for must run wherever he is. If
+   * nothing has moved for ten seconds he is stuck: let the visitor go. In the boat he may sit still between strokes.
+   */
   let still = { at: -1, for: 0, seen: 0 };
   function watch(now: number) {
     const at = showing ? videos.get(showing)?.currentTime ?? 0 : 0;
-    const waiting = !layer.matches(':modal') || aboard || filmed || asked || at !== still.at;
-    still = { at, for: waiting ? 0 : still.for + Math.min(100, now - still.seen), seen: now };
+    const locked = layer.matches(':modal');
+    const due = playing || (locked && !aboard);
+    still = { at, for: !due || filmed || asked || at !== still.at ? 0 : still.for + Math.min(100, now - still.seen), seen: now };
     if (still.for > 10000) throw new Error('Unni has stopped');
+    // He finishes his movement before he goes, but the visitor does not wait for that longer than this.
+    if (leaving && locked && now - left > 3000) {
+      left = Infinity; // once
+      void release();
+    }
   }
   const tick = (now: number) => {
     try {
@@ -623,6 +642,9 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   let answer: ((yes: boolean) => void) | null = null;
   let answered = false; // by the visitor, not by time or by leaving
   let leaving = false;
+  let left = 0; // when he was told to go
+  let goes: () => void;
+  const going = new Promise<void>((done) => { goes = done; });
   let touring = false;
   let started = 0; // where the page was when he hopped out
   class Left extends Error {}
@@ -778,7 +800,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
         lock();
         onTour(true);
         // On a slow connection he waits here for the rest of his clips.
-        await rest(Promise.race([others, wait(25000).then(() => { throw new Error('Clips are late'); })]));
+        await rest(Promise.race([others, going, wait(25000).then(() => { throw new Error('Clips are late'); })]));
       } else if (beat.clip === 'sit') await board();
       else if (beat.clip === 'stand') await alight();
       else if (beat.cover) await cover(beat);
@@ -833,13 +855,17 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     shade.style.visibility = 'hidden';
   }
 
-  /** He never just vanishes: he gets into his boat if it is there, or hops into his corner button. */
-  async function bow() {
+  /** The page is the visitor's again, whatever he is still doing. */
+  async function release() {
     say();
     onTour(false);
     leaveFilm();
     await show(null);
     unlock();
+  }
+  /** He never just vanishes: he gets into his boat if it is there, or hops into his corner button. */
+  async function bow() {
+    await release();
     if (over || covering) return;
     if (parting) {
       say(PARTING_LINE);
@@ -881,6 +907,8 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   const leave = () => {
     if (!touring || leaving || covering) return;
     leaving = true;
+    left = performance.now();
+    goes();
     const done = glide?.done;
     glide = null;
     done?.();
