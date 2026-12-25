@@ -1,15 +1,43 @@
 import { VoiceChat } from './VoiceChat';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, BedDouble, BookOpen, Bookmark, CalendarDays, Download, FileText,
-  GraduationCap, MapPin, Microscope, Palmtree, Sailboat, Ticket, Waves, X,
+  ArrowLeft, ArrowRight, BedDouble, BookOpen, Bookmark, CalendarDays, Compass, Download, FileText,
+  GraduationCap, Heart, Link, MapPin, MessageCircle, Microscope, Palmtree, Sailboat, Stamp as StampIcon, Ticket, Waves, X,
 } from 'lucide-react';
 import type { PageView } from './Header';
 import { Unni } from './Unni';
 import { TripPlanner, openTrip } from './TripPlanner';
 import { useMotionPaused } from './MotionToggle';
+import { BestFit } from './BestFit';
+import { Makers } from './Makers';
+import { SUGGESTIONS } from '../data/bestFit';
 import { EVENT_GATES } from '../config/event';
 import '../styles/unni.css';
+
+const choices = [
+  { id: 'trip', title: 'Plan my Kerala trip', note: 'A day-by-day plan around the meeting', icon: Palmtree },
+  { id: 'fit', title: 'Find my best fit', note: 'Three quick taps, and I will suggest', icon: Compass },
+  { id: 'makers', title: 'Who made this?', note: 'Meet the team, and my friend Mochi', icon: Heart },
+  { id: 'chat', title: 'Chat with Unni', note: 'Ask me anything about the meeting', icon: MessageCircle },
+] as const;
+type Choice = typeof choices[number]['id'];
+
+const titles = {
+  start: 'Namaskaram!',
+  fit: 'Find my best fit',
+  makers: 'The team behind this website',
+  chat: 'Chat with Unni',
+  links: 'Quick links',
+  passport: 'Passport',
+};
+type Screen = keyof typeof titles;
+
+/**
+ * Sent with `unni-open`, all optional. `screen` is where the guide opens; without it, on the four choices.
+ * `guest` hides the guide's own Unni while Unni is already on the page.
+ * `unni-highlight` with a choice's id as its detail lifts that card; null puts it back.
+ */
+export interface UnniOpenDetail { screen?: Screen; guest?: boolean }
 
 const shortcuts = [
   { label: 'Scientific programme', view: 'programme', icon: CalendarDays },
@@ -103,17 +131,34 @@ interface GuideProps {
 export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   const panel = useRef<HTMLDialogElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
-  const [tab, setTab] = useState<'guide' | 'voice' | 'passport'>('guide');
+  const title = useRef<HTMLHeadingElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const rolling = useRef(0);
+  const left = useRef<Screen>('start');
+  const [screen, setScreen] = useState<Screen>('start');
+  /** Counts openings, so chat and questions start afresh even when the guide reopens before it has finished closing. */
+  const [visit, setVisit] = useState(0);
+  const [guest, setGuest] = useState(false);
+  const [lifted, setLifted] = useState<Choice | null>(null);
   function dismiss() {
     const node = panel.current;
     if (!node || node.hasAttribute('data-rolling')) return;
     if (paused || matchMedia('(prefers-reduced-motion: reduce)').matches) return node.close();
     node.dispatchEvent(new Event('unni-dismiss'));
     node.setAttribute('data-rolling', '');
-    window.setTimeout(() => {
+    rolling.current = window.setTimeout(() => {
       node.close();
       node.removeAttribute('data-rolling');
     }, 310);
+  }
+  function show(next: Screen) {
+    left.current = screen;
+    setLifted(null);
+    setScreen(next);
+  }
+  function leaveTo(action: () => void) {
+    panel.current?.close();
+    action();
   }
   const [earned, setEarned] = useState(loadStamps);
   const [temporary, setTemporary] = useState(false);
@@ -133,15 +178,40 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
       }
     };
     window.addEventListener('storage', sync);
-    const open = () => { setTab('guide'); panel.current?.showModal(); };
+    const open = (event: Event) => {
+      const node = panel.current;
+      if (!node) return;
+      const detail = (event as CustomEvent<UnniOpenDetail | null>).detail;
+      clearTimeout(rolling.current);
+      node.removeAttribute('data-rolling');
+      left.current = 'start';
+      setVisit(count => count + 1);
+      setGuest(detail?.guest === true);
+      setLifted(null);
+      setScreen(detail?.screen && Object.hasOwn(titles, detail.screen) ? detail.screen : 'start');
+      if (!node.open) node.showModal();
+    };
+    const highlight = (event: Event) => {
+      const id: unknown = (event as CustomEvent).detail;
+      setLifted(choices.find(choice => choice.id === id)?.id ?? null);
+    };
+    window.addEventListener('unni-highlight', highlight);
     window.addEventListener('unni-stamp', collect);
     window.addEventListener('unni-open', open);
     return () => {
       window.removeEventListener('storage', sync);
       window.removeEventListener('unni-stamp', collect);
       window.removeEventListener('unni-open', open);
+      window.removeEventListener('unni-highlight', highlight);
     };
   }, []);
+  // A new screen starts at the top, on its title, or back on the button that led there.
+  useEffect(() => {
+    if (!panel.current?.open) return;
+    content.current?.scrollTo({ top: 0, behavior: 'instant' });
+    const button = screen === 'start' ? panel.current.querySelector<HTMLElement>(`[data-choice="${left.current}"]`) : null;
+    (button ?? title.current)?.focus();
+  }, [screen, visit]);
   useEffect(() => {
     const footer = document.querySelector('.footer-guide');
     const button = launcher.current;
@@ -202,39 +272,62 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   }, [paused]);
   return <>
     <button ref={launcher} className="unni-launch" type="button" aria-label="Ask Unni, conference guide" aria-haspopup="dialog"
-      onClick={() => { setTab('voice'); panel.current?.showModal(); }}>
+      onClick={() => window.dispatchEvent(new Event('unni-open'))}>
       <Unni mood={mood} />
       <span>{mood === 'happy' && !paused ? 'Saved!' : 'Ask Unni'}</span>
     </button>
-    <dialog ref={panel} onCancel={event => { event.preventDefault(); dismiss(); }} onClose={() => setTab('guide')} className="trip-dialog unni-panel" aria-labelledby="unni-title" data-lenis-prevent="">
+    <dialog ref={panel} onCancel={event => { event.preventDefault(); dismiss(); }}
+      onClose={() => {
+        // The event arrives late: the guide may be open again by now.
+        if (panel.current?.open) return;
+        setScreen('start');
+        setGuest(false);
+        setLifted(null);
+      }}
+      className="trip-dialog unni-panel" aria-labelledby="unni-title" data-lenis-prevent="" data-screen={screen} data-guest={guest || undefined}>
       <div className="scroll-paper" aria-hidden="true" />
       <div className="scroll-roller" aria-hidden="true" />
       <div className="scroll-stars" aria-hidden="true">{Array.from({length: 12}, (_, i) => <i key={i} style={{left: (i * 8 + 4) + '%', top: (47 + 33 * Math.sin(i * .55)) + '%', animationDelay: (11-i)*38+'ms'}} />)}</div>
       <div className="scroll-friend"><Unni mood="happy" /></div>
       <button className="plan-close" type="button" aria-label="Close guide" onClick={dismiss}><X /></button>
-      <div className="scroll-content">
+      <div className="scroll-content" ref={content}>
+      {screen !== 'start' && <button type="button" className="unni-back" onClick={() => show('start')}>
+        <ArrowLeft aria-hidden="true" /> Back to all choices
+      </button>}
       <div className="unni-welcome">
-        <h2 id="unni-title">Namaskaram!</h2>
-        <p>{tab === 'voice' ? "I'm Unni, your AI guide to ISPAE 2027." : hints[view]}</p>
+        <h2 id="unni-title" ref={title} tabIndex={-1}>{titles[screen]}</h2>
+        {screen === 'start' && <p>What can I do for you today?</p>}
+        {screen === 'chat' && <p>I'm Unni, your AI guide to ISPAE 2027.</p>}
+        {screen === 'links' && <p>{hints[view]}</p>}
       </div>
-      <div className="travel-options" role="group" aria-label="Unni’s guide">
-        <button type="button" aria-pressed={tab === 'voice'} onClick={() => setTab('voice')}>Chat</button>
-        <button type="button" aria-pressed={tab === 'guide'} onClick={() => setTab('guide')}>Guide</button>
-        <button type="button" aria-pressed={tab === 'passport'} onClick={() => setTab('passport')}>Passport · {earned.length}/6</button>
-      </div>
-      {tab === 'voice' ? <VoiceChat /> : tab === 'passport' ? <Passport earned={earned} temporary={temporary} /> :
-        <div className="unni-links">
-          {shortcuts.map(item => <button type="button" key={item.label} onClick={() => {
-            panel.current?.close();
-            navigate(item.view, 'filter' in item ? item.filter : '');
-          }}><item.icon />{item.label}<ArrowRight /></button>)}
-          <button type="button" onClick={() => { panel.current?.close(); openTrip(); }}>
-            <Palmtree /> Plan my Kerala trip <ArrowRight />
-          </button>
-          <button type="button" onClick={() => { panel.current?.close(); showPlan(); }}>
-            <Bookmark /> My plan <ArrowRight />
-          </button>
-        </div>}
+      {screen === 'start' && <>
+        <div className="unni-choices">
+          {choices.map(({ id, title: name, note, icon: Icon }) => <button type="button" key={id} data-choice={id} data-lifted={lifted === id || undefined}
+            onClick={() => id === 'trip' ? leaveTo(openTrip) : show(id)}>
+            <i aria-hidden="true"><Icon /></i>
+            <strong>{name}</strong>
+            <small>{note}</small>
+          </button>)}
+        </div>
+        <div className="unni-more" role="group" aria-label="More from Unni">
+          <button type="button" data-choice="links" onClick={() => show('links')}><Link aria-hidden="true" /> Quick links</button>
+          <button type="button" onClick={() => leaveTo(showPlan)}><Bookmark aria-hidden="true" /> My plan</button>
+          <button type="button" data-choice="passport" onClick={() => show('passport')}><StampIcon aria-hidden="true" /> Passport · {earned.length}/6</button>
+        </div>
+      </>}
+      {screen === 'fit' && <BestFit key={visit} onOpen={id => {
+        const { view: page, filter } = SUGGESTIONS[id];
+        leaveTo(page ? () => navigate(page, filter) : openTrip);
+      }} />}
+      {screen === 'makers' && <Makers />}
+      {screen === 'chat' && <VoiceChat key={visit} />}
+      {screen === 'passport' && <Passport earned={earned} temporary={temporary} />}
+      {screen === 'links' && <div className="unni-links">
+        {shortcuts.map(item => <button type="button" key={item.label}
+          onClick={() => leaveTo(() => navigate(item.view, 'filter' in item ? item.filter : ''))}>
+          <item.icon />{item.label}<ArrowRight />
+        </button>)}
+      </div>}
       </div>
     </dialog>
     <TripPlanner />

@@ -90,6 +90,18 @@ it('keeps unpublished eligibility and PET dates provisional and distinguishes me
   expect(instructions).toContain('hosts are not the venue');
 });
 
+it('lets typed chat and calls say who made the website', async () => {
+  vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
+  const send = vi.fn().mockImplementation(async () => new Response('{"output":[]}'));
+  vi.stubGlobal('fetch', send);
+  await request(undefined, { messages: [{ role: 'user', content: 'Who made this website?' }] });
+  await request();
+  const typed = JSON.parse(send.mock.calls[0][1].body).instructions as string;
+  expect(typed).toContain('designed and built by Gothos Labs (www.gothoslabs.com, gothoslabs@gmail.com)');
+  expect(typed).toContain('Mochi, a green owl');
+  expect(JSON.parse(send.mock.calls[1][1].body.get('session')).instructions).toBe(typed);
+});
+
 it('handles typed questions without SDP and rejects privileged roles', async () => {
   vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
   const send = vi.fn().mockResolvedValue(new Response(JSON.stringify({
