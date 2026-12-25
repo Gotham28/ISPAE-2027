@@ -769,6 +769,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
       keep([...next, 'idle', 'cheer', ...(aboard || next.includes('sit') ? ['row', 'stand'] as const : [])]);
       if (beat.ask) {
         let yes = false;
+        line = null; // his last words are done: they must not come back after the question
         const reply = ask(beat.say!, beat.ask).then((value) => { yes = value; });
         await play(beat.clip!);
         await rest(reply);

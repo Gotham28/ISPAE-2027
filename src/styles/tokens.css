@@ -1,7 +1,7 @@
 @font-face {
-  font-family: 'EB Garamond';
-  src: url('/fonts/eb-garamond.woff2') format('woff2');
-  font-weight: 600;
+  font-family: 'Arima';
+  src: url('/fonts/arima.woff2') format('woff2');
+  font-weight: 500 700;
   font-display: swap;
 }
 
@@ -10,13 +10,6 @@
   src: url('/fonts/great-vibes.woff2') format('woff2');
   /* block, not swap: the fallback cursive (Comic Sans on Windows) flashed before the script face arrived; the file is preloaded in index.html */
   font-display: block;
-}
-
-@font-face {
-  font-family: 'Eczar';
-  src: url('/fonts/eczar-500.woff2') format('woff2');
-  font-weight: 500;
-  font-display: swap;
 }
 
 :root {
@@ -38,8 +31,7 @@
   --coral-soft: #b87450;
   --charcoal-btn: #133e31;
   --ring: #922f1e;
-  --font-display: 'EB Garamond', Georgia, serif;
-  --font-kerala: 'Eczar', var(--font-display);
+  --font-display: 'Arima', system-ui, sans-serif;
   --font-script: 'Great Vibes', cursive;
   --font-body: 'Roboto', system-ui, sans-serif;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
