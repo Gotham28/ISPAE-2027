@@ -2,7 +2,7 @@
  * The seamless-movement test, on the real built site. node seamless.mjs <dist> <width> <height> [folder for the film]
  * Either side of every change of picture (clip to clip, page picture to clip, clip to rowing boat) it compares, as they
  * sit on the screen: outline overlap, height, feet line, centre and colour. It also logs the page's position on every
- * frame, which may never go down, and how far his feet move between frames.
+ * frame, which may go down only once, behind his umbrella, and how far his feet move between frames.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { film, open, pause, serve } from './browser.mjs';
@@ -32,24 +32,24 @@ else if((name==='row'||name==='stand')&&before.cv){const at=(q)=>({x:100-(q.name
 else if(before.cv){from=raster(before.cv,before.cv.width,before.cv.height,before.m);const other=name==='sit'?from:after;if(name==='sit'||before.name==='stand'){const g=document.createElement('canvas');g.width=innerWidth;g.height=innerHeight+200;const q=g.getContext('2d'),b=document.querySelector('.ks-vessel').getBoundingClientRect(),e=T.boat,n=document.querySelector('.unni-show-near');const p=document.createElement('canvas');p.width=g.width;p.height=g.height;p.getContext('2d').putImageData(other,0,0);q.drawImage(e,b.x,b.y+100,b.width,b.height);q.drawImage(p,0,0);q.drawImage(n,b.x,b.y+100,b.width,b.height);const all=q.getImageData(0,0,g.width,g.height);if(name==='sit')from=all;else{join(before.name+' > '+name,from,all);from=null}}if(from)join(before.name+' > '+name,from,after)}else T.joins.push({name:before.name+' > '+name,overlap:0,note:'cut before its last picture'})}
 before=now;T.last=now})};
 T.sit=[${sit[1]},${sit[2]}];T.boat=new Image();T.boat.src='/images/mascot/show/boat-empty.webp';
-let prev=0;const tick=(now)=>{T.y.push([Math.round(now),scrollY]);if(prev)T.frames.push(now-prev);prev=now;const f=document.querySelector('.unni-show-figure'),cv=f?.firstElementChild;
+let prev=0;const tick=(now)=>{T.y.push([Math.round(now),scrollY,+document.documentElement.classList.contains('unni-is-covered')]);if(prev)T.frames.push(now-prev);prev=now;const f=document.querySelector('.unni-show-figure'),cv=f?.firstElementChild;
 if(f&&f.style.visibility==='visible'&&T.clip!=='sit'&&T.clip!=='row'&&T.clip!=='stand'){const s=document.querySelector('.unni-show-shadow').style.transform.match(/translate\\((.+?)px, (.+?)px/);if(s)T.feet.push([Math.round(now),+s[1],+s[2],cv.getBoundingClientRect().height,T.clip])}
 requestAnimationFrame(tick)};requestAnimationFrame(tick)})();`;
 const site = await serve(dist); const page = await open({ width, height, init });
 const stopFilm = folder ? await film(page, folder) : null;
 await page.visit(site.url);
-await page.say('May I take you', 25000); const startY = await page.eval('scrollY'); await pause(2600);
+await page.say('May I show you', 25000); const startY = await page.eval('scrollY'); await pause(2600);
 const from = await page.eval('performance.now()');
 await page.click('Yes, please');
-await page.say('If you need any help', 115000); await page.until("!document.querySelector('.unni-show-skip,.unni-bubble')"); await pause(3000);
+await page.say('I can make your visit', 240000); await page.say('Thank you for spending', 180000); await page.until("!document.querySelector('.unni-show-skip,.unni-bubble')"); await pause(3000);
 if (stopFilm) console.log('film frames', await stopFilm());
 const t = await page.eval('({joins:__t.joins,y:__t.y,feet:__t.feet,frames:__t.frames,left:document.documentElement.className,skip:!!document.querySelector(".unni-show-skip"),boat:getComputedStyle(document.querySelector(".ks-boat")).backgroundImage})');
 await page.close(); site.close();
 const fails = [];
 for (const j of t.joins) { const bad = j.note || j.overlap < LIMIT.overlap || j.height > LIMIT.px || j.feet > LIMIT.px || j.centre > LIMIT.px || j.colour > LIMIT.colour; if (bad) fails.push(j.name);
   console.log(bad ? 'FAIL' : 'ok  ', j.name.padEnd(34), j.note ?? `overlap ${j.overlap}  height ${j.height}px  feet ${j.feet}px  centre ${j.centre}px  colour ${j.colour}`); }
-let back = 0; const y = t.y.filter(([ms]) => ms >= from); for (let i = 1; i < y.length; i++) back = Math.max(back, y[i - 1][1] - y[i][1]);
-console.log(back > 0.5 ? 'FAIL' : 'ok  ', `page position: ${y.length} frames, ${Math.round(startY)} to ${Math.round(y.at(-1)[1])}, furthest step back ${back.toFixed(1)}px`); if (back > 0.5) fails.push('page went back');
+let back = 0, hidden = 0; const y = t.y.filter(([ms]) => ms >= from); for (let i = 1; i < y.length; i++) { const d = y[i - 1][1] - y[i][1]; if (y[i][2]) hidden = Math.max(hidden, d); else back = Math.max(back, d); }
+console.log(back > 0.5 ? 'FAIL' : 'ok  ', `page position: ${y.length} frames, ${Math.round(startY)} to ${Math.round(y.at(-1)[1])}, furthest step back ${back.toFixed(1)}px in sight, ${Math.round(hidden)}px behind the umbrella`); if (back > 0.5) fails.push('page went back');
 let step = 0, where = ''; for (let i = 1; i < t.feet.length; i++) { const [a, b] = [t.feet[i - 1], t.feet[i]]; const s = Math.hypot(b[1] - a[1], b[2] - a[2]) / height / Math.max(1, (b[0] - a[0]) / 17); if (s > step) { step = s; where = `${a[4]} > ${b[4]}`; } }
 console.log(step > LIMIT.step ? 'FAIL' : 'ok  ', `his largest move in one frame: ${(step * 100).toFixed(1)}% of the screen (${where})`); if (step > LIMIT.step) fails.push('he jumped');
 const f = t.frames.slice(-3000).sort((a, b) => a - b); console.log('     frame times: median', f[f.length >> 1].toFixed(1), 'ms, 95th', f[Math.floor(f.length * 0.95)].toFixed(1), 'ms, longest', f.at(-1).toFixed(0), 'ms (with this test measuring)');

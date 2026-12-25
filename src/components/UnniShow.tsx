@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ACTION, BOARDING, BOAT, CLIPS, FPS, LANDING, SHOW, STRIDE, UNNI_UNITS, WAITING_LINE, readingTime, resumeAt, type Beat, type ClipName, type Place, type Spot } from '../data/unniShow';
+import { ACTION, BOAT, CLIPS, FPS, PARTING_LINE, SHOW, STRIDE, UNNI_UNITS, WAITING, readingTime, type Beat, type ClipName, type Place, type Screen, type Spot } from '../data/unniShow';
 import { scrollWindowTo } from '../smoothScroll';
 import { unniFilmSeen } from './MascotSwing';
 import { useMotionPaused } from './MotionToggle';
@@ -8,13 +8,18 @@ import '../styles/unni-show.css';
 /**
  * After the opening film Unni hops out of the countdown and offers to show the visitor around. He is one canvas over
  * the page, playing the clips in data/unniShow.ts. A clip only ever gives way to another on its last picture, which is
- * the next one's first, and the page only ever moves forward.
+ * the next one's first, and the page only ever moves forward, until his umbrella hides it at the end.
+ *
+ * Everything of his is in one see-through dialog. From the visitor's yes it is modal, so nothing under it can be
+ * scrolled, clicked or reached until it closes, whatever way the tour ends.
  */
 const FOLDER = 'images/mascot/show';
 const SEEN_KEY = 'ispae-unni-show-seen';
 const root = document.documentElement;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const wait = (ms: number) => new Promise<void>((done) => { window.setTimeout(done, ms); });
+/** The frame of `talk` in which his hand is furthest out. */
+const PRESS = 30;
 const inOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
 
 function showSeen() {
@@ -25,7 +30,7 @@ function markShowSeen() {
 }
 
 /** Something else has the visitor's attention: an open window, or a form being filled in. */
-const busy = () => !!document.querySelector('dialog[open], .ms-scene.is-open')
+const busy = () => !!document.querySelector('dialog[open]:not(.unni-show), .ms-scene.is-open')
   || (document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, select'));
 
 const VERTEX = 'attribute vec2 p; varying vec2 uv; void main() { uv = vec2(p.x, 1. - p.y); gl_Position = vec4(p * 2. - 1., 0., 1.); }';
@@ -82,12 +87,23 @@ interface Stance { x: number; y: number; h: number }
 const boatBox = () => document.querySelector<HTMLElement>('.ks-vessel')?.getBoundingClientRect();
 const onScreen = (box?: DOMRect) => !!box && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight;
 
+/** Where the guide's film of him and Mochi has his feet, and his height, when he stands as he does at rest. */
+const FILM = { feetX: 0.454, feetY: 0.929, height: 0.6685, time: 0.9 };
+/** The middle of his umbrella from his feet, and its width, as shares of his height. */
+const SHADE = { x: -0.263, y: -0.76, width: 0.68, tilt: -16 };
+
+/** The guide's left edge during the tour, as unni-show.css sets it. */
+const guideLeft = (vw: number) => {
+  const width = Math.min(690, vw * 0.94);
+  return vw - width - Math.max(24, (vw - 690) / 2 - 160);
+};
+
 /** Read every frame, so he keeps his place when the window changes size and stays with the boat. */
 function stanceAt(spot: Spot | 'home'): Stance {
   const vw = root.clientWidth;
   const vh = window.innerHeight;
   const phone = vw < 700;
-  const h = phone ? clamp(vh * 0.25, 130, 215) : clamp(vh * 0.34, 170, 380);
+  const h = phone ? clamp(vh * 0.22, 130, 190) : clamp(vh * 0.34, 170, 380);
   const corner = { x: Math.max(h * 0.66, vw * 0.11), y: vh - (phone ? 10 : 16), h };
   if (spot === 'home') {
     const img = document.querySelector('.countdown-unni')?.getBoundingClientRect();
@@ -103,6 +119,21 @@ function stanceAt(spot: Spot | 'home'): Stance {
   }
   if (spot === 'front') return { x: phone ? vw * 0.46 : Math.max(vw * 0.2, h * 0.9), y: vh - (phone ? 14 : 22), h: h * (phone ? 1.15 : 1.3) };
   if (spot === 'bank') return { ...corner, x: vw * (phone ? 0.46 : 0.5) };
+  if (spot === 'ask') {
+    const button = document.querySelector('.unni-launch')?.getBoundingClientRect();
+    return { ...corner, x: Math.max(corner.x, (button?.left ?? vw - 100) - h * (phone ? 0.3 : 0.5)) };
+  }
+  if (spot === 'middle') return { x: vw * (phone ? 0.46 : 0.5), y: vh - (phone ? 14 : 22), h: h * (phone ? 1.15 : 1.3) };
+  if (spot === 'close') return { x: vw * 0.5, y: vh + vh * 0.05, h: Math.min(vh * 0.8, vw * 1.25) };
+  if (spot === 'film') {
+    const film = document.querySelector('.makers-film')?.getBoundingClientRect();
+    if (film) return { x: film.left + FILM.feetX * film.width, y: film.top + FILM.feetY * film.height, h: FILM.height * film.height };
+  }
+  if (spot === 'desk' || spot === 'film') {
+    // Beside his guide, or under it on a phone: unni-show.css puts the guide where this expects it.
+    if (phone) return { ...corner, x: h * 0.36, h: h * 0.7 };
+    return { ...corner, x: guideLeft(vw) - h * 0.55 };
+  }
   if (spot === 'stage') {
     const [from, to] = ACTION.walk!;
     return { ...corner, x: Math.min(corner.x + (to - from) * STRIDE * h, vw - h * 0.55) };
@@ -110,41 +141,53 @@ function stanceAt(spot: Spot | 'home'): Stance {
   return corner;
 }
 
-function placeTop({ section, at }: Place) {
+function placeTop({ section, at, card }: Place) {
   const el = document.querySelector<HTMLElement>(section);
   if (!el) return undefined;
   const box = el.getBoundingClientRect();
   const top = box.top + window.scrollY;
   const limit = root.scrollHeight - window.innerHeight;
+  const travel = box.height - (el.firstElementChild?.clientHeight ?? window.innerHeight);
+  if (card !== undefined) {
+    // The row slides with the page, as ExploreDeck does it: this is where the card is in the middle of its window.
+    const view = el.querySelector<HTMLElement>('.ks-explore-window');
+    const row = view?.firstElementChild as HTMLElement | undefined;
+    const item = row?.children[card] as HTMLElement | undefined;
+    if (!view || !row || !item) return undefined;
+    const left = item.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    const along = clamp((left - (view.clientWidth - item.offsetWidth) / 2) / Math.max(1, row.offsetWidth - view.clientWidth), 0, 1);
+    return Math.min(limit, top + (0.06 + 0.88 * along) * travel);
+  }
   if (at === undefined) {
     const middle = top - Math.max(70, (window.innerHeight - box.height) / 2);
-    // On a phone he stands under the section's text, not over it.
+    // On a phone he and his words are under the section's text, not over it.
     const { h } = stanceAt('corner');
-    const clear = (el.lastElementChild ?? el).getBoundingClientRect().bottom + window.scrollY - (window.innerHeight - h - 80);
+    const clear = (el.lastElementChild ?? el).getBoundingClientRect().bottom + window.scrollY - (window.innerHeight - h - 168);
     return Math.min(limit, root.clientWidth < 700 ? Math.max(middle, clear) : middle);
   }
-  return Math.min(limit, top + at * (box.height - (el.firstElementChild?.clientHeight ?? window.innerHeight)));
+  return Math.min(limit, top + at * travel);
 }
 
 interface Bubble { text: string; answers?: readonly [string, string] }
-interface Parts { figure: HTMLDivElement; canvas: HTMLCanvasElement; near: HTMLImageElement; shadow: HTMLDivElement; bubble: () => HTMLDivElement | null }
+interface Parts { figure: HTMLDivElement; canvas: HTMLCanvasElement; near: HTMLImageElement; shadow: HTMLDivElement; shade: HTMLImageElement; layer: HTMLDialogElement; bubble: () => HTMLDivElement | null }
 
 /** The tour itself. Returns the ways in from outside: an answer, and leaving. */
 function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTour: (touring: boolean) => void) {
-  const { figure, canvas, near, shadow } = parts;
+  const { figure, canvas, near, shadow, shade, layer } = parts;
   const stage = figure.parentElement!;
   const brush = painter(canvas);
   const abort = new AbortController();
   const { signal } = abort;
   const videos = new Map<ClipName, HTMLVideoElement>();
   const pictured = new Map<ClipName, number>(); // the time of the picture each clip has really put up
-  const urls: string[] = [];
+  const urls = new Map<ClipName, string>();
+  const opening = new Map<ClipName, Promise<HTMLVideoElement>>();
   let over = false;
   let raf = 0;
 
   // --- Clips ---
   let showing: ClipName | null = null; // the clip on the canvas
-  let coming: { name: ClipName; began: () => void } | null = null;
+  let coming: { name: ClipName; began: () => void; since?: number; asked?: number } | null = null;
   let ended: (() => void) | null = null;
   let endedAt = 0;
   let hurry = false;
@@ -167,35 +210,64 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     if (!response.ok) throw new Error(`Clip: ${response.status}`);
     const url = URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'video/mp4' }));
     if (over) return URL.revokeObjectURL(url);
-    urls.push(url);
+    urls.set(name, url);
+  }
+  function openClip(name: ClipName) {
+    const known = opening.get(name);
+    if (known) return known;
+    const fresh = makeVideo(name);
+    opening.set(name, fresh);
+    fresh.catch(() => opening.delete(name));
+    return fresh;
+  }
+  /** Only the clips he needs next are open: a phone can play just a few at a time. */
+  function keep(names: readonly ClipName[]) {
+    for (const [name, video] of videos) {
+      if (names.includes(name) || name === showing || name === coming?.name) continue;
+      close(video);
+      videos.delete(name);
+      opening.delete(name);
+    }
+    for (const name of names) if (urls.has(name)) openClip(name).catch(() => undefined);
+  }
+  function close(video: HTMLVideoElement) {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+  async function makeVideo(name: ClipName) {
     const video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
     video.preload = 'auto';
-    video.src = url;
+    video.src = urls.get(name)!;
     await new Promise<void>((done, fail) => {
       video.addEventListener('loadeddata', () => done(), { once: true });
       video.addEventListener('error', () => fail(new Error(`Clip: ${name}`)), { once: true });
       video.load();
     });
+    if (over) close(video);
     videos.set(name, video);
     const watch = () => video.requestVideoFrameCallback?.((_now, { mediaTime }) => { pictured.set(name, mediaTime); watch(); });
     watch();
+    return video;
   }
 
   /** Plays a clip from its first picture; the last picture of the one before stays up until that is ready. */
-  function play(name: ClipName) {
-    const video = videos.get(name)!;
+  async function play(name: ClipName) {
+    const video = await openClip(name);
     return new Promise<void>((done, fail) => {
       video.playbackRate = 1;
-      pictured.delete(name);
-      const began = () => { ended = done; };
+      // It starts to run only once its first picture is drawn, so however slow the device, he never appears in mid-move.
+      const began = () => {
+        ended = done;
+        video.play().catch((error: DOMException) => { if (error.name !== 'AbortError') fail(error); });
+      };
       const fresh = () => { coming = { name, began }; };
       if (video.currentTime !== 0) {
         video.currentTime = 0;
         video.addEventListener('seeked', () => { fresh(); }, { once: true });
       } else fresh();
-      video.play().catch((error: DOMException) => { if (error.name !== 'AbortError') fail(error); });
     });
   }
 
@@ -211,28 +283,49 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   let moved = 1;
   let underWay = false;
 
+  /** Part of the way on a longer walk. */
+  let leg = 0;
+  const whereIs = (at: Spot | 'home') => (at === 'leg' ? { ...stanceAt('corner'), x: leg } : stanceAt(at));
+
   function stance(): Stance & { lift: number } {
-    if (!to) return { ...stanceAt(spot), lift: 0 };
-    const a = from ?? stanceAt(spot);
-    const b = stanceAt(to);
+    if (!to) return { ...whereIs(spot), lift: 0 };
+    const a = from ?? whereIs(spot);
+    const b = whereIs(to);
     const t = moved;
     // Steady steps when he walks; a thrown arc when he jumps.
-    const arc = to === 'stage' ? 0 : to === 'boat' ? Math.max(window.innerHeight * 0.2, a.y - b.y + b.h * 0.35) : to === 'button' ? a.h * 0.7 : to === 'bank' ? b.h * 0.75 : a.h * 0.12;
+    const arc = to === 'stage' || to === 'leg' || to === 'ask' ? 0 : to === 'boat' ? Math.max(window.innerHeight * 0.2, a.y - b.y + b.h * 0.35) : to === 'button' ? a.h * 0.7 : to === 'bank' ? b.h * 0.75 : to === 'desk' || to === 'film' || spot === 'film' ? a.h * 0.3 : a.h * 0.12;
     const lift = arc * 4 * t * (1 - t);
     return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - lift, h: a.h + (b.h - a.h) * t, lift };
   }
 
+  /** Whether the next clip's first picture is really up. A browser can say so while it still holds an old one: then ask again. */
+  function first(tick: number) {
+    if (!coming) return false;
+    const video = videos.get(coming.name)!;
+    coming.since ??= tick;
+    if (video.readyState < 2 || video.seeking) return false;
+    if ((pictured.get(coming.name) ?? 0) < 1 / FPS || tick - coming.since > 2000) return true;
+    if (tick - (coming.asked ?? coming.since) > 150) {
+      coming.asked = tick;
+      video.currentTime = 0;
+    }
+    return false;
+  }
+
   function paint(tick: number) {
-    if (coming && videos.get(coming.name)!.readyState >= 2 && !videos.get(coming.name)!.seeking) {
+    let begin: (() => void) | undefined;
+    if (coming && first(tick)) {
       const old = showing && showing !== coming.name ? videos.get(showing) : null;
       showing = coming.name;
-      coming.began();
+      pictured.set(showing, 0);
+      begin = coming.began;
       coming = null;
+      endedAt = 0;
       moved = 0;
       underWay = !!to;
       old?.pause();
       if (old) old.currentTime = 0;
-      figure.style.visibility = 'visible';
+      figure.style.visibility = filmed ? 'hidden' : 'visible';
       if (showing === 'sit') {
         near.style.visibility = shadow.style.visibility = 'hidden';
         document.querySelector('.ks-vessel')?.append(figure);
@@ -248,6 +341,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     const video = videos.get(showing)!;
     const clip = CLIPS[showing];
     if (video.readyState >= 2 && !video.seeking) brush!.draw(video, clip.w, clip.h);
+    begin?.(); // only now: a stall between the two would lose his first pictures
     if (showing === 'sit' || showing === 'row' || showing === 'stand') {
       const boat = boatBox();
       if (boat) {
@@ -262,7 +356,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
       const landing = spot === 'home' || spot === 'boat' ? clamp(moved * 2 - 1, 0, 1) : 1; // he comes down on it
       const ground = to === 'boat' || to === 'button' ? 0 : now.h / 300;
       const jump = showing === 'cheer' || showing === 'out' ? Math.sin(Math.PI * moved) : 0;
-      shadow.style.visibility = ground ? 'visible' : 'hidden';
+      shadow.style.visibility = ground && !filmed ? 'visible' : 'hidden';
       shadow.style.transform = `translate(${now.x}px, ${now.y + now.lift}px) scale(${ground * 1.7 * (1 - 0.35 * jump)})`;
       shadow.style.opacity = String((1 - 0.5 * jump) * landing);
     }
@@ -276,13 +370,13 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
         near.style.transform = `translate(${boat.left}px, ${boat.top}px)`;
       }
     }
-    if (to === 'button' && moved >= 0.4) root.classList.remove('unni-is-out');
-    video.playbackRate = hurry && showing === 'idle' ? 3 : 1;
-    if (!video.ended) endedAt = 0;
-    else endedAt ||= tick;
-    // A slow device can say it has finished before its last picture is up.
-    const complete = (pictured.get(showing) ?? 0) >= (clip.frames - 1.5) / FPS || tick - endedAt > 500;
-    if (video.ended && ended && complete && moved >= 1) {
+    video.playbackRate = hurry && showing === 'idle' && !to ? 3 : 1;
+    // A slow device can say it has finished before its last picture is up, or skip that picture: then he asks for it.
+    const last = (pictured.get(showing) ?? 0) >= (clip.frames - 1.5) / FPS;
+    if (!endedAt && video.ended) endedAt = tick;
+    else if (endedAt && !last && tick - endedAt > 200 && video.ended) video.currentTime = (clip.frames - 0.5) / FPS;
+    const complete = last || tick - endedAt > 2000;
+    if (endedAt && ended && complete && moved >= 1) {
       const done = ended;
       ended = null;
       if (to) { spot = to; to = null; from = null; underWay = false; }
@@ -291,43 +385,166 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   }
 
   // --- The page ---
-  let glide: { from: number; to: number; start: number; ms: number; done: () => void } | null = null;
-  let strayed = 0; // when the visitor last scrolled by hand
-  function move(place: Place) {
-    const top = placeTop(place);
+  let scrolled = 0;
+  let glide: { slow: boolean; from: number; to: number; start: number; ms: number; done: () => void } | null = null;
+  let place: Place | null = null; // where the page is, or is going
+  function move(next: Place, ms: number) {
+    const top = placeTop(next);
     const y = window.scrollY;
-    if (top === undefined || top <= y + 1 || strayed) return Promise.resolve();
+    place = next;
+    if (top === undefined || top <= y + 1 || leaving) return Promise.resolve();
     return new Promise<void>((done) => {
-      glide = { from: y, to: top, start: performance.now(), ms: place.ms ?? clamp(700 + (top - y) * 0.6, 1300, 2300), done };
+      glide = { slow: next.ms === 'line', from: y, to: top, start: performance.now(), ms: ms || clamp(700 + (top - y) * 0.6, 1300, 2300), done };
     });
   }
   function scroll(now: number) {
+    const gone = now - scrolled;
+    scrolled = now;
     if (!glide) return;
+    if (asked && glide.slow) glide.start += gone; // it keeps time with his words, so it waits with them
     const t = clamp((now - glide.start) / glide.ms, 0, 1);
-    ours = Math.max(window.scrollY, glide.from + (glide.to - glide.from) * inOut(t));
-    scrollWindowTo(ours, false);
+    scrollWindowTo(Math.max(window.scrollY, glide.from + (glide.to - glide.from) * inOut(t)), false);
     if (t < 1) return;
     const { done } = glide;
     glide = null;
     done();
   }
-  const stray = () => {
-    if (!touring) return;
-    strayed = performance.now();
-    const done = glide?.done;
-    glide = null;
-    done?.();
+  /** The window has a new size or shape: the page stays at the same place of the tour. */
+  const resized = () => {
+    const top = place && placeTop(place);
+    if (!touring || top === null || top === undefined) return;
+    if (glide) glide.to = Math.max(top, glide.from);
+    else scrollWindowTo(top, false);
+  };
+
+  // --- The visitor tries to scroll or click: does he go on, or stop here? ---
+  let parting = false; // the visitor told him to stop, so he takes his leave in words
+  const part = () => { parting = answered; leave(); };
+  let asked: Promise<void> | null = null;
+  let questions = 0; // how many times he has had to ask
+  let quiet = 0; // until then a flick of the wheel that has not died down yet counts for nothing
+  const attempt = () => {
+    if (!layer.matches(':modal') || asked || leaving || covering || performance.now() < quiet) return;
+    questions++;
+    asked = ask(WAITING.say, WAITING.ask).then((yes) => {
+      asked = null;
+      quiet = performance.now() + 900;
+      if (!yes) part();
+    });
+  };
+  const wheel = (e: Event) => {
+    if (!layer.matches(':modal')) return; // over his bubble, before the tour has begun
+    if (e instanceof WheelEvent && e.ctrlKey) return; // zooming
+    e.preventDefault();
+    e.stopPropagation();
+    attempt();
+  };
+  const pressed = (e: Event) => {
+    if (e.target === layer) attempt();
   };
   const keys = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !busy()) leave();
-    const inside = e.target instanceof Element && e.target.closest('button, a, input, textarea, select');
-    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key) || (e.key === ' ' && !inside)) stray();
+    const locked = layer.matches(':modal');
+    if (!locked && (e.key !== 'Escape' || busy())) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      return leave();
+    }
+    const inside = e.target instanceof Element && e.target.closest('button');
+    if (!['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key) && (e.key !== ' ' || inside)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    attempt();
   };
-  let ours = window.scrollY; // where he last took the page
-  const scrolled = () => {
-    // The scroll bar, or a link: the page is not where he left it.
-    if (!glide && Math.abs(window.scrollY - ours) > 40) stray();
-  };
+  const cancelled = (e: Event) => { e.preventDefault(); leave(); };
+  /** The browser, or a change of page, has closed his window. */
+  const closed = () => { if (!layer.open) leave(); };
+
+  /** His window goes over everything, and nothing under it can be used. Again after each window he opens himself. */
+  function lock() {
+    const gutter = window.innerWidth - root.clientWidth;
+    if (gutter) root.style.setProperty('--unni-gutter', `${gutter}px`);
+    root.classList.add('unni-is-touring');
+    if (layer.open) layer.close();
+    layer.showModal();
+  }
+  function unlock() {
+    root.classList.remove('unni-is-touring');
+    root.style.removeProperty('--unni-gutter');
+    if (layer.open) layer.close();
+  }
+
+  // --- His guide ---
+  let guide: Screen | null = null;
+  let filmed = false; // he is in the guide's film with Mochi, not over the page
+  const film = () => document.querySelector<HTMLVideoElement>('.makers-film video');
+  const panel = (screen: Screen) => document.querySelector<HTMLDialogElement>(screen === 'trip' ? 'dialog.kerala-trip' : 'dialog.unni-panel');
+  async function show(next: Screen | null) {
+    if (next === guide) return;
+    const open = guide && panel(guide);
+    if (open?.open && (next === null || next === 'trip' || guide === 'trip')) {
+      open.querySelector<HTMLButtonElement>('.plan-close')?.click();
+      for (let i = 0; open.open && i < 60; i++) await wait(20);
+      if (open.open) open.close();
+    }
+    guide = next;
+    if (over || !next) return;
+    if (next === 'trip') window.dispatchEvent(new Event('trip-open'));
+    else window.dispatchEvent(new CustomEvent('unni-open', { detail: { guest: true, screen: next } }));
+    if (layer.open) lock();
+    if (next === 'makers') {
+      const video = film();
+      video?.pause();
+      video?.scrollIntoView({ block: 'nearest' }); // on a small phone it is further down the scroll
+    }
+  }
+  /** He hops to where the film has him, and as he lands the film takes over from him. */
+  function enterFilm() {
+    const video = film();
+    if (!video) return;
+    root.classList.add('unni-is-filmed');
+    filmed = true;
+    figure.style.visibility = shadow.style.visibility = 'hidden';
+    void video.play().catch(() => undefined);
+  }
+  function leaveFilm() {
+    if (!filmed) return;
+    filmed = false;
+    film()?.pause();
+    root.classList.remove('unni-is-filmed');
+    figure.style.visibility = 'visible';
+  }
+  /** One tap after another, spread over the time there is. */
+  async function tapThrough({ taps = [], scroll }: Beat, ms: number) {
+    const open = guide && panel(guide);
+    if (!open) return;
+    const body = guide === 'trip' ? open : open.querySelector('.scroll-content');
+    const steps = taps.length + (scroll ? 1 : 0);
+    for (let i = 0; i < steps; i++) {
+      await pause(ms / (steps + 1));
+      if (over || leaving || !body) return;
+      // Of a question's answers, not the first: it may be chosen already.
+      const found = [...open.querySelectorAll<HTMLElement>(taps[i] ?? 'none')].filter((el) => !(el as HTMLInputElement).checked);
+      const target = found[Math.min(1, found.length - 1)];
+      if (i === taps.length && scroll) body.scrollTo({ top: (body.scrollHeight - body.clientHeight) * scroll, behavior: 'smooth' });
+      if (!target) continue;
+      const box = (target.parentElement?.matches('label') ? target.parentElement : target);
+      body.scrollTo({ top: body.scrollTop + box.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientHeight * 0.4, behavior: 'smooth' });
+      await wait(350);
+      await box.animate([{ scale: 1 }, { scale: 0.94 }, { scale: 1 }], { duration: 320, easing: 'ease-out' }).finished.catch(() => undefined);
+      if (!over && !leaving) target.click();
+    }
+  }
+  /** Time that stands still while he waits for an answer. `again`: and then starts over, to read his line afresh. */
+  async function pause(ms: number, again = 0) {
+    for (let left = ms, last = performance.now(); left > 0 && !over && !leaving;) {
+      await wait(40);
+      const now = performance.now();
+      if (!asked) left -= now - last;
+      else if (left < again) left = again;
+      last = now;
+    }
+  }
 
   function follow() {
     const el = parts.bubble();
@@ -337,7 +554,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     let x: number;
     let y: number;
     let tail: number;
-    let beside = false;
+    let side = ''; // where on the bubble its point is, if not below
     const boat = aboard ? boatBox() : undefined;
     if (aboard && onScreen(boat)) {
       const card = document.querySelector('.ks-card.is-open')?.getBoundingClientRect();
@@ -354,31 +571,60 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     } else {
       const phone = vw < 700;
       const at = to ?? spot;
-      beside = !phone && (at === 'corner' || at === 'stage');
       x = clamp(phone ? here.x - w / 2 : here.x + here.h * 0.1, 12, vw - w - 12);
-      y = here.y - here.h - h - 6;
+      y = here.y - here.h - h - 10;
       tail = here.x + here.h * 0.18;
-      if (beside) {
+      const desk = guide && at !== 'ask' && !phone;
+      const room = desk ? `${guideLeft(vw) - 30}px` : at === 'ask' && !phone ? '420px' : '';
+      if (el.style.maxWidth !== room) el.style.maxWidth = room;
+      if (desk) x = clamp(here.x - w * 0.4, 12, Math.max(12, guideLeft(vw) - 18 - w));
+      const makers = filmed && panel('makers')?.getBoundingClientRect();
+      if (makers) {
+        // Clear of the film: beside the guide, or under it on a phone.
+        side = phone ? 'above' : 'right';
+        x = phone ? (vw - w) / 2 : guideLeft(vw) - 24 - w;
+        y = phone ? Math.min(makers.bottom + 34, window.innerHeight - h - 16) : here.y - here.h * 0.5 - h / 2;
+      } else if (phone && place?.section === '.ks-explore' && at === 'corner') {
+        // The cards are what he is showing, so his words go above them.
+        side = 'none';
+        y = 0;
+      } else if (!phone && !desk && (at === 'corner' || at === 'stage')) {
+        side = 'left';
         x = Math.min(here.x + here.h * 0.6, vw - w - 12);
         y = here.y - here.h * 0.5 - h / 2;
       }
     }
-    el.classList.toggle('is-beside', beside);
+    el.dataset.point = side;
     el.style.transform = `translate(${x}px, ${Math.max(70, y)}px)`;
     el.style.setProperty('--tail', `${clamp(tail - x, 28, w - 28)}px`);
   }
 
+  /** While the page is locked he must be moving, if only breathing. If nothing has for ten seconds, let the visitor go. */
+  let still = { at: -1, for: 0, seen: 0 };
+  function watch(now: number) {
+    const at = showing ? videos.get(showing)?.currentTime ?? 0 : 0;
+    const waiting = !layer.matches(':modal') || aboard || filmed || asked || at !== still.at;
+    still = { at, for: waiting ? 0 : still.for + Math.min(100, now - still.seen), seen: now };
+    if (still.for > 10000) throw new Error('Unni has stopped');
+  }
   const tick = (now: number) => {
-    scroll(now);
-    paint(now);
-    follow();
-    raf = requestAnimationFrame(tick);
+    try {
+      scroll(now);
+      paint(now);
+      follow();
+      watch(now);
+    } catch {
+      return end(); // whatever it was, the page must not stay locked
+    }
+    if (!over) raf = requestAnimationFrame(tick);
   };
 
   // --- The story ---
   let answer: ((yes: boolean) => void) | null = null;
+  let answered = false; // by the visitor, not by time or by leaving
   let leaving = false;
   let touring = false;
+  let started = 0; // where the page was when he hopped out
   class Left extends Error {}
 
   /** He rests, breathing, until `until` settles. */
@@ -387,25 +633,34 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     const done = () => { waiting = false; hurry = true; };
     until.then(done, done);
     await wait(0);
-    while (waiting && !aboard) await play('idle');
+    while (waiting && !aboard) await (filmed ? wait(50) : play('idle')); // in the film he is not drawn here
     hurry = false;
     await until;
   }
 
+  let line: Bubble | null = null; // what he is saying, back again after a question
+  let question: Bubble | null = null;
+  function say(text?: string) {
+    line = text ? { text } : null;
+    if (!question) setBubble(line);
+  }
   function ask(text: string, answers: readonly [string, string]) {
-    setBubble({ text, answers });
-    const start = window.scrollY;
+    question = { text, answers };
+    answered = false;
+    setBubble(question);
     const began = performance.now();
     return new Promise<boolean>((done) => {
       const settle = (yes: boolean) => {
         window.clearInterval(timer);
         answer = null;
-        setBubble(null);
+        question = null;
+        setBubble(line);
+        if (layer.matches(':modal')) layer.focus({ preventScroll: true }); // the button that had it is gone
         done(yes);
       };
       const timer = window.setInterval(() => {
-        // No answer, or the visitor has gone on without him.
-        const gone = Math.abs(window.scrollY - start) > window.innerHeight * 0.8 || performance.now() - began > 30000;
+        // No answer to his invitation, or the visitor has gone on without him.
+        const gone = !layer.matches(':modal') && (Math.abs(window.scrollY - started) > window.innerHeight * 0.8 || performance.now() - began > 30000);
         if (over || leaving || gone) settle(false);
       }, 200);
       answer = settle;
@@ -413,34 +668,59 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   }
 
   async function act(beat: Beat) {
-    const until = performance.now() + readingTime(beat.say);
+    const reading = readingTime(beat.say);
+    const before = questions;
     const jobs: Promise<unknown>[] = [];
-    if (beat.goes) { from = stanceAt(spot); to = beat.goes; }
-    if (!beat.go || beat.clip) setBubble(beat.say ? { text: beat.say } : null);
-    if (beat.clip) {
-      const clip = play(beat.clip);
-      if (beat.go) {
-        // The page starts to move with his hand (or his feet).
-        const [start] = ACTION[beat.clip]!;
-        const place = beat.go;
-        jobs.push((async () => {
-          while (!over && (showing !== beat.clip || frameOf(beat.clip) < start)) await wait(16);
-          await move(place);
-        })());
-      }
-      await clip;
-    } else if (beat.go) {
-      setBubble(null);
-      await move(beat.go);
-      if (beat.say && !strayed) setBubble({ text: beat.say });
+    if (beat.goes === 'ask') await walk();
+    if (beat.goes) { from = whereIs(spot); to = beat.goes; }
+    const during = beat.clip || !beat.go || beat.go.ms === 'line'; // else he speaks once the page is there
+    say(during ? beat.say : undefined);
+    if (beat.guide !== undefined) {
+      if (beat.goes !== 'film') leaveFilm();
+      if (beat.guide) await show(beat.guide);
+      else void show(null);
     }
-    const read = beat.clip ? until - performance.now() : beat.say ? readingTime(beat.say) : 500;
-    if (read > 0 && !strayed && !leaving) jobs.push(Promise.race([wait(read), nudged()]));
+    if (guide) window.dispatchEvent(new CustomEvent('unni-highlight', { detail: beat.lift ?? null }));
+    // On a small phone the card may be further down the scroll, which is only drawn a moment after it opens.
+    if (beat.lift) void wait(500).then(() => document.querySelector(`.unni-choices [data-choice="${beat.lift}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    if (beat.taps || beat.scroll) jobs.push(tapThrough(beat, beat.ms ?? reading));
+    const began = performance.now();
+    if (beat.clip) {
+      const { clip, go: next } = beat;
+      const clipDone = play(clip);
+      const reaches = async (frame: number) => { while (!over && (showing !== clip || frameOf(clip) < frame)) await wait(16); };
+      // The page starts to move with his hand (or his feet).
+      if (next) jobs.push(reaches(ACTION[clip]?.[0] ?? 0).then(() => move(next, next.ms === 'line' ? Math.max(reading, 1600) : next.ms ?? 0)));
+      if (beat.press) jobs.push(reaches(PRESS).then(async () => {
+        const button = document.querySelector('.unni-launch');
+        await button?.animate([{ scale: 1 }, { scale: 0.86 }, { scale: 1 }], { duration: 300, easing: 'ease-out' }).finished.catch(() => undefined);
+        if (!over && !leaving) await show('start');
+      }));
+      await clipDone;
+      if (beat.goes === 'film') enterFilm();
+    } else if (beat.go) {
+      await move(beat.go, beat.go.ms === 'line' ? reading : beat.go.ms ?? 0);
+      say(beat.say);
+    }
+    // If he had to ask in the middle of a line, it is up again for as long as it takes to read.
+    const hold = Math.max(during && before === questions ? reading - (performance.now() - began) : reading, beat.ms ?? (beat.clip || beat.say ? 0 : 500));
+    if (hold > 0) jobs.push(pause(hold, reading));
     await rest(Promise.all(jobs));
   }
-  /** Settles as soon as the visitor scrolls or leaves. */
-  async function nudged() {
-    while (!over && !strayed && !leaving) await wait(60);
+  /** As many walks as it takes, each to the next place on the way. */
+  async function walk() {
+    const start = whereIs(spot).x;
+    const way = stanceAt('ask').x - start;
+    const [a, b] = ACTION.walk!;
+    const legs = Math.max(1, Math.ceil(way / ((b - a) * STRIDE * stanceAt('ask').h * 1.2)));
+    say();
+    for (let i = 1; i < legs && !over && !leaving; i++) {
+      const next = start + (way * i) / legs;
+      from = whereIs(spot);
+      leg = next;
+      to = 'leg';
+      await play('walk');
+    }
   }
 
   /** Into the boat. From here he rows whenever the page's own rower, hidden under him, takes a stroke. */
@@ -461,7 +741,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   }
   /** The boat comes to rest, and he puts the paddle down and stands up. */
   async function alight() {
-    setBubble(null);
+    say();
     ashore = true;
     await rowing;
     const pose = getComputedStyle(figure).transform;
@@ -470,78 +750,105 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     await play('stand');
     aboard = false;
   }
-  /** The boat is out of sight with him in it: he comes back out of his corner. */
-  async function rejoin() {
-    ashore = true;
-    await rowing;
-    root.classList.remove('unni-is-rowing');
-    aboard = false;
-    spot = 'button';
-  }
   /** The page's own rower takes over once the boat is out of sight. */
   async function handOver() {
     while (!over && aboard && onScreen(boatBox())) await wait(200);
   }
 
   async function check() {
+    if (asked) await rest(asked);
     if (over || leaving) throw new Left();
-    if (busy()) await rest((async () => { while (!over && busy()) await wait(200); })());
   }
 
   async function tour(others: Promise<unknown>) {
-    let i = 1; // he is already out
-    while (i < SHOW.length) {
+    for (const [i, beat] of SHOW.entries()) {
+      if (!i) continue; // he is already out
       if (aboard && (over || leaving)) throw new Left();
-      if (spot !== 'boat') await check(); // once he has jumped he always sits down first
-      if (strayed && i > 1 && (spot !== 'boat' || aboard)) {
-        await rest((async () => { while (!over && performance.now() - strayed < 700) await wait(100); })());
-        await check();
-        let yes = false;
-        await rest(ask(WAITING_LINE, ['Yes, please', 'No, thank you']).then((reply) => { yes = reply; }));
-        strayed = 0;
-        if (!yes) throw new Left();
-        const y = window.scrollY;
-        ours = y;
-        const next = resumeAt(Math.min(i, SHOW.length - 1), y, SHOW.map((beat) => beat.go && placeTop(beat.go)), window.innerHeight * 0.25);
-        if (next < 0) throw new Left();
-        if (next > LANDING) {
-          if (aboard && onScreen(boatBox())) { i = LANDING; continue; }
-          if (aboard) await rejoin();
-          if (spot !== 'bank') await act({ clip: 'cheer', goes: 'bank' });
-          i = next;
-          continue;
-        }
-        // The boat is already here: he gets in wherever it is.
-        i = !aboard && next > BOARDING ? (onScreen(boatBox()) ? BOARDING : next) : next;
-        if (!aboard && i > BOARDING) throw new Left();
-        continue;
-      }
-      const beat = SHOW[i];
+      if (spot !== 'boat' || aboard) await check(); // once he has jumped he always sits down first
+      const next = SHOW.slice(i, i + 3).flatMap(({ clip }) => clip ?? []);
+      keep([...next, 'idle', 'cheer', ...(aboard || next.includes('sit') ? ['row', 'stand'] as const : [])]);
       if (beat.ask) {
         let yes = false;
-        const reply = ask(beat.say!, ['Yes, please', 'Maybe later']).then((value) => { yes = value; });
+        const reply = ask(beat.say!, beat.ask).then((value) => { yes = value; });
         await play(beat.clip!);
         await rest(reply);
-        strayed = 0;
-        ours = window.scrollY;
-        if (!yes) throw new Left();
+        if (!yes) { parting = answered; throw new Left(); }
+        quiet = performance.now() + 900;
+        lock();
+        onTour(true);
         // On a slow connection he waits here for the rest of his clips.
         await rest(Promise.race([others, wait(25000).then(() => { throw new Error('Clips are late'); })]));
       } else if (beat.clip === 'sit') await board();
       else if (beat.clip === 'stand') await alight();
-      else if (beat.go && aboard && (placeTop(beat.go) ?? 0) < window.scrollY - 20) { /* already past this stop */ }
+      else if (beat.cover) await cover(beat);
       else await act(beat);
-      i++;
     }
+  }
+
+  /**
+   * The end: he comes right up to the screen and turns his umbrella to it until there is nothing else to see. Behind it
+   * the page goes back to the countdown, and the umbrella draws back to the Unni who stands there.
+   */
+  let covering = false;
+  async function cover(beat: Beat) {
+    say();
+    await act({ clip: beat.clip, goes: beat.goes });
+    if (over || leaving) return;
+    covering = true;
+    onTour(false);
+    const middle = (s: Stance) => ({ x: s.x + SHADE.x * s.h, y: s.y + SHADE.y * s.h, size: (SHADE.width * s.h) / shade.offsetWidth });
+    const pose = ({ x, y, size }: ReturnType<typeof middle>, turn: number, flat: number) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${SHADE.tilt}deg) scale(${size}, ${size * flat}) rotate(${turn}deg)`;
+    const full = () => {
+      const [w, h] = [window.innerWidth, window.innerHeight];
+      return { x: w / 2, y: h / 2, size: (Math.hypot(w, h) * 1.42) / shade.offsetWidth };
+    };
+    const start = middle(here);
+    shade.style.visibility = 'visible';
+    await shade.animate([
+      { transform: pose(start, 0, 0.42), easing: 'ease-in' },
+      { transform: pose({ ...start, size: start.size * 1.25 }, 40, 0.8), offset: 0.3, easing: 'ease-in' },
+      { transform: pose(full(), 150, 1) },
+    ], { duration: 1250, fill: 'forwards' }).finished;
+    if (over) return;
+    // Nothing of the page can be seen from here until the umbrella draws back.
+    root.classList.add('unni-is-covered');
+    figure.style.visibility = shadow.style.visibility = 'hidden';
+    spot = 'home';
+    const back = document.querySelector('.countdown');
+    if (back) {
+      const box = back.getBoundingClientRect();
+      scrollWindowTo(Math.max(0, window.scrollY + box.top - Math.max(84, (window.innerHeight - box.height) / 2)), false);
+    }
+    root.classList.remove('unni-has-left', 'unni-is-out');
+    await wait(450);
+    root.classList.remove('unni-is-covered');
+    if (over) return;
+    const home = middle(stanceAt('home'));
+    await shade.animate([
+      { transform: pose(full(), 150, 1), easing: 'ease-out' },
+      { transform: pose({ ...home, size: home.size * 1.25 }, 260, 0.8), offset: 0.75, easing: 'ease-out' },
+      { transform: pose(home, 300, 0.42) },
+    ], { duration: 1250, fill: 'forwards' }).finished;
+    shade.style.visibility = 'hidden';
   }
 
   /** He never just vanishes: he gets into his boat if it is there, or hops into his corner button. */
   async function bow() {
-    setBubble(null);
+    say();
     onTour(false);
+    leaveFilm();
+    await show(null);
+    unlock();
+    if (over || covering) return;
+    if (parting) {
+      say(PARTING_LINE);
+      await Promise.all([wait(readingTime(PARTING_LINE)), aboard || play('talk')]);
+      say();
+    }
     if (over || aboard) return;
     if (spot === 'boat' || onScreen(boatBox())) return board();
-    from = stanceAt(spot);
+    root.classList.remove('unni-is-out'); // the button he hops into is there all the while
+    from = whereIs(spot);
     to = 'button';
     await play('cheer');
     figure.style.visibility = 'hidden';
@@ -553,25 +860,35 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     abort.abort();
     cancelAnimationFrame(raf);
     for (const [name, on] of listeners) window.removeEventListener(name, on as EventListener, true);
-    for (const video of videos.values()) { video.pause(); video.removeAttribute('src'); video.load(); }
+    for (const [name, on] of locks) layer.removeEventListener(name, on as EventListener);
+    videos.forEach(close);
     urls.forEach((url) => URL.revokeObjectURL(url));
     figure.style.visibility = near.style.visibility = shadow.style.visibility = 'hidden';
     stage.append(figure);
-    root.classList.remove('unni-is-out', 'unni-is-aboard', 'unni-is-rowing');
+    shade.style.visibility = 'hidden';
+    leaveFilm();
+    figure.style.visibility = 'hidden';
+    if (guide) panel(guide)?.close();
+    unlock();
+    root.classList.remove('unni-is-covered');
+    root.classList.remove('unni-is-touring', 'unni-is-out', 'unni-is-aboard', 'unni-is-rowing');
     brush?.release();
     setBubble(null);
     onTour(false);
     glide = null;
   }
   const leave = () => {
-    if (!touring) return;
+    if (!touring || leaving || covering) return;
     leaving = true;
     const done = glide?.done;
     glide = null;
     done?.();
     answer?.(false);
   };
-  const listeners: [string, unknown][] = [['wheel', stray], ['touchmove', stray], ['keydown', keys], ['scroll', scrolled]];
+  const listeners: [string, unknown][] = [['resize', resized], ['keydown', keys]];
+
+  // His window catches these itself: while it is modal nothing else is told of them.
+  const locks: [string, unknown][] = [['wheel', wheel], ['touchmove', wheel], ['pointerdown', pressed], ['cancel', cancelled], ['close', closed]];
 
   /** The countdown gets its own Unni back while nobody is looking at it. */
   function refill() {
@@ -590,11 +907,14 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   async function begin() {
     if (!brush) return;
     await load(['out', 'talk', 'idle', 'cheer']);
-    const others = load(['amazed', 'swipe-up', 'swipe-up-laughing', 'swipe-side', 'walk', 'sit', 'stand', 'row']);
+    await Promise.all((['out', 'talk', 'idle', 'cheer'] as const).map(openClip));
+    const others = load(['amazed', 'swipe-up', 'swipe-up-laughing', 'walk', 'sit', 'stand', 'row']);
     others.catch(() => undefined);
     near.src = `/${FOLDER}/boat-near.webp`;
     const empty = new Image();
     empty.src = `/${FOLDER}/boat-empty.webp`;
+    const shade = new Image();
+    shade.src = `/${FOLDER}/umbrella.svg`;
     // The film has washed away, and the countdown is in front of the visitor.
     const inView = () => {
       const box = document.querySelector('.countdown-mascot')?.getBoundingClientRect();
@@ -610,9 +930,9 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     trial.currentTime = 0;
     markShowSeen();
     touring = true;
-    ours = window.scrollY;
-    onTour(true);
-    for (const [name, on] of listeners) window.addEventListener(name, on as EventListener, { capture: true, passive: true });
+    started = window.scrollY;
+    for (const [name, on] of listeners) window.addEventListener(name, on as EventListener, true);
+    for (const [name, on] of locks) layer.addEventListener(name, on as EventListener, { passive: false });
     raf = requestAnimationFrame(tick);
     try {
       const first = play('out');
@@ -632,15 +952,16 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     await handOver();
   }
   refilling = refill();
-  void begin().catch(() => undefined).finally(() => {
+  function end() {
     finish();
     refilling?.disconnect();
     refilling = refill();
-  });
+  }
+  void begin().catch(() => undefined).finally(end);
 
   return {
     leave,
-    answer: (yes: boolean) => answer?.(yes),
+    answer: (yes: boolean) => { answered = true; answer?.(yes); },
     stop: () => {
       finish();
       refilling?.disconnect();
@@ -655,6 +976,8 @@ export function UnniShow() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const near = useRef<HTMLImageElement>(null);
   const shadow = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLImageElement>(null);
+  const layer = useRef<HTMLDialogElement>(null);
   const bubbleBox = useRef<HTMLDivElement>(null);
   const show = useRef<ReturnType<typeof perform> | null>(null);
   const [bubble, setBubble] = useState<Bubble | null>(null);
@@ -669,9 +992,9 @@ export function UnniShow() {
       root.classList.add('unni-is-ready');
       if (root.classList.contains('film-lock') && !document.querySelector('.ms-scene.is-showing, .ms-scene.is-washed')) return;
       window.clearInterval(timer);
-      if (!figure.current || !canvas.current || !near.current || !shadow.current) return;
+      if (!figure.current || !canvas.current || !near.current || !shadow.current || !shade.current || !layer.current) return;
       show.current = perform({
-        figure: figure.current, canvas: canvas.current, near: near.current, shadow: shadow.current, bubble: () => bubbleBox.current,
+        figure: figure.current, canvas: canvas.current, near: near.current, shadow: shadow.current, shade: shade.current, layer: layer.current, bubble: () => bubbleBox.current,
       }, setBubble, setTouring);
     }, 100);
     return () => {
@@ -685,8 +1008,8 @@ export function UnniShow() {
 
   if (still || !staged) return null;
   return (
-    <>
-      <div className="unni-show" aria-hidden="true">
+    <dialog ref={layer} className="unni-show" aria-label="Unni's tour of the website" tabIndex={-1} data-lenis-prevent="">
+      <div className="unni-show-stage" aria-hidden="true">
         <div ref={shadow} className="unni-show-shadow" />
         <div ref={figure} className="unni-show-figure"><canvas ref={canvas} width="2" height="2" /></div>
         <img ref={near} className="unni-show-near" alt="" />
@@ -694,6 +1017,7 @@ export function UnniShow() {
       <p className="visually-hidden" role="status">{bubble && `Unni says: ${bubble.text}`}</p>
       {bubble && (
         <div ref={bubbleBox} className="unni-bubble" role="group" aria-label="Unni, your guide">
+          <b aria-hidden="true">Unni</b>
           <p key={bubble.text}>{bubble.text}</p>
           {bubble.answers && (
             <div className="unni-bubble-answers">
@@ -702,7 +1026,8 @@ export function UnniShow() {
           )}
         </div>
       )}
-      {touring && !bubble?.answers && <button type="button" className="unni-show-skip" onClick={() => show.current?.leave()}>Skip</button>}
-    </>
+      {touring && <button type="button" className="unni-show-skip" onClick={() => show.current?.leave()}>Skip</button>}
+      <img ref={shade} className="unni-show-shade" src={`/${FOLDER}/umbrella.svg`} width="1600" height="1600" alt="" />
+    </dialog>
   );
 }

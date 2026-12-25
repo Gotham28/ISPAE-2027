@@ -11,7 +11,6 @@ export const CLIPS = {
   amazed: { w: 458, h: 466, x: 279, y: 462, unit: 0.8, frames: 67 },
   'swipe-up': { w: 524, h: 464, x: 287, y: 460, unit: 0.8, frames: 69 },
   'swipe-up-laughing': { w: 516, h: 454, x: 295, y: 449, unit: 0.8, frames: 65 },
-  'swipe-side': { w: 492, h: 454, x: 275, y: 450, unit: 0.8, frames: 68 },
   walk: { w: 472, h: 478, x: 270, y: 462, unit: 0.8, frames: 93 },
   out: { w: 462, h: 644, x: 277, y: 635, unit: 0.8, frames: 72 },
   sit: { w: 468, h: 382, x: -13, y: -11, unit: 0.85714, frames: 72 },
@@ -34,13 +33,22 @@ export const ACTION: Partial<Record<ClipName, readonly [number, number]>> = {
   walk: [22, 76],
   'swipe-up': [16, 28],
   'swipe-up-laughing': [15, 27],
-  'swipe-side': [31, 38],
   amazed: [10, 40],
 };
 
-export type Spot = 'front' | 'corner' | 'stage' | 'boat' | 'bank' | 'button';
-/** A place on the page: a section, and for pinned scenes how far through it (0 to 1). */
-export interface Place { section: string; at?: number; /** How long the page takes to get there. */ ms?: number }
+/** `ask`: beside his corner button. `desk`: beside his guide. `film`: where the guide's film of Mochi has him. `middle`: at the front, in the middle. `close`: right up to the screen. */
+export type Spot = 'front' | 'corner' | 'stage' | 'boat' | 'bank' | 'ask' | 'leg' | 'desk' | 'film' | 'middle' | 'close' | 'button';
+/** A place on the page: a section, and for pinned scenes how far through it (0 to 1), or which card of the Explore row. */
+export interface Place {
+  section: string;
+  at?: number;
+  card?: number;
+  /** How long the page takes to get there. `line`: as long as the words take to read. */
+  ms?: number | 'line';
+}
+export type Screen = 'start' | 'trip' | 'fit' | 'chat' | 'makers';
+export type Answers = readonly [yes: string, no: string];
+/** One step of the tour. The words are plain data: change `say` freely, and the timing follows from its length. */
 export interface Beat {
   clip?: ClipName;
   /** Where he goes during the clip. */
@@ -48,8 +56,22 @@ export interface Beat {
   /** Where the page goes. */
   go?: Place;
   say?: string;
-  /** Wait for the visitor's answer. */
-  ask?: boolean;
+  /** Rest here at least this long, words or not. */
+  ms?: number;
+  /** He presses his corner button, and his guide opens. */
+  press?: true;
+  /** The screen of his guide to show, or null to close it. */
+  guide?: Screen | null;
+  /** The guide's card to lift. */
+  lift?: Exclude<Screen, 'start'>;
+  /** What he taps in the guide, one after another while the beat lasts. Never a button that saves or sends anything. */
+  taps?: readonly string[];
+  /** How far down the guide's own page he scrolls, 0 to 1. */
+  scroll?: number;
+  /** His umbrella covers the screen, and behind it the page goes back to the countdown. */
+  cover?: true;
+  /** Wait for the visitor's answer: go on, or not. */
+  ask?: Answers;
 }
 
 const EXPLORE = '.ks-explore';
@@ -59,58 +81,72 @@ const VENUE = '.ks-venue';
 export const stopAt = (stop: number) => 0.055 + (0.89 * stop) / 5;
 const sail = (stop: number, say?: string): Beat => ({ go: { section: ROUTE, at: stopAt(stop) }, say });
 
+/** Between two stops, where neither place's card is open. */
+const SADYA = [stopAt(4.39), stopAt(4.61)];
+
+/** The approved script (docs/design/unni-show-2026-12-24/unni-script.md in the main folder), with what he does at each line. */
 export const SHOW: readonly Beat[] = [
   { clip: 'out', goes: 'front' },
-  { clip: 'talk', say: 'Hello! May I take you around our beautiful website?', ask: true },
-  { clip: 'cheer', goes: 'corner', say: 'Wonderful! Please come with me.' },
+  { clip: 'cheer', say: 'Namaskaram! I am Unni, your host at ISPAE 2027.' },
+  { clip: 'talk', say: 'May I show you what we have planned for you?', ask: ['Yes, please', 'Maybe later'] },
+  { clip: 'cheer', goes: 'corner', say: 'Wonderful! Come with me.' },
 
   { clip: 'swipe-up', go: { section: '.committee' } },
-  { clip: 'talk', say: 'Our Organising Committee looks forward to welcoming you.' },
+  { clip: 'talk', say: 'Every two years, doctors who care for children with growth, hormone and diabetes conditions meet to learn from each other. This is our 10th meeting.' },
+  { clip: 'talk', say: 'Dr M Vijayakumar and Dr Veena V Nair lead the team preparing it for you.' },
 
   { clip: 'swipe-up-laughing', go: { section: EXPLORE, at: 0.03 } },
-  { clip: 'talk', say: 'Everything about the Biennial Meeting and PET School is here.' },
-  { clip: 'swipe-side', go: { section: EXPLORE, at: 0.5 } },
-  { clip: 'cheer', say: 'Join a hands-on workshop, or present your research.' },
-  { clip: 'walk', goes: 'stage', go: { section: EXPLORE, at: 0.94 }, say: 'Select any card to read more.' },
+  { clip: 'talk', go: { section: EXPLORE, card: 0 }, say: 'Three days of science: academic sessions, real case discussions, and colleagues from across India and abroad.' },
+  { clip: 'talk', go: { section: EXPLORE, card: 1 }, say: 'PET School is three days of residential training in children’s endocrinology. You learn together and stay together.' },
+  { clip: 'cheer', go: { section: EXPLORE, card: 2 }, say: 'Prefer to learn with your hands? The workshops are for you.' },
+  { clip: 'talk', go: { section: EXPLORE, card: 3 }, say: 'Have research to share? Send us an abstract. Selected work is presented on stage or as an e-poster.' },
+  { clip: 'amazed', go: { section: EXPLORE, card: 4 }, say: 'Our invited speakers will be announced here. Do come back and see who is joining us.' },
+  { clip: 'walk', goes: 'stage', go: { section: EXPLORE, at: 0.94, ms: 3000 } },
 
-  { clip: 'swipe-up', go: { section: ROUTE, at: 0.02 }, say: 'Now, let me show you my beautiful Kerala!' },
-  { clip: 'amazed', say: 'Ooh, my boat!' },
+  { clip: 'swipe-up', go: { section: ROUTE, at: 0.02 }, say: 'And after the science, my beautiful Kerala!' },
+  { clip: 'amazed', say: 'Ooh, my boat! Come, there is room for you too.' },
   { clip: 'cheer', goes: 'boat' },
   { clip: 'sit' },
-  sail(1, 'Vizhinjam Lighthouse, with wide views along the Kovalam coast.'),
-  sail(2, 'Sree Padmanabhaswamy Temple, at the heart of the old fort.'),
-  sail(3, 'Do try a sadya, our traditional feast on a banana leaf.'),
-  sail(4),
-  sail(5, 'And here we are, in Kovalam!'),
+  sail(0, 'This is Poovar, where the Neyyar river meets the Arabian Sea. Boats glide through the mangroves to a golden sandbar.'),
+  sail(1, 'See the red-and-white tower? From the top of Vizhinjam Lighthouse, the whole Kovalam coast lies below you.'),
+  sail(2, 'Sree Padmanabhaswamy Temple, the heart of the old fort. Look for the carved stone corridors, and come in traditional dress.'),
+  sail(3, 'Napier Museum, from the 19th century. Chola bronzes, temple carvings, and a garden to rest your feet.'),
+  sail(4, 'Kanakakunnu Palace, built on a hill for the Travancore royals. Today the city celebrates its festivals here.'),
+  { go: { section: ROUTE, at: SADYA[0] } },
+  { go: { section: ROUTE, at: SADYA[1], ms: 'line' }, say: 'Hungry? You must try a sadya, a vegetarian feast on a banana leaf. Save room for the payasam!' },
+  sail(5, 'And here we are. Kovalam, where we will all meet.'),
   { clip: 'stand' },
   { clip: 'cheer', goes: 'bank' },
 
   { clip: 'swipe-up', go: { section: VENUE, at: 0.04 } },
   // The hotel lights up as he looks at it.
   { clip: 'amazed', go: { section: VENUE, at: 0.92, ms: 2400 } },
-  { clip: 'talk', say: 'Our venue, Hotel Udayasamudra. We meet here from 15 to 17 October.' },
-  // Until the four-option chat has landed, he ends by going into his corner button. The chat and Mochi come next.
-  { clip: 'talk', say: 'If you need any help, you will always find me here.' },
+  { clip: 'talk', say: 'Hotel Udayasamudra stands right on Samudra Beach. We meet here from 15 to 17 October 2027.' },
+  { clip: 'cheer', say: 'Breakfast in the garden, a swim between sessions, and the sea just outside. Not a bad place to study!' },
+
+  { clip: 'walk', goes: 'ask' },
+  { clip: 'cheer', say: 'I can make your visit even better. Let me show you.' },
+  { clip: 'talk', press: true },
+  { clip: 'cheer', goes: 'desk', lift: 'trip' },
+  { clip: 'talk', guide: 'trip', say: 'Tell me how many days you have and what you enjoy. I will plan every day around the meeting.', ms: 7400, taps: ['[name=trip-purpose]', '[name=trip-before]', '[name=trip-after]', '[name=trip-party]'], scroll: 0.75 },
+  { guide: 'start', lift: 'fit', ms: 1500 },
+  { clip: 'amazed', guide: 'fit', say: 'Not sure where to start? Three quick taps, and I will suggest what suits you.', ms: 7400, taps: ['.fit-options button', '.fit-options button', '.fit-options button'] },
+  { guide: 'start', lift: 'chat', ms: 1500 },
+  { clip: 'talk', guide: 'chat', say: 'Or just ask me about the meeting, the venue or the travel. I love a good question.' },
+  { clip: 'cheer', guide: 'start', lift: 'makers', say: 'And who built all of this? Come and meet my friend.' },
+  { clip: 'cheer', goes: 'film', guide: 'makers' },
+  { say: 'Mochi! You came!', ms: 4600 },
+  { say: 'Mochi is from Gothos Labs, who designed and built this website.' },
+
+  { clip: 'cheer', goes: 'middle', guide: null },
+  { clip: 'talk', say: 'Thank you for spending this time with me. We would love to welcome you to Kovalam.' },
+  { clip: 'cheer', say: 'The countdown has begun. See you in October!' },
+  { clip: 'cheer', goes: 'close', cover: true },
 ];
-/** From here on he is on his way into the boat. */
-export const BOARDING = SHOW.findIndex((beat) => beat.clip === 'amazed');
-/** Here he gets out of the boat; everything after it is on foot. */
-export const LANDING = SHOW.findIndex((beat) => beat.clip === 'stand');
-export const WAITING_LINE = 'Shall I go on?';
+/** When the visitor tries to scroll. */
+export const WAITING: { say: string; ask: Answers } = { say: 'Shall we carry on, or stop here?', ask: ['Carry on', 'Stop here'] };
+/** When the visitor stops, or says maybe later. */
+export const PARTING_LINE = 'Of course. I will be right here in the corner if you need me.';
 
 /** Long enough to read a line without hurrying. */
 export const readingTime = (line = '') => (line ? 800 + 270 * line.split(' ').length : 0);
-
-/**
- * Where to pick the tour up after the visitor has scrolled: the page may only go forward, so it is the first beat that
- * moves the page to `y` or beyond, starting from the last such beat already played. -1: the tour's places are all behind.
- */
-export function resumeAt(beat: number, y: number, tops: readonly (number | undefined)[], slack: number) {
-  let from = beat;
-  while (from > 0 && tops[from] === undefined) from--;
-  for (let i = from; i < tops.length; i++) {
-    const top = tops[i];
-    if (top !== undefined && top >= y - slack) return i;
-  }
-  return -1;
-}

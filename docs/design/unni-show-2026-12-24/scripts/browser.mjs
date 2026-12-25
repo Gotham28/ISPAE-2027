@@ -37,6 +37,8 @@ export async function open({ width, height, reduced = false, init = '' }) {
   const page = { send, on, errors,
     async eval(expression) { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; },
     async until(expression, ms = 20000) { const end = Date.now() + ms; while (Date.now() < end) { if (await page.eval(expression)) return true; await pause(50); } throw new Error(`Never: ${expression}`); },
+    /** Presses one of his buttons the moment he says `text`, however busy the computer is. */
+    answer: (text, label, ms = 30000) => page.eval(`new Promise((ok,no)=>{const t=setInterval(()=>{const b=document.querySelector('.unni-bubble');if(!b?.innerText.includes(${JSON.stringify(text)}))return;const c=[...document.querySelectorAll('.unni-bubble button')].find(e=>e.textContent===${JSON.stringify(label)});if(!c)return;clearInterval(t);c.click();ok(true)},50);setTimeout(()=>no(new Error('Never asked: '+${JSON.stringify(text)})),${ms})})`),
     async shot(file) { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(file, Buffer.from(r.data, 'base64')); },
     async key(key, code = key, vk = 0) { await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk }); },
     wheel: (deltaY) => send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: width / 2, y: height / 2, deltaX: 0, deltaY }),
@@ -50,7 +52,7 @@ export async function open({ width, height, reduced = false, init = '' }) {
       await page.until(`(()=>{if(!${seen})dispatchEvent(new WheelEvent('wheel',{deltaY:120,bubbles:true,cancelable:true}));return ${seen}})()`, 30000);
       if (skip) { await page.until("!!document.querySelector('.ms-scene.is-showing')||sessionStorage.getItem('ispae-unni-film-seen')==='1'"); await pause(2000); await page.eval("document.querySelector('.ms-skip')?.click()"); }
     },
-    async close() { ws.close(); chrome.kill(); await pause(400); try { rmSync(profile, { recursive: true, force: true }); } catch { /* Windows may still hold it */ } } };
+    async close() { const gone = new Promise((r) => { ws.onclose = r; }); send('Browser.close').catch(() => {}); await Promise.race([gone, pause(4000)]); chrome.kill(); await pause(400); try { rmSync(profile, { recursive: true, force: true }); } catch { /* Windows may still hold it */ } } };
   return page;
 }
 /** Chrome sends a picture whenever the page changes, with its time. */

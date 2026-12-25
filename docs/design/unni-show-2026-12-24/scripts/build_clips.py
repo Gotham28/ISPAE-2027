@@ -16,7 +16,6 @@ CLIPS={
  'amazed':('amazed',4,70,1,.8,REST,'unni-rest','unni-rest'),
  'swipe-up':('up-eager',2,70,1,.8,REST,'unni-rest','unni-rest'),
  'swipe-up-laughing':('up-laugh',3,67,1,.8,REST,'unni-rest','unni-rest'),
- 'swipe-side':('side',3,70,1,.8,REST,'unni-rest','unni-rest'),
  'walk':('walk-right',3,95,1,.8,REST,'unni-rest','unni-rest'),
  'out':('out-2',0,71,.72,.8,SMALL,'unni-out-start','unni-out-end'),
  'sit':('sit',0,71,1.9/1.5,BOAT,(428/1.5,110/1.5),'unni-sit-start','unni-sit-end'),
@@ -33,7 +32,7 @@ still=lambda n: key(np.asarray(Image.open(D+n+'.png').convert('RGB').resize((128
 def write(name,frames,fps):
     h,w=frames[0].shape[:2]
     p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h*2}','-r',str(fps),'-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv',
-      '-c:v','libx264','-preset','slow','-tune','animation','-crf',CRF,'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',OUT+name+'.m4v'],stdin=subprocess.PIPE)
+      '-c:v','libx264','-preset','veryslow','-tune','animation','-crf',CRF,'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',OUT+name+'.m4v'],stdin=subprocess.PIPE)
     for f in frames:
         f=np.clip(f+.5,0,255).astype(np.uint8); p.stdin.write(np.vstack([f[...,:3],np.repeat(f[...,3:],3,2)]).tobytes())
     p.stdin.close(); assert p.wait()==0
