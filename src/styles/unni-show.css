@@ -1,0 +1,70 @@
+/* hallmark · design.md locked · Unni's tour: the mascot over the page, his speech bubble, and the page's own Unnis while he is out */
+
+/* He holds still in the countdown until his tour is ready, then leaves it. There is only ever one of him. */
+.unni-is-ready .countdown-unni, .unni-has-left .countdown-unni { visibility: hidden; }
+.unni-is-ready .countdown-mascot { background: url('/images/mascot/unni-excited-still.webp') 0 0 / 100% 100% no-repeat; }
+.unni-is-out .unni-launch { visibility: hidden; }
+.unni-is-out .ks-boat { background: url('/images/mascot/show/boat-empty.webp') 0 0 / 100% 100% no-repeat !important; animation: none; }
+/* Once in the boat he is drawn inside it, in place of its own picture, and it eases from still into its usual rocking. */
+.unni-is-aboard .ks-boat { background: none !important; }
+.ks-vessel > .unni-show-figure { inset: 0; transform-origin: 46% 86%; }
+.unni-is-rowing .ks-vessel > .unni-show-figure { animation: unni-set-off 2.4s ease-in-out, ks-float 4.8s 2.4s ease-in-out infinite; }
+@keyframes unni-set-off { from { transform: none; } to { transform: translateY(1%) rotate(-1.5deg); } }
+
+.unni-show { position: fixed; inset: 0; z-index: 42; pointer-events: none; overflow: clip; }
+.unni-show-figure, .unni-show-near, .unni-show-shadow { position: absolute; left: 0; top: 0; visibility: hidden; }
+.unni-show-figure canvas { display: block; transform-origin: 0 0; will-change: transform; }
+.unni-show-near { max-width: none; }
+.unni-show-shadow { width: 100px; height: 16px; margin: -8px 0 0 -50px; border-radius: 50%; background: radial-gradient(closest-side, #28190359, #28190300); }
+
+.unni-bubble {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 51;
+  width: max-content;
+  max-width: min(330px, calc(100vw - 24px));
+  padding: 16px 20px;
+  border: 2px solid var(--ks-gold);
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: 600 clamp(18px, 1.5vw, 21px)/1.35 var(--font-body);
+  text-wrap: balance;
+  box-shadow: var(--shadow-float);
+}
+.unni-bubble p { margin: 0; animation: unni-bubble-in 0.35s var(--ease-out) both; }
+.unni-bubble::after {
+  content: '';
+  position: absolute;
+  left: var(--tail, 34px);
+  bottom: -10px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border: solid var(--ks-gold);
+  border-width: 0 2px 2px 0;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.unni-bubble.is-beside::after { left: -2px; bottom: calc(50% - 8px); transform: rotate(135deg); }
+@keyframes unni-bubble-in { from { opacity: 0; transform: translateY(6px); } }
+.unni-bubble-answers { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.unni-bubble-answers button, .unni-show-skip {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: 600 16px/1.2 var(--font-body);
+  cursor: pointer;
+}
+.unni-bubble-answers button:first-child { border-color: var(--foreground); background: var(--foreground); color: var(--background); }
+.unni-bubble-answers button:hover, .unni-show-skip:hover { text-decoration: underline; text-underline-offset: 4px; }
+.unni-bubble-answers button:focus-visible, .unni-show-skip:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.unni-show-skip { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 51; box-shadow: var(--shadow-float); }
+@media (max-width: 700px) {
+  .unni-bubble { max-width: min(290px, calc(100vw - 24px)); padding: 12px 16px; font-size: 17px; }
+}
+@media print { .unni-show, .unni-bubble, .unni-show-skip { display: none; } }
