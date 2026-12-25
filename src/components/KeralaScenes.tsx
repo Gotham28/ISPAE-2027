@@ -125,11 +125,18 @@ const sailTo = (p: number) => {
 
 // unni-boat-sprite.webp: 27 frames of one rowing stroke, then 17 frames of the oar lifting out of the water.
 const SPRITE = { cols: 7, rows: 7, stroke: 27, lift: 17 };
-const STROKE_GAP_MS = 450; // momentum events closer than this belong to the same scroll/swipe gesture
+
+/** How far along the voyage the boat is, counted in stops: 1.5 is halfway from the second stop to the third. */
+const stopsPassed = (t: number) => {
+  let from = 0;
+  while (from < BOAT_STOPS.length - 2 && t >= BOAT_STOPS[from + 1].at) from++;
+  const passed = from + (t - BOAT_STOPS[from].at) / (BOAT_STOPS[from + 1].at - BOAT_STOPS[from].at);
+  return Math.abs(passed - Math.round(passed)) < 0.02 ? Math.round(passed) : passed; // scrolling settles a hair off a stop
+};
 
 /**
- * Unni takes one calm rowing stroke per scroll-down gesture. Sailing back lifts the oar and holds it up,
- * and when the scroll rests he lowers it.
+ * Unni rows once between two stops: the oar follows the boat, so it rests at every stop however the page is scrolled.
+ * Sailing back lifts the oar and holds it up, and when the scroll rests he lowers it.
  */
 function useRowing(boat: RefObject<HTMLElement | null>, paused: boolean) {
   const move = useRef<(t: number) => void>(() => {});
@@ -145,7 +152,6 @@ function useRowing(boat: RefObject<HTMLElement | null>, paused: boolean) {
     if (paused || reducedMotion()) { move.current = () => {}; return; }
 
     let last: number | null = null;
-    let lastForward = 0;
     let phase = 0;
     let goal = 0;
     let raised = 0;
@@ -154,14 +160,13 @@ function useRowing(boat: RefObject<HTMLElement | null>, paused: boolean) {
     let rest = 0;
     let time = 0;
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - time) / 1000);
+      const dt = Math.min(0.05, Math.max(0, now - time) / 1000); // the first frame can be stamped before wake()
       time = now;
       if (back && phase > 0) phase = Math.max(0, phase - dt * 60);
       else if (back) raised = Math.min(lift, raised + dt * 24);
       else if (raised > 0) raised = Math.max(0, raised - dt * 32);
-      else phase = Math.min(goal, phase + dt * 24);
-      if (!back && phase >= stroke) { phase = 0; goal = 0; }
-      show(raised > 0 ? stroke + Math.min(lift - 1, Math.floor(raised)) : Math.floor(phase) % stroke);
+      else if (phase < goal) phase = Math.min(goal, phase + dt * 40);
+      show(raised > 0 ? stroke + Math.min(lift - 1, Math.floor(raised)) : (Math.floor(phase) + stroke) % stroke);
       const moving = back ? phase > 0 || raised < lift : raised > 0 || phase < goal;
       raf = moving ? requestAnimationFrame(tick) : 0;
     };
@@ -171,19 +176,26 @@ function useRowing(boat: RefObject<HTMLElement | null>, paused: boolean) {
       raf = requestAnimationFrame(tick);
     };
     move.current = (t) => {
-      const step = last === null ? 0 : t - last;
-      last = t;
-      if (Math.abs(step) < 1e-5) return;
+      const here = stopsPassed(t) * stroke;
+      const step = last === null ? 0 : here - last;
+      if (last === null) {
+        phase = goal = here;
+        wake(); // the page may open part-way along
+      }
+      last = here;
+      if (Math.abs(step) < 1e-3) return;
       if (step < 0) {
         back = true;
+        phase %= stroke;
         goal = 0;
-        lastForward = 0;
       } else {
-        const now = performance.now();
-        const freshGesture = now - lastForward > STROKE_GAP_MS;
-        lastForward = now;
+        const turned = back;
         back = false;
-        if (freshGesture && goal === 0) goal = stroke; // also finishes a stroke that sailing back cut short
+        goal = here;
+        // After a turn he picks up the same stroke; if the oar is ahead, it waits for the boat.
+        if (turned && goal % stroke) phase = goal - goal % stroke + phase % stroke;
+        // Whole strokes look the same, so skip any beyond the one he still owes.
+        else phase += Math.max(0, Math.ceil((goal - phase) / stroke) - 1) * stroke;
       }
       wake();
       window.clearTimeout(rest);
