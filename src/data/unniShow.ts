@@ -1,11 +1,12 @@
 /**
  * Unni's tour of the home page, as data. Every clip starts and ends on one resting pose (`out` starts on his countdown
  * pose, `sit` ends on the rower and `stand` is `sit` backwards), so they can follow each other in any order.
+ * (`umbrella` ends behind his open umbrella; `unfurl` starts there and ends on the countdown pose. scripts/umbrella.py makes these two.)
  * Built by docs/design/unni-show-2026-12-24/scripts/build_clips.py, which prints these numbers: the size of the picture,
  * where his feet are in it (for `sit`, `stand` and `row`, the corner of the boat's picture), and its pixels for each drawing unit.
  */
 export const CLIPS = {
-  idle: { w: 432, h: 458, x: 273, y: 454, unit: 0.8, frames: 96 },
+  idle: { w: 432, h: 458, x: 273, y: 454, unit: 0.8, frames: 110 },
   talk: { w: 482, h: 452, x: 286, y: 447, unit: 0.8, frames: 80 },
   cheer: { w: 466, h: 520, x: 286, y: 513, unit: 0.8, frames: 63 },
   amazed: { w: 458, h: 466, x: 279, y: 462, unit: 0.8, frames: 67 },
@@ -16,6 +17,8 @@ export const CLIPS = {
   sit: { w: 468, h: 382, x: -13, y: -11, unit: 0.85714, frames: 72 },
   stand: { w: 468, h: 382, x: -13, y: -11, unit: 0.85714, frames: 72 },
   row: { w: 480, h: 410, x: 0, y: 0, unit: 0.85714, frames: 28 },
+  umbrella: { w: 576, h: 576, x: 331, y: 512, unit: 0.8, frames: 48 },
+  unfurl: { w: 576, h: 576, x: 331, y: 512, unit: 0.8, frames: 84 },
 } as const;
 export type ClipName = keyof typeof CLIPS;
 export const FPS = 24;
@@ -23,6 +26,8 @@ export const FPS = 24;
 export const UNNI_UNITS = 551;
 /** The rowing picture is 560 units wide. Standing in the boat, his feet and height as shares of that width. */
 export const BOAT = { units: 560, feetX: 0.46116, feetY: 0.75625, height: 0.67891 };
+/** His open umbrella where `umbrella` ends and `unfurl` begins: its middle, its radius, and how fast it is growing or shrinking (e to the power of this, each second). umbrella.svg, made by scripts/canopy.py, is the same umbrella in the same square. */
+export const CANOPY = { x: 289.9, y: 287.4, r: 258, rate: 2.4 };
 /** How far one frame of walking carries him, as a share of his height, so that his feet do not slide. */
 export const STRIDE = 13.2 / UNNI_UNITS;
 
@@ -87,7 +92,6 @@ const SADYA = [stopAt(4.39), stopAt(4.61)];
 /** The approved script (docs/design/unni-show-2026-12-24/unni-script.md in the main folder), with what he does at each line. */
 export const SHOW: readonly Beat[] = [
   { clip: 'out', goes: 'front' },
-  { clip: 'cheer', say: 'Namaskaram! I am Unni, your host at ISPAE 2027.' },
   { clip: 'talk', say: 'May I show you what we have planned for you?', ask: ['Yes, please', 'Maybe later'] },
   { clip: 'cheer', goes: 'corner', say: 'Wonderful! Come with me.' },
 
@@ -133,14 +137,14 @@ export const SHOW: readonly Beat[] = [
   { clip: 'amazed', guide: 'fit', say: 'Not sure where to start? Three quick taps, and I will suggest what suits you.', ms: 7400, taps: ['.fit-options button', '.fit-options button', '.fit-options button'] },
   { guide: 'start', lift: 'chat', ms: 1500 },
   { clip: 'talk', guide: 'chat', say: 'Or just ask me about the meeting, the venue or the travel. I love a good question.' },
-  { clip: 'cheer', guide: 'start', lift: 'makers', say: 'And who built all of this? Come and meet my friend.' },
+  { clip: 'talk', guide: 'start', lift: 'makers', say: 'And who built all of this? Come and meet my friend.' },
   { clip: 'cheer', goes: 'film', guide: 'makers' },
   { say: 'Mochi! You came!', ms: 4600 },
   { say: 'Mochi is from Gothos Labs, who designed and built this website.' },
 
   { clip: 'cheer', goes: 'middle', guide: null },
   { clip: 'talk', say: 'Thank you for spending this time with me. We would love to welcome you to Kovalam.' },
-  { clip: 'cheer', say: 'The countdown has begun. See you in October!' },
+  { clip: 'talk', say: 'The countdown has begun. See you in October!' },
   { clip: 'cheer', goes: 'close', cover: true },
 ];
 /** When the visitor tries to scroll. */
