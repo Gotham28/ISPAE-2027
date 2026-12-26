@@ -1,34 +1,41 @@
 .unni-art { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; }
+:root {
+  --guide-width: 144px;
+  --guide-inset: max(18px, env(safe-area-inset-right));
+}
 .unni-launch {
   position: fixed;
-  right: max(18px, env(safe-area-inset-right));
+  right: var(--guide-inset);
   bottom: max(14px, env(safe-area-inset-bottom));
-  width: 84px;
+  width: var(--guide-width);
   z-index: 43;
   isolation: isolate;
-  color: var(--background);
-  border-radius: 42px 42px 12px 12px;
+  color: var(--foreground);
+  border-radius: 50% 50% 20px 20px;
 }
 .unni-launch img {
-  display: block; width: 100%; height: auto; border-radius: 50%;
-  border: 3px solid var(--ks-white);
-  box-shadow: 0 0 0 2px var(--ks-gold), 0 8px 20px #1c120447;
+  display: block; width: min(100%, 76px); height: auto; margin: auto; border-radius: 50%;
+  border: 3px solid var(--ks-cream);
+  box-shadow: 0 0 0 1.5px var(--ks-gold), 0 6px 16px #1c12043b;
 }
 .unni-launch span {
   position: relative;
-  display: block;
-  margin: -14px 2px 0;
-  padding: 5px 2px;
-  background: var(--coral);
-  border: 1.5px solid #ffd98a;
-  border-radius: 6px;
-  font: 600 12px/1.15 var(--font-body, sans-serif);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -10px;
+  min-height: 34px;
+  padding: 6px 4px;
+  background: linear-gradient(#fffdf3, #ffefca);
+  border: 1px solid #c39342;
+  border-radius: 100px;
+  box-shadow: inset 0 0 0 2px #fff9e6, 0 4px 12px #38210730;
+  font: 700 16px/1.15 var(--font-display);
   text-align: center;
-  white-space: normal; /* "Ask" over "Unnikkuttan": the full name is wider than the badge */
 }
-.unni-launch:hover span { background: var(--foreground); }
+.unni-launch:is(:hover,:focus-visible) span { box-shadow: inset 0 0 0 2px #fff9e6, 0 5px 15px #39260947; }
 .unni-launch:focus-visible { outline: 3px solid var(--ks-gold); outline-offset: 4px; }
-.unni-launch ~ .plan-launch { right: 116px; }
+.unni-launch ~ .plan-launch { right: calc(var(--guide-inset) + var(--guide-width) + 10px); }
 body:has(.has-intro, .ms-scene.is-open, .ks-route.is-sailing, .trip-dialog[open], .reg-form-body :focus, .reg-form-card :focus) .unni-launch,
 body:has(.has-intro, .ms-scene.is-open, .reg-form-body :focus, .reg-form-card :focus) .plan-launch { visibility: hidden; }
 .footer-guide { flex: none; color: var(--foreground); font-size: 13px; font-weight: 600; }
@@ -83,9 +90,10 @@ main:has(.unni-guide) .unni-guide { min-height: 44px; }
 .unni-celebrate { position: relative; max-width: 420px; margin: auto; pointer-events: none; }
 .unni-celebrate i { display: none; }
 @media (max-width: 600px) {
-  .unni-launch { width: 68px; right: 10px; }
-  .unni-launch span { margin-inline: 0; font-size: 10px; }
-  .unni-launch ~ .plan-launch { right: 88px; min-height: 38px; padding: 8px 12px; font-size: 13px; }
+  :root { --guide-width: 122px; --guide-inset: max(10px, env(safe-area-inset-right)); }
+  .unni-launch img { width: 60px; }
+  .unni-launch span { margin-top: -8px; font-size: 14px; min-height: 30px; }
+  .unni-launch ~ .plan-launch { min-height: 38px; padding: 8px 12px; font-size: 13px; }
 
 }
 @keyframes unni-breathe { 50% { transform: scale(1.012, .982); } }
@@ -111,8 +119,10 @@ main:has(.unni-guide) .unni-guide { min-height: 44px; }
   .unni-gaze { transform: translate(var(--look-x,0px), var(--look-y,0px)); transition: transform .18s ease-out; }
   .unni-art { transition: rotate .45s ease; }
   [data-mood="happy"] .unni-hand { animation: unni-wave .84s ease; }
-  .unni-launch img { transition: translate .25s var(--ease-out); }
-  .unni-launch:hover img { translate: 0 -3px; }
+  .unni-launch img { transition: transform .32s var(--ease-out); }
+  .unni-launch span { transition: box-shadow .25s ease; }
+  .unni-launch:is(:hover,:focus-visible) img { transform: translateY(-3px) rotate(-4deg); }
+  .unni-launch:active img { transform: scale(.96); }
   .unni-links button, .unni-links svg { transition: background .25s ease, translate .32s var(--ease-out); }
   .unni-links button:hover svg:last-child { translate: 3px 0; }
   .site-motion-resumed .seal { animation: unni-stamp .5s var(--ease-out) both; }
@@ -132,9 +142,10 @@ main:has(.unni-guide) .unni-guide { min-height: 44px; }
 
 /* The roll and paper share a travel distance so their edges stay together. */
 dialog.trip-dialog.unni-panel {
+  --sheet-width: min(690px,94vw);
   --spine: clamp(17px, 5vw, 40px);
   --gap: clamp(12px, 3.4vw, 26px);
-  width: min(690px,94vw);
+  width: var(--sheet-width);
   max-width: none;
   max-height: none;
   padding: 0;
@@ -145,7 +156,7 @@ dialog.trip-dialog.unni-panel {
   color: #173f32;
   isolation: isolate;
 }
-dialog.unni-panel::backdrop { background: #20170866; backdrop-filter: blur(3px); }
+dialog.unni-panel::backdrop { background: #0a271f73; backdrop-filter: none; }
 .scroll-paper {
   position: absolute; inset: 0 0 0 2%; border-radius: 6px 13px 9px 6px;
   background: url('./scroll-grain.svg'), radial-gradient(ellipse at 52% 46%,#fffbec 30%,#f6e4c1 76%,#d3a66c);
@@ -308,30 +319,49 @@ dialog.unni-panel::backdrop { background: #20170866; backdrop-filter: blur(3px);
   .voice-log { max-height: 23dvh; }
 }
 @media (max-width: 400px) { .scroll-friend { width: 60px; top: -47px; right: 14px; } }
-@keyframes parchment { from { clip-path: inset(-8% 0 -8% 95%); } to { clip-path: inset(-8% -6% -8% -6%); } }
-@keyframes spindle { from { left: calc(100% - var(--spine)); transform: rotate(4deg); } to { left: 0; transform: rotate(0); } }
-@keyframes furl { to { clip-path: inset(-8% 0 -8% 95%); } }
-@keyframes return-spindle { to { left: calc(100% - var(--spine)); } }
-@keyframes fade-ink { to { opacity: 0; } }
+@keyframes scroll-away { 0%, 58% { opacity: 1; } to { opacity: 0; } }
+@keyframes clear-shade { to { opacity: 0; } }
 @keyframes reveal-ink { from { opacity: 0; translate: 0 7px; } to { opacity: 1; translate: none; } }
 @keyframes gold-dust { 0%,100% { opacity: 0; } 40% { opacity: 1; scale: 1.6; } 100% { translate: 0 -45px; } }
 @keyframes ponder { 50% { translate: 0 -4px; rotate: -5deg; } }
 @keyframes say { 50% { opacity: 1; } }
-@keyframes peek { from { transform: translate(20px,70px) scale(.4); opacity: 0; } 70% { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not(.site-motion-paused) dialog.unni-panel[open] { animation: none; }
-  :root:not(.site-motion-paused) .unni-panel[open] {
-    --unroll: .84s cubic-bezier(.22,.7,.25,1) both;
-    & .scroll-paper { animation: parchment var(--unroll); }
-    & .scroll-roller { animation: spindle var(--unroll); }
-    & .scroll-content, & .plan-close { animation: reveal-ink .4s .49s both; }
-    & .scroll-friend { animation: peek .65s ease-out both; }
+  /* The roll owns dismissal. Don't keep the closed dialog in the top layer
+     for the site's usual display/overlay transition. */
+  :root:not(.site-motion-paused) dialog.unni-panel { transition: none; }
+  :root:not(.site-motion-paused) dialog.trip-dialog.unni-panel[open] {
+    animation: none;
+    transition: opacity .16s ease-out;
+    --roll: .62s cubic-bezier(.22,.7,.25,1);
+    --close-time: 280ms;
+    --rolled-paper: inset(-8% -6% -8% calc(100% - var(--spine) / 2));
+    --rolled-spindle: translateX(calc(var(--sheet-width) - var(--spine)));
+    & .scroll-paper { clip-path: inset(-8% -6% -8% 0); transition: clip-path var(--roll); }
+    & .scroll-roller { transform: translateX(0); transition: transform var(--roll); }
+    & .scroll-content, & .plan-close { transition: opacity .26s .26s, translate .3s .26s; }
+    & .scroll-friend { transition: opacity .26s, transform .52s cubic-bezier(.2,.85,.3,1.14); }
+    /* A close during the opening transition reverses from the current position. */
+    @starting-style {
+      & .scroll-paper { clip-path: var(--rolled-paper); }
+      & .scroll-roller { transform: var(--rolled-spindle); }
+      & .scroll-content, & .plan-close { opacity: 0; translate: 0 6px; }
+      & .scroll-friend { transform: translate(14px,48px) scale(.65); opacity: 0; }
+    }
     & .scroll-stars { display: block; position: absolute; inset: 0; z-index: 4; pointer-events: none; }
     & .scroll-stars i { position: absolute; width: 5px; height: 5px; background: #fff8bc; border-radius: 50%; box-shadow: 0 0 6px 2px #ffcc49; animation: gold-dust .56s both; }
-    &[data-rolling] { pointer-events: none; }
-    &[data-rolling] .scroll-paper { animation: furl .31s ease-in both; }
-    &[data-rolling] .scroll-roller { animation: return-spindle .31s ease-in both; }
-    &[data-rolling] :is(.scroll-content,.plan-close,.scroll-friend) { animation: fade-ink .15s both; }
+    &[data-rolling] {
+      --roll: var(--close-time) cubic-bezier(.36,0,.23,1);
+      pointer-events: none;
+      transition: none;
+      animation: scroll-away var(--close-time) ease-out both;
+    }
+    &[data-rolling]::backdrop { animation: clear-shade 280ms ease-in-out both; }
+    &[data-rolling] .scroll-paper { clip-path: var(--rolled-paper); }
+    &[data-rolling] .scroll-roller { transform: var(--rolled-spindle); }
+    &[data-rolling] :is(.scroll-content,.plan-close,.scroll-friend,.scroll-stars) {
+      opacity: 0; transition: opacity .1s ease-out, transform .16s ease-out;
+    }
+    &[data-rolling] .scroll-friend { transform: translateY(14px) scale(.92); }
     & :is(.unni-choices > button,.fit-options > button,.fit-results > li) { animation: reveal-ink .38s ease-out backwards; }
     & .unni-choices > button { transition: scale .35s var(--ease-out), box-shadow .3s, border-color .3s; }
     & .unni-choices > button:hover { scale: 1.025; }

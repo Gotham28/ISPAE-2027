@@ -133,23 +133,29 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   const launcher = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const rolling = useRef(0);
+  const rolling = useRef<Animation | null>(null);
   const left = useRef<Screen>('start');
   const [screen, setScreen] = useState<Screen>('start');
   /** Counts openings, so chat and questions start afresh even when the guide reopens before it has finished closing. */
   const [visit, setVisit] = useState(0);
   const [guest, setGuest] = useState(false);
   const [lifted, setLifted] = useState<Choice | null>(null);
-  function dismiss() {
+  async function dismiss() {
     const node = panel.current;
-    if (!node || node.hasAttribute('data-rolling')) return;
-    if (paused || matchMedia('(prefers-reduced-motion: reduce)').matches) return node.close();
+    if (!node?.open || node.hasAttribute('data-rolling')) return;
     node.dispatchEvent(new Event('unni-dismiss'));
     node.setAttribute('data-rolling', '');
-    rolling.current = window.setTimeout(() => {
-      node.close();
-      node.removeAttribute('data-rolling');
-    }, 310);
+    // No exit animation when motion is paused. A new visit cancels the old close.
+    const exit = node.getAnimations().find(a => 'animationName' in a && a.animationName === 'scroll-away');
+    if (exit) {
+      rolling.current = exit;
+      // Changing motion preferences mid-roll also finishes dismissal.
+      await exit.finished.catch(() => undefined);
+      if (rolling.current !== exit) return;
+      rolling.current = null;
+    }
+    node.close();
+    node.removeAttribute('data-rolling');
   }
   function show(next: Screen) {
     left.current = screen;
@@ -182,7 +188,7 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
       const node = panel.current;
       if (!node) return;
       const detail = (event as CustomEvent<UnniOpenDetail | null>).detail;
-      clearTimeout(rolling.current);
+      rolling.current = null;
       node.removeAttribute('data-rolling');
       left.current = 'start';
       setVisit(count => count + 1);
