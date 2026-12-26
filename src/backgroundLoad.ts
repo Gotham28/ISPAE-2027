@@ -5,7 +5,7 @@ const HOME = [
   '/images/mascot/unni-excited-still.webp', '/images/mascot/unni-face.webp',
   '/images/mascot/countdown-backwaters.webp', '/images/mascot/countdown-arch.svg', '/images/mascot/title-card.svg',
   '/video/hero-kovalam-noon-poster.jpg', '/video/unni-film-poster.jpg', '/video/unni-film-wave.webp', '/video/unni-film-sand.webp',
-  '/images/ispae-2027-logo.jpg', '/images/committee/dr-veena.jpg', '/images/committee/dr-vijaykumar.jpg',
+  '/images/ispae-2027-logo.jpg', '/images/committee/dr-veena.jpg', '/images/committee/dr-vijaykumar.jpg', '/images/committee/riyaz.jpg',
   ...(['programme', 'pet', 'workshops', 'abstracts', 'faculty', 'venue', 'hotel', 'registration', 'about'] as const)
     .map(name => `/images/explore/${name}.webp`),
   '/images/mascot/unni-excited-loop.webp', '/images/mascot/unni-boat-sprite.webp',
