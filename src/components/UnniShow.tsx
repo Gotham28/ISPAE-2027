@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ACTION, BOAT, CLIPS, FPS, PARTING_LINE, SHOW, STRIDE, UNNI_UNITS, WAITING, readingTime, type Beat, type ClipName, type Place, type Screen, type Spot } from '../data/unniShow';
+import { ACTION, BOAT, CANOPY, CLIPS, FPS, PARTING_LINE, SHOW, STRIDE, UNNI_UNITS, WAITING, readingTime, type Beat, type ClipName, type Place, type Screen, type Spot } from '../data/unniShow';
 import { scrollWindowTo } from '../smoothScroll';
 import { unniFilmSeen } from './MascotSwing';
 import { useMotionPaused } from './MotionToggle';
@@ -8,12 +8,15 @@ import '../styles/unni-show.css';
 /**
  * After the opening film Unni hops out of the countdown and offers to show the visitor around. He is one canvas over
  * the page, playing the clips in data/unniShow.ts. A clip only ever gives way to another on its last picture, which is
- * the next one's first, and once the tour is under way the page only moves forward, until his umbrella hides it at the end.
+ * the next one's first. A yes takes the page back to the countdown, and from there it only ever moves forward, until his
+ * umbrella hides it at the end.
  *
  * Everything of his is in one see-through dialog. From the visitor's yes it is modal, so nothing under it can be
  * scrolled, clicked or reached until it closes, whatever way the tour ends.
  */
 const FOLDER = 'images/mascot/show';
+/** Browsers keep his files for a day. Raise this when a file changes under its own name, or yesterday's visitors get the old one. */
+const EDITION = '?2';
 const SEEN_KEY = 'ispae-unni-show-seen';
 const root = document.documentElement;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -89,8 +92,6 @@ const onScreen = (box?: DOMRect) => !!box && box.height > 0 && box.bottom > 0 &&
 
 /** Where the guide's film of him and Mochi has his feet, and his height, when he stands as he does at rest. */
 const FILM = { feetX: 0.454, feetY: 0.929, height: 0.6685, time: 0.9 };
-/** The middle of his umbrella from his feet, and its width, as shares of his height. */
-const SHADE = { x: -0.263, y: -0.76, width: 0.68, tilt: -16 };
 
 /** The guide's left edge during the tour, as unni-show.css sets it. */
 const guideLeft = (vw: number) => {
@@ -139,12 +140,6 @@ function stanceAt(spot: Spot | 'home'): Stance {
     return { ...corner, x: Math.min(corner.x + (to - from) * STRIDE * h, vw - h * 0.55) };
   }
   return corner;
-}
-
-/** Where the page is with the countdown in the middle of the window. */
-function countdownTop() {
-  const box = document.querySelector('.countdown')?.getBoundingClientRect();
-  return box && Math.max(0, window.scrollY + box.top - Math.max(84, (window.innerHeight - box.height) / 2));
 }
 
 function placeTop({ section, at, card }: Place) {
@@ -212,7 +207,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
       return fetchClip(name);
     })));
   async function fetchClip(name: ClipName) {
-    const response = await fetch(`/${FOLDER}/${name}.m4v`, { signal });
+    const response = await fetch(`/${FOLDER}/${name}.m4v${EDITION}`, { signal });
     if (!response.ok) throw new Error(`Clip: ${response.status}`);
     const url = URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'video/mp4' }));
     if (over) return URL.revokeObjectURL(url);
@@ -328,6 +323,42 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     return false;
   }
 
+  /** How far his open umbrella has come out of the picture and over the whole window, 0 to 1, and how far it has turned. */
+  let canopy = 0;
+  let turned = 0;
+  /** The size at which it covers the window: `r` pixels of the clip reach past the corners. */
+  const wholeWindow = () => (Math.hypot(window.innerWidth, window.innerHeight) * 0.53) / CANOPY.r;
+  /** A film is soft at that size, so a drawing of the same umbrella lies over it, all but the moment it leaves the clip. */
+  function overAll(x: number, y: number, scale: number) {
+    const full = Math.max(scale, wholeWindow());
+    const size = scale * (full / scale) ** canopy; // each moment as many times larger as the last, as things coming nearer are
+    const part = full > scale ? (size - scale) / (full - scale) : 1;
+    const middle = { x: x + CANOPY.x * scale, y: y + CANOPY.y * scale };
+    const pose = (across: number) => `translate(${middle.x + (window.innerWidth / 2 - middle.x) * part}px, ${middle.y + (window.innerHeight / 2 - middle.y) * part}px) rotate(${turned}deg) scale(${(size * CLIPS.umbrella.w) / across}) translate(${(-CANOPY.x * across) / CLIPS.umbrella.w}px, ${(-CANOPY.y * across) / CLIPS.umbrella.w}px)`;
+    shade.style.visibility = 'visible';
+    const shown = shade.naturalWidth ? clamp((canopy - 0.04) * 6, 0, 1) : 0; // without the drawing the film has to do
+    shade.style.opacity = String(shown);
+    canvas.style.opacity = shown === 1 ? '0' : '1'; // its tassels are not quite where the drawing's are
+    shade.style.transform = pose(shade.offsetWidth);
+    return pose(CLIPS.umbrella.w);
+  }
+  /**
+   * It comes over the window, or goes back. `scale`: his size in the clip it leaves or joins. In both clips the umbrella
+   * grows or shrinks at CANOPY.rate as they meet this, so it goes on at that speed and the two are one movement.
+   */
+  async function spread(goal: 0 | 1, ms: number, scale: number, turn: (t: number) => void) {
+    const pace = Math.min(2.8, ((CANOPY.rate * ms) / 1000) / Math.log(Math.max(1.2, wholeWindow() / scale)));
+    const start = performance.now();
+    for (let t = 0; !over && t < 1;) {
+      await new Promise(requestAnimationFrame);
+      t = clamp((performance.now() - start) / ms, 0, 1);
+      const left = goal ? t : 1 - t; // from the clip's end of the movement
+      canopy = pace * left * (1 - left) ** 2 + left * left * (3 - 2 * left);
+      turn(t);
+    }
+    canopy = goal;
+  }
+
   function paint(tick: number) {
     let begin: (() => void) | undefined;
     if (coming && first(tick)) {
@@ -368,11 +399,11 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
       const now = stance();
       here = now;
       const scale = now.h / (UNNI_UNITS * clip.unit);
-      canvas.style.transform = `translate(${now.x - clip.x * scale}px, ${now.y - clip.y * scale}px) scale(${scale})`;
-      const landing = spot === 'home' || spot === 'boat' ? clamp(moved * 2 - 1, 0, 1) : 1; // he comes down on it
+      canvas.style.transform = canopy ? overAll(now.x - clip.x * scale, now.y - clip.y * scale, scale) : `translate(${now.x - clip.x * scale}px, ${now.y - clip.y * scale}px) scale(${scale})`;
+      const landing = !covering && (spot === 'home' || spot === 'boat') ? clamp(moved * 2 - 1, 0, 1) : 1; // he comes down on it
       const ground = to === 'boat' || to === 'button' ? 0 : now.h / 300;
       const jump = showing === 'cheer' || showing === 'out' ? Math.sin(Math.PI * moved) : 0;
-      shadow.style.visibility = ground && !filmed ? 'visible' : 'hidden';
+      shadow.style.visibility = ground && !filmed && !canopy ? 'visible' : 'hidden';
       shadow.style.transform = `translate(${now.x}px, ${now.y + now.lift}px) scale(${ground * 1.7 * (1 - 0.35 * jump)})`;
       shadow.style.opacity = String((1 - 0.5 * jump) * landing);
     }
@@ -402,7 +433,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
 
   // --- The page ---
   let scrolled = 0;
-  let glide: { slow: boolean; from: number; to: number; start: number; ms: number; done: () => void } | null = null;
+  let glide: { slow: boolean; back?: true; from: number; to: number; start: number; ms: number; done: () => void } | null = null;
   let place: Place | null = null; // where the page is, or is going
   function move(next: Place, ms: number) {
     const top = placeTop(next);
@@ -413,30 +444,30 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
       glide = { slow: next.ms === 'line', from: y, to: top, start: performance.now(), ms: ms || clamp(700 + (top - y) * 0.6, 1300, 2300), done };
     });
   }
-  /**
-   * The tour only goes down the page, so a visitor who said yes further down is first brought back to the countdown.
-   * The places are measured now, and again if the window changed on the way.
-   */
-  async function goBack() {
-    const first = SHOW.find((beat) => beat.go)?.go;
-    scrollWindowTo(window.scrollY, false); // a page still coasting stops here
-    while (first && !over && !leaving) {
-      const y = window.scrollY;
-      const top = countdownTop();
-      if (top === undefined || y <= (placeTop(first) ?? y)) return;
-      await new Promise<void>((done) => {
-        glide = { slow: false, from: y, to: top, start: performance.now(), ms: clamp(700 + (y - top) * 0.6, 1300, 2300), done };
-      });
-    }
+  /** Where the page has the countdown in the middle of the window, or just under the header if it does not fit. */
+  function countdownTop() {
+    const box = document.querySelector('.countdown')?.getBoundingClientRect();
+    return box && Math.max(0, window.scrollY + box.top - Math.max(84, (window.innerHeight - box.height) / 2));
+  }
+  /** He sets off from the countdown: back there, up or down, if the visitor has scrolled on before saying yes. */
+  function comeBack() {
+    const to = countdownTop();
+    const y = window.scrollY;
+    scrollWindowTo(y, false); // a page still coasting stops here
+    if (to === undefined || leaving || Math.abs(y - started) < 4 || Math.abs(to - y) < 4) return Promise.resolve();
+    return new Promise<void>((done) => {
+      glide = { slow: false, back: true, from: y, to, start: performance.now(), ms: clamp(700 + Math.abs(to - y) * 0.6, 900, 2300), done };
+    });
   }
   function scroll(now: number) {
     const gone = now - scrolled;
     scrolled = now;
     if (!glide) return;
     if (asked && glide.slow) glide.start += gone; // it keeps time with his words, so it waits with them
+    if (glide.back) glide.to = countdownTop() ?? glide.to; // wherever it is by now
     const t = clamp((now - glide.start) / glide.ms, 0, 1);
     const y = glide.from + (glide.to - glide.from) * inOut(t);
-    scrollWindowTo(glide.to < glide.from ? y : Math.max(window.scrollY, y), false);
+    scrollWindowTo(glide.back ? y : Math.max(window.scrollY, y), false);
     if (t < 1) return;
     const { done } = glide;
     glide = null;
@@ -444,6 +475,10 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   }
   /** The window has a new size or shape: the page stays at the same place of the tour. */
   const resized = () => {
+    if (covering && spot === 'home') { // the umbrella is on its way back
+      const home = countdownTop();
+      if (home !== undefined) scrollWindowTo(home, false);
+    }
     const top = place && placeTop(place);
     if (!touring || leaving || covering || top === null || top === undefined) return;
     if (glide) glide.to = Math.max(top, glide.from);
@@ -703,6 +738,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   let goes: () => void;
   const going = new Promise<void>((done) => { goes = done; });
   let touring = false;
+  let started = 0; // where the page was when he hopped out
   class Left extends Error {}
 
   /** He rests, breathing, until `until` settles. */
@@ -853,19 +889,25 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
       if (!i) continue; // he is already out
       if (aboard && (over || leaving)) throw new Left();
       if (spot !== 'boat' || aboard) await check(); // once he has jumped he always sits down first
-      const next = SHOW.slice(i, i + 3).flatMap(({ clip }) => clip ?? []);
+      const next: ClipName[] = SHOW.slice(i, i + 3).flatMap(({ clip, cover }) => [...(clip ? [clip] : []), ...(cover ? ['umbrella', 'unfurl'] as const : [])]);
       keep([...next, 'idle', 'cheer', ...(aboard || next.includes('sit') ? ['row', 'stand'] as const : [])]);
       if (beat.ask) {
         let yes = false;
         line = null; // his last words are done: they must not come back after the question
-        const reply = ask(beat.say!, beat.ask).then((value) => { yes = value; });
+        let back: Promise<void> | undefined;
+        const reply = ask(beat.say!, beat.ask).then((value) => {
+          yes = value;
+          if (!yes || over) return;
+          // At once, while he finishes his movement: the page is his, and goes back to the countdown.
+          quiet = performance.now() + 900;
+          lock();
+          onTour(true);
+          back = comeBack();
+        });
         await play(beat.clip!);
         await rest(reply);
         if (!yes) { parting = answered; throw new Left(); }
-        quiet = performance.now() + 900;
-        lock();
-        onTour(true);
-        await rest(goBack());
+        if (back) await rest(back);
         // On a slow connection he waits here for the rest of his clips.
         await rest(Promise.race([others, going, wait(25000).then(() => { throw new Error('Clips are late'); })]));
       } else if (beat.clip === 'sit') await board();
@@ -876,8 +918,8 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   }
 
   /**
-   * The end: he comes right up to the screen and turns his umbrella to it until there is nothing else to see. Behind it
-   * the page goes back to the countdown, and the umbrella draws back to the Unni who stands there.
+   * The end: he comes right up to the screen and opens his umbrella at it until there is nothing else to see. Behind it
+   * the page goes back to the countdown, and he folds the umbrella away again in his own place there.
    */
   let covering = false;
   async function cover(beat: Beat) {
@@ -886,37 +928,39 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     if (over || leaving) return;
     covering = true;
     onTour(false);
-    const middle = (s: Stance) => ({ x: s.x + SHADE.x * s.h, y: s.y + SHADE.y * s.h, size: (SHADE.width * s.h) / shade.offsetWidth });
-    const pose = ({ x, y, size }: ReturnType<typeof middle>, turn: number, flat: number) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${SHADE.tilt}deg) scale(${size}, ${size * flat}) rotate(${turn}deg)`;
-    const full = () => {
-      const [w, h] = [window.innerWidth, window.innerHeight];
-      return { x: w / 2, y: h / 2, size: (Math.hypot(w, h) * 1.42) / shade.offsetWidth };
-    };
-    const start = middle(here);
+    const sizeOf = (s: Stance) => s.h / (UNNI_UNITS * CLIPS.umbrella.unit);
+    shade.style.width = `${Math.ceil(wholeWindow() * CLIPS.umbrella.w)}px`; // as large as it gets, so that it is never enlarged
+    // All but see-through while the clip plays: the browser gets the large drawing ready now, not in the middle of the movement.
+    shade.style.transform = 'none';
+    shade.style.opacity = '0.002';
     shade.style.visibility = 'visible';
-    await shade.animate([
-      { transform: pose(start, 0, 0.42), easing: 'ease-in' },
-      { transform: pose({ ...start, size: start.size * 1.25 }, 40, 0.8), offset: 0.3, easing: 'ease-in' },
-      { transform: pose(full(), 150, 1) },
-    ], { duration: 1250, fill: 'forwards' }).finished;
+    await play('umbrella');
+    // Half a turn in all, slowly to begin and to end with. The drawing looks the same after half a turn, the clip does not quite.
+    const [out, held, home] = [650, 350, 950];
+    const spin = (ms: number) => { const angle = 180 * inOut(clamp(ms / (out + held + home), 0, 1)); turned = angle < 90 ? angle : angle - 180; };
+    await spread(1, out, sizeOf(here), (t) => spin(t * out));
     if (over) return;
     // Nothing of the page can be seen from here until the umbrella draws back.
     root.classList.add('unni-is-covered');
-    figure.style.visibility = shadow.style.visibility = 'hidden';
     spot = 'home';
     const back = countdownTop();
     if (back !== undefined) scrollWindowTo(back, false);
-    root.classList.remove('unni-has-left', 'unni-is-out');
-    await wait(450);
+    root.classList.remove('unni-is-out');
+    for (const start = performance.now(); !over && performance.now() - start < held;) {
+      await new Promise(requestAnimationFrame);
+      spin(out + Math.min(held, performance.now() - start));
+    }
     root.classList.remove('unni-is-covered');
     if (over) return;
-    const home = middle(stanceAt('home'));
-    await shade.animate([
-      { transform: pose(full(), 150, 1), easing: 'ease-out' },
-      { transform: pose({ ...home, size: home.size * 1.25 }, 260, 0.8), offset: 0.75, easing: 'ease-out' },
-      { transform: pose(home, 300, 0.42) },
-    ], { duration: 1250, fill: 'forwards' }).finished;
+    // `unfurl` begins on the picture `umbrella` ended with.
+    await spread(0, home, sizeOf(stanceAt('home')), (t) => spin(out + held + t * home));
+    turned = 0;
+    await new Promise(requestAnimationFrame); // `umbrella` is seen all the way back first, or a slow device would jump here
+    canvas.style.opacity = '1';
     shade.style.visibility = 'hidden';
+    if (over) return;
+    await play('unfurl');
+    root.classList.remove('unni-has-left'); // the countdown's own Unni, in the same pose, before this one goes
   }
 
   /** The page is the visitor's again, whatever he is still doing. */
@@ -954,10 +998,9 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     for (const [name, on] of locks) layer.removeEventListener(name, on as EventListener);
     videos.forEach(close);
     urls.forEach((url) => URL.revokeObjectURL(url));
-    figure.style.visibility = near.style.visibility = shadow.style.visibility = 'hidden';
+    figure.style.visibility = near.style.visibility = shadow.style.visibility = shade.style.visibility = 'hidden';
     stage.append(figure);
     stage.querySelector('.unni-show-ripple')?.remove();
-    shade.style.visibility = 'hidden';
     leaveFilm();
     figure.style.visibility = 'hidden';
     if (guide) panel(guide)?.close();
@@ -1003,13 +1046,11 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     if (!brush) return;
     await load(['out', 'talk', 'idle', 'cheer']);
     await Promise.all((['out', 'talk', 'idle', 'cheer'] as const).map(openClip));
-    const others = load(['amazed', 'swipe-up', 'swipe-up-laughing', 'walk', 'sit', 'stand', 'row']);
+    const others = load(['amazed', 'swipe-up', 'swipe-up-laughing', 'walk', 'sit', 'stand', 'row', 'umbrella', 'unfurl']);
     others.catch(() => undefined);
     near.src = `/${FOLDER}/boat-near.webp`;
     const empty = new Image();
     empty.src = `/${FOLDER}/boat-empty.webp`;
-    const shade = new Image();
-    shade.src = `/${FOLDER}/umbrella.svg`;
     // The film has washed away, and the countdown is in front of the visitor.
     const inView = () => {
       const box = document.querySelector('.countdown-mascot')?.getBoundingClientRect();
@@ -1025,6 +1066,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     trial.currentTime = 0;
     markShowSeen();
     touring = true;
+    started = window.scrollY;
     for (const [name, on] of listeners) window.addEventListener(name, on as EventListener, true);
     for (const [name, on] of locks) layer.addEventListener(name, on as EventListener, { passive: false });
     raf = requestAnimationFrame(tick);
@@ -1107,6 +1149,7 @@ export function UnniShow() {
         <div ref={shadow} className="unni-show-shadow" />
         <div ref={figure} className="unni-show-figure"><canvas ref={canvas} width="2" height="2" /></div>
         <img ref={near} className="unni-show-near" alt="" />
+        <img ref={shade} className="unni-show-shade" src={`/${FOLDER}/umbrella.svg${EDITION}`} width="576" height="576" alt="" />
       </div>
       <p className="visually-hidden" role="status">{bubble && `Unni says: ${bubble.text}`}</p>
       {bubble && (
@@ -1121,7 +1164,6 @@ export function UnniShow() {
         </div>
       )}
       {touring && <button type="button" className="unni-show-skip" onClick={() => show.current?.leave()}>Skip</button>}
-      <img ref={shade} className="unni-show-shade" src={`/${FOLDER}/umbrella.svg`} width="1600" height="1600" alt="" />
     </dialog>
   );
 }

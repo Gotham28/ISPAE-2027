@@ -2,7 +2,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EVENT_2027 } from './conference';
 import { BOAT_STOPS } from './landing';
-import { ACTION, CLIPS, PARTING_LINE, SHOW, WAITING, readingTime, stopAt, type ClipName } from './unniShow';
+import { ACTION, CANOPY, CLIPS, PARTING_LINE, SHOW, WAITING, readingTime, stopAt, type ClipName } from './unniShow';
 
 const FOLDER = 'public/images/mascot/show';
 const lines = [...SHOW.flatMap((beat) => beat.say ?? []), WAITING.say, PARTING_LINE];
@@ -19,9 +19,9 @@ describe("Unni's tour", () => {
     expect(EVENT_2027.mainDates).toMatch(/^15\D17 October/);
   });
 
-  it('asks once, right after he introduces himself', () => {
+  it('asks once, as soon as he is out', () => {
     expect(SHOW[0].clip).toBe('out');
-    expect(SHOW.flatMap((beat, i) => (beat.ask ? [i] : []))).toEqual([2]);
+    expect(SHOW.flatMap((beat, i) => (beat.ask ? [i] : []))).toEqual([1]);
   });
 
   it('gets into the boat once, only sails on, then gets out', () => {
@@ -70,6 +70,14 @@ describe("Unni's tour", () => {
 
   it('ends behind the umbrella', () => {
     expect(SHOW.flatMap((beat, i) => (beat.cover ? [i] : []))).toEqual([SHOW.length - 1]);
+    expect(CANOPY.r).toBeLessThan(CLIPS.umbrella.w / 2);
+    expect(existsSync(`${FOLDER}/umbrella.svg`)).toBe(true);
+    // The two clips are drawn at one place and size, so the open umbrella does not jump between them.
+    expect({ ...CLIPS.unfurl, frames: 0 }).toEqual({ ...CLIPS.umbrella, frames: 0 });
+  });
+
+  it('never plays one clip twice running, except to talk', () => {
+    SHOW.forEach(({ clip }, i) => { if (clip && clip !== 'talk') expect(clip, `beat ${i}`).not.toBe(SHOW[i - 1]?.clip); });
   });
 
   it('gives each of the first five cards a line of its own, in order', () => {

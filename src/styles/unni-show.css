@@ -20,6 +20,7 @@
 :root dialog.unni-show { position: fixed; inset: 0; z-index: 42; display: block; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--foreground); opacity: 1; overflow: clip; pointer-events: none; transition: none; animation: none; outline: none; }
 :root dialog.unni-show[open] { pointer-events: auto; touch-action: none; overscroll-behavior: contain; }
 .unni-show-stage { position: absolute; inset: 0; pointer-events: none; }
+.unni-show-shade { position: absolute; left: 0; top: 0; max-width: none; height: auto; aspect-ratio: 1; visibility: hidden; transform-origin: 0 0; will-change: transform; }
 .unni-show :is(.unni-bubble, .unni-show-skip) { pointer-events: auto; }
 .unni-is-touring body { padding-right: var(--unni-gutter, 0px); }
 .unni-is-touring .unni-launch { margin-right: var(--unni-gutter, 0px); }
@@ -32,7 +33,6 @@
 }
 @keyframes unni-ring { from { box-shadow: 0 0 0 0 #c8862ae6; } to { box-shadow: 0 0 0 18px #c8862a00; } }
 @keyframes unni-ink { from { scale: 0.1; opacity: 1; } 55% { opacity: 0.9; } to { scale: 1; opacity: 0; } }
-.unni-show-shade { position: absolute; left: 0; top: 0; max-width: none; width: 1600px; height: 1600px; visibility: hidden; pointer-events: none; will-change: transform; }
 
 /* His guide and its trip planner make room for him: he stands to their left, and on a phone below them. UnniShow.tsx reckons with these places. */
 .unni-is-touring dialog.trip-dialog { margin: auto max(24px, calc((100vw - 690px) / 2 - 160px)) auto auto; }
