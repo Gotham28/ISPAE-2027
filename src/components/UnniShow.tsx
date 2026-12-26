@@ -521,7 +521,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
       if (open.open) open.close();
     }
     guide = next;
-    if (over || !next) return;
+    if (over || leaving || !next) return;
     if (next === 'trip') window.dispatchEvent(new Event('trip-open'));
     else window.dispatchEvent(new CustomEvent('unni-open', { detail: { guest: true, screen: next } }));
     if (layer.open) lock();
@@ -547,6 +547,34 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     root.classList.remove('unni-is-filmed');
     figure.style.visibility = 'visible';
   }
+  /** One of the guide's options gives under his tap, and a ripple spreads from it. It is over when the option is to be chosen. */
+  async function press(option: HTMLElement) {
+    const face = option.querySelector<HTMLElement>(':scope > input + span') ?? option; // a label is not drawn, its span is
+    // Its list may still be scrolling to it.
+    for (let i = 0, last = NaN; i < 12 && last !== (last = face.getBoundingClientRect().top); i++) await wait(50);
+    const { width, height } = face.getBoundingClientRect();
+    if (over || leaving || !width) return;
+    const { scale, borderRadius } = getComputedStyle(face);
+    const size = Number(scale) || 1; // a lifted card is larger already
+    const down = size * (1 - clamp(12 / width, 0.08, 0.2));
+    // Drawn in his window, so that it can spread past the option and outlast the screen it was on.
+    const ripple = document.createElement('div');
+    ripple.className = 'unni-show-ripple';
+    ripple.append(document.createElement('i'));
+    ripple.addEventListener('animationend', (e) => { if (e.target === ripple) ripple.remove(); });
+    const pressed = face.animate([
+      { scale: size, easing: 'ease-in' }, { scale: down, offset: 0.4, easing: 'ease-out' }, { scale: size * 1.02, offset: 0.8 }, { scale: size },
+    ], { duration: 480 }).finished.catch(() => undefined);
+    await wait(170);
+    if (over || leaving) return;
+    // Pressed in, it still has the same middle.
+    const now = face.getBoundingClientRect();
+    Object.assign(ripple.style, {
+      left: `${now.left + (now.width - width) / 2}px`, top: `${now.top + (now.height - height) / 2}px`, width: `${width}px`, height: `${height}px`, borderRadius,
+    });
+    stage.append(ripple);
+    await pressed;
+  }
   /** One tap after another, spread over the time there is. */
   async function tapThrough({ taps = [], scroll }: Beat, ms: number) {
     const open = guide && panel(guide);
@@ -562,9 +590,15 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
       if (i === taps.length && scroll) body.scrollTo({ top: (body.scrollHeight - body.clientHeight) * scroll, behavior: 'smooth' });
       if (!target) continue;
       const box = (target.parentElement?.matches('label') ? target.parentElement : target);
-      body.scrollTo({ top: body.scrollTop + box.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientHeight * 0.4, behavior: 'smooth' });
+      const top = clamp(body.scrollTop + box.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientHeight * 0.4, 0, body.scrollHeight - body.clientHeight);
+      body.scrollTo({ top, behavior: 'smooth' });
       await wait(350);
-      await box.animate([{ scale: 1 }, { scale: 0.94 }, { scale: 1 }], { duration: 320, easing: 'ease-out' }).finished.catch(() => undefined);
+      // A busy device may stop half way: wait for it, and in the end put the option there.
+      for (let n = 0; n < 16 && Math.abs(body.scrollTop - top) > 2; n++) await wait(50);
+      if (over || leaving) return;
+      if (Math.abs(body.scrollTop - top) > 2) body.scrollTo({ top, behavior: 'instant' });
+      await press(box);
+      await pause(1); // not while he is asking whether to carry on
       if (!over && !leaving) target.click();
     }
   }
@@ -727,6 +761,16 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     if (guide) window.dispatchEvent(new CustomEvent('unni-highlight', { detail: beat.lift ?? null }));
     // On a small phone the card may be further down the scroll, which is only drawn a moment after it opens.
     if (beat.lift) void wait(500).then(() => document.querySelector(`.unni-choices [data-choice="${beat.lift}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    // The card he has lifted is pressed at the end, and opens its screen, as it would for the visitor.
+    if (beat.lift) {
+      const { lift } = beat;
+      jobs.push(pause(Math.max(beat.ms ?? reading, 1100), reading).then(async () => {
+        const card = document.querySelector<HTMLElement>(`.unni-choices [data-choice="${lift}"]`);
+        if (card) await press(card);
+        await pause(330); // the ripple belongs to this screen, not to the next
+        if (!over && !leaving) await show(lift);
+      }));
+    }
     if (beat.taps || beat.scroll) jobs.push(tapThrough(beat, beat.ms ?? reading));
     const began = performance.now();
     if (beat.clip) {
@@ -912,6 +956,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     urls.forEach((url) => URL.revokeObjectURL(url));
     figure.style.visibility = near.style.visibility = shadow.style.visibility = 'hidden';
     stage.append(figure);
+    stage.querySelector('.unni-show-ripple')?.remove();
     shade.style.visibility = 'hidden';
     leaveFilm();
     figure.style.visibility = 'hidden';
@@ -928,6 +973,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     if (!touring || leaving || covering) return;
     leaving = true;
     left = performance.now();
+    stage.querySelector('.unni-show-ripple')?.remove();
     goes();
     const done = glide?.done;
     glide = null;
