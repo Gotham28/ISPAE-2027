@@ -22,8 +22,9 @@ export const EVENT_MESSAGING = {
 
 /** Organising committee members confirmed for ISPAE 2027. */
 export const COMMITTEE_ROLES = [
-  { role: 'Organising Chairperson', name: 'Dr M Vijayakumar', photo: '/images/committee/dr-vijaykumar.jpg' },
-  { role: 'Organising Secretary', name: 'Dr Veena V Nair', photo: '/images/committee/dr-veena.jpg' },
+  { role: 'Organising Chairperson', name: 'M Vijayakumar', photo: '/images/committee/dr-vijaykumar.jpg' },
+  { role: 'Organising Co-Chairperson', name: 'Riyaz', photo: '/images/committee/riyaz.jpg' },
+  { role: 'Organising Secretary', name: 'Veena V Nair', photo: '/images/committee/dr-veena.jpg' },
 ] as { role: string; name: string; photo?: string }[];
 
 /** The sailing route, in order. `at` is the place along the path (0 to 1). The organisers still have to confirm it. */

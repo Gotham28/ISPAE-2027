@@ -97,7 +97,7 @@ export const SHOW: readonly Beat[] = [
 
   { clip: 'swipe-up', go: { section: '.committee' } },
   { clip: 'talk', say: 'Every two years, doctors who care for children with growth, hormone and diabetes conditions meet to learn from each other. This is our 10th meeting.' },
-  { clip: 'talk', say: 'Dr M Vijayakumar and Dr Veena V Nair lead the team preparing it for you.' },
+  { clip: 'talk', say: 'M Vijayakumar, Riyaz and Veena V Nair lead the team preparing it for you.' },
 
   { clip: 'swipe-up-laughing', go: { section: EXPLORE, at: 0.03 } },
   { clip: 'talk', go: { section: EXPLORE, card: 0 }, say: 'Three days of science: academic sessions, real case discussions, and colleagues from across India and abroad.' },

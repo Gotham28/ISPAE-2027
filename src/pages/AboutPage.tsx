@@ -110,7 +110,7 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
       <section className="tana-section" style={{ paddingTop: 0 }}>
         <h2 className="section-h2" style={{ marginBottom: '20px' }}>Messages from the Organising Team</h2>
         <div className="portrait-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}>
-          {COMMITTEE_ROLES.map((member) => {
+          {COMMITTEE_ROLES.filter((member) => MESSAGES[member.role]).map((member) => {
             const paragraphs = MESSAGES[member.role] ?? [];
             return (
               <article key={member.role} style={cardStyle}>

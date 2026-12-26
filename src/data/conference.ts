@@ -186,7 +186,7 @@ export const DOWNLOADS_LIST = [
 ];
 
 export const SECRETARIAT_CONTACT = {
-  secretary: 'Dr Veena V Nair',
+  secretary: 'Veena V Nair',
   address: 'IRIS Hospital, Malayil Centre, Chenthi, Pongummoodu, Thiruvananthapuram, Keralam 695011',
   host2027: {
     heading: '2027 Host Organizations',
