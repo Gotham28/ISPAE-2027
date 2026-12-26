@@ -12,5 +12,8 @@
     { "path": "/api/cron/emails", "schedule": "30 3 * * *" },
     { "path": "/api/cron/emails", "schedule": "30 15 * * *" }
   ],
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "headers": [
+    { "source": "/(assets|images|video|fonts)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
+  ],
+  "rewrites": [{ "source": "/((?!api/|assets/|images/|video/|fonts/).*)", "destination": "/index.html" }]
 }
