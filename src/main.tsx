@@ -13,11 +13,15 @@ import './styles/mascot-swing.css';
 import './styles/kerala-scenes.css';
 import './styles/abstracts.css';
 import App from './App.tsx';
+import { startBackgroundLoad } from './backgroundLoad';
 import { startSmoothScroll } from './smoothScroll';
 
 const report = window.location.pathname.replace(/\/+$/, '') === '/payments-admin';
 const PaymentReport = lazy(() => import('./pages/PaymentReport'));
-if (!report) startSmoothScroll();
+if (!report) {
+  startSmoothScroll();
+  startBackgroundLoad();
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

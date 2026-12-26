@@ -88,6 +88,8 @@ function loadFilm(src: string) {
 export function unniFilmSeen() {
   try { return window.sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
 }
+/** Has the film arrived, failed, or been seen already? Background downloads wait for it. */
+export const filmIsIn = () => filmSettled || unniFilmSeen();
 function markSeen() {
   settleFilm();
   try { window.sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* storage blocked: plays again on the next load */ }
