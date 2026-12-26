@@ -22,8 +22,9 @@
   background: var(--coral);
   border: 1.5px solid #ffd98a;
   border-radius: 6px;
-  font: 600 13px/1.2 var(--font-body, sans-serif);
-  white-space: nowrap;
+  font: 600 12px/1.15 var(--font-body, sans-serif);
+  text-align: center;
+  white-space: normal; /* "Ask" over "Unnikkuttan": the full name is wider than the badge */
 }
 .unni-launch:hover span { background: var(--foreground); }
 .unni-launch:focus-visible { outline: 3px solid var(--ks-gold); outline-offset: 4px; }
@@ -83,7 +84,7 @@ main:has(.unni-guide) .unni-guide { min-height: 44px; }
 .unni-celebrate i { display: none; }
 @media (max-width: 600px) {
   .unni-launch { width: 68px; right: 10px; }
-  .unni-launch span { margin-inline: 0; font-size: 11.5px; }
+  .unni-launch span { margin-inline: 0; font-size: 10px; }
   .unni-launch ~ .plan-launch { right: 88px; min-height: 38px; padding: 8px 12px; font-size: 13px; }
 
 }

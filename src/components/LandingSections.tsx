@@ -36,7 +36,7 @@ export function Countdown({ onNavigate }: { onNavigate: (view: PageView) => void
   return (
     <section className="countdown tana-shell" aria-labelledby="countdown-title">
       <div className="countdown-mascot">
-        <img ref={unni} className="countdown-unni" src={lively ? '/images/mascot/unni-excited-loop.webp' : '/images/mascot/unni-excited-still.webp'} alt="Unni, the official mascot of ISPAE 2027" width="520" height="510" />
+        <img ref={unni} className="countdown-unni" src={lively ? '/images/mascot/unni-excited-loop.webp' : '/images/mascot/unni-excited-still.webp'} alt="Unnikkuttan, the official mascot of ISPAE 2027" width="520" height="510" />
       </div>
       <div className="countdown-body">
         <h2 id="countdown-title">{done ? 'The meeting is under way' : 'Kovalam opens in'}</h2>

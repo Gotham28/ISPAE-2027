@@ -35,7 +35,7 @@ export const SUGGESTIONS: Record<FitId, Suggestion> = {
   },
   venue: { title: 'Venue & Travel', view: 'venue', note: `Maps and directions for ${EVENT_FACTS.venueShort}.` },
   stays: { title: 'Nearby stays', view: 'venue', filter: 'stays', note: 'Places to stay close to the meeting venue.' },
-  trip: { title: 'Plan my Kerala trip', note: 'A day-by-day plan around the meeting.' },
+  trip: { title: 'Plan my Keralam trip', note: 'A day-by-day plan around the meeting.' },
 };
 
 export interface Question {
@@ -67,7 +67,7 @@ export const QUESTIONS: Question[] = [
     options: [
       { label: 'Finding the venue', fit: 'venue' },
       { label: 'A place to stay', fit: 'stays' },
-      { label: 'Time to see Kerala', fit: 'trip' },
+      { label: 'Time to see Keralam', fit: 'trip' },
     ],
   },
 ];

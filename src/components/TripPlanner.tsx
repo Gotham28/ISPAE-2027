@@ -25,7 +25,7 @@ export function TripInvite() {
     </div>
     <div>
       <h2 className="section-h2" id="trip-invite-title">Stay a little longer</h2>
-      <p>Answer four quick questions and get a day-by-day Kerala plan around the meeting. No sign-up needed.</p>
+      <p>Answer four quick questions and get a day-by-day Keralam plan around the meeting. No sign-up needed.</p>
       <button type="button" className="gold-button" onClick={openTrip}>Plan my trip <ArrowRight size={17} /></button>
     </div>
   </section>;
@@ -130,7 +130,7 @@ function Questions({ initial, onDone, onKeep }: { initial: Answers; onDone: (ans
 /** The plan on paper. It sits beside the page, not inside the window, so it can print on its own. */
 function PrintedTrip({ answers, plan }: SavedTrip) {
   return <section className="plan-print trip-print">
-    <h1>My Kerala trip</h1>
+    <h1>My Keralam trip</h1>
     <p>ISPAE 2027 · {travelBase(answers)}</p>
     {tripDays(answers).map((day, i) => {
       const rain = rainPlan(answers, plan, i);
@@ -212,7 +212,7 @@ export function TripPlanner() {
   };
   const share = async (text: string) => {
     if (navigator.share) {
-      try { await navigator.share({ title: 'My Kerala trip', text }); return; }
+      try { await navigator.share({ title: 'My Keralam trip', text }); return; }
       catch (error) { if ((error as DOMException).name === 'AbortError') return; }
     }
     try {
@@ -247,8 +247,8 @@ export function TripPlanner() {
       {open && <Lagoon />}
       <header className="trip-scene" data-plan={!asking || undefined}>
         {open && <div className="trip-view" aria-hidden="true"><RowingUnni /></div>}
-        <h2 id="kerala-trip-title" tabIndex={-1} data-trip-focus="title">{asking ? 'Plan my' : 'My'} <span>Kerala trip</span></h2>
-        <p>{asking ? 'Four quick questions, and I will plan your days in Kerala.' : 'Your days in Kerala, from one stop to the next.'}</p>
+        <h2 id="kerala-trip-title" tabIndex={-1} data-trip-focus="title">{asking ? 'Plan my' : 'My'} <span>Keralam trip</span></h2>
+        <p>{asking ? 'Four quick questions, and I will plan your days in Keralam.' : 'Your days in Keralam, from one stop to the next.'}</p>
       </header>
       <div className="trip-body">
       {/* The window stays mounted while closed; its contents do not. */}

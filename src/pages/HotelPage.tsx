@@ -69,8 +69,8 @@ function FrontScreen({ still }: { still: boolean }) {
       <h1>Udayasamudra</h1>
       <div className="hp-foot">
         <div className="hp-hello">
-          <img src="/images/mascot/mascot-namaste.png" alt="Unni the elephant, joining his palms in a namaste" width="518" height="555" />
-          <p><b lang="ml">സ്വാഗതം</b>I’m Unni. Welcome to Hotel Udayasamudra on Samudra Beach, home to ISPAE 2027.</p>
+          <img src="/images/mascot/mascot-namaste.png" alt="Unnikkuttan the elephant, joining his palms in a namaste" width="518" height="555" />
+          <p><b lang="ml">സ്വാഗതം</b>I’m Unnikkuttan. Welcome to Hotel Udayasamudra on Samudra Beach, home to ISPAE 2027.</p>
         </div>
       </div>
     </section>
@@ -90,7 +90,7 @@ function Arrival() {
       <div className="hp-dusk-wrap" aria-hidden="true">
         <img className={`hp-dusk${seen ? ' hp-on' : ''}`} src="/images/hotel/arrival.webp" alt="" loading="lazy" />
       </div>
-      <img className="hp-bye" src="/images/mascot/mascot-wave.png" alt="Unni waving" width="548" height="553" loading="lazy" />
+      <img className="hp-bye" src="/images/mascot/mascot-wave.png" alt="Unnikkuttan waving" width="548" height="553" loading="lazy" />
       <div>
         <h2 id="hp-arrive-title">Come in from the airport in half an hour</h2>
         <dl>{HOTEL_DISTANCES.map(({ place, distance }) => <div key={place}><dt>{place}</dt><dd>{distance}</dd></div>)}</dl>

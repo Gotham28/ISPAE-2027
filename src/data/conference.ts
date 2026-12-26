@@ -187,7 +187,7 @@ export const DOWNLOADS_LIST = [
 
 export const SECRETARIAT_CONTACT = {
   secretary: 'Dr Veena V Nair',
-  address: 'IRIS Hospital, Malayil Centre, Chenthi, Pongummoodu, Thiruvananthapuram, Kerala 695011',
+  address: 'IRIS Hospital, Malayil Centre, Chenthi, Pongummoodu, Thiruvananthapuram, Keralam 695011',
   host2027: {
     heading: '2027 Host Organizations',
     line1: 'KAPE & IAP TVM (Thiruvananthapuram, Keralam)',

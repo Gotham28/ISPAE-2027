@@ -498,7 +498,7 @@ export function ClosingMark({ onNavigate }: { onNavigate: (view: PageView) => vo
       <svg className="sunset-birds" viewBox="0 0 100 48" aria-hidden="true">
         <path d="M2 29Q12 26 18 35Q21 25 33 22Q24 27 19 39Q11 31 2 29 M48 13Q56 13 60 19Q64 12 73 11Q64 15 60 22Q55 16 48 13 M75 33Q81 33 84 37Q88 31 96 31Q88 33 84 40Q81 36 75 33" />
       </svg>
-      <button type="button" aria-label="Open Unni’s guide" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('unni-open'))}>
+      <button type="button" aria-label="Open Unnikkuttan’s guide" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('unni-open'))}>
         <img className="farewell-unni" src="/images/mascot/mascot-wave.png" loading="lazy" alt="" />
       </button>
       <p className="ks-script">See you in Keralam</p>

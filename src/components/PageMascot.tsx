@@ -12,7 +12,7 @@ export function PageMascot({ pose }: { pose: 'present' | 'namaste' | 'explore' |
   }, [wave]);
   const Accent = { present: BookOpen, namaste: Flower2, explore: Sailboat, search: BookOpen,
     laptop: Send, scroll: BookOpen, doctor: HeartPulse, ticket: Ticket }[pose];
-  return <button type="button" className="unni-guide" aria-label="Say hello to Unni and open the guide" aria-haspopup="dialog"
+  return <button type="button" className="unni-guide" aria-label="Say hello to Unnikkuttan and open the guide" aria-haspopup="dialog"
     onClick={() => { setWave(true); window.dispatchEvent(new Event('unni-open')); }}>
     <img className="page-mascot" src={`/images/mascot/mascot-${wave && !paused ? 'wave' : pose === 'ticket' ? 'scroll' : pose}.png`} alt="" data-pose={pose} />
     {!paused && <Accent className="unni-scene" aria-hidden="true" size={25} />}

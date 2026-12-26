@@ -18,7 +18,7 @@ const SAIL_AT = 0.45; // the view eases out from the hero's framing
 const SHORE_AT = 5; // and, where the screen is narrow, follows him ashore
 
 const LINES = [
-  { from: 1.3, to: 4.9, kicker: 'Meet', title: 'Unni', sub: 'The official mascot\nof ISPAE 2027' },
+  { from: 1.3, to: 4.9, kicker: 'Meet', title: 'Unnikkuttan', sub: 'The official mascot\nof ISPAE 2027' },
   { from: 7, to: 11.2, kicker: 'Welcome to', title: 'ISPAE 2027', sub: `${EVENT_2027.mainDates}\n${EVENT_2027.mainVenue}` },
 ];
 
@@ -267,10 +267,10 @@ export function MascotReveal({ open = true, fromHero = false, onDone }: { open?:
   const showing = open && (started || !fromHero) && leaving !== 'skipped';
   return createPortal(
     <div ref={dialog} className={`ms-scene ${open ? 'is-open' : ''} ${showing ? 'is-showing' : ''} ${leaving === 'washed' ? 'is-washed' : ''} ${isTall() ? 'is-tall' : ''}`}
-      {...(open ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Meet Unni, the official mascot of ISPAE 2027' } : { 'aria-hidden': true })}
+      {...(open ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Meet Unnikkuttan, the official mascot of ISPAE 2027' } : { 'aria-hidden': true })}
       tabIndex={-1} onKeyDown={onKeyDown}>
       <p className="visually-hidden">
-        Meet Unni, the official mascot of ISPAE 2027. He sails to the beach in his boat, jumps ashore and waves. Welcome to
+        Meet Unnikkuttan, the official mascot of ISPAE 2027. He sails to the beach in his boat, jumps ashore and waves. Welcome to
         ISPAE 2027, the 10th Biennial Meeting at {EVENT_2027.mainVenueFull}, {EVENT_2027.mainDates}.
       </p>
       <div ref={view} className="ms-view">

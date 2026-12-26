@@ -43,7 +43,7 @@ export function Halls() {
       <Nettipattam />
       <header>
         <h2 id="hp-halls-title">Where the meeting happens</h2>
-        <img src="/images/mascot/mascot-present.png" alt="Unni pointing at a presentation board" width="678" height="544" loading="lazy" />
+        <img src="/images/mascot/mascot-present.png" alt="Unnikkuttan pointing at a presentation board" width="678" height="544" loading="lazy" />
         <p>{inWords(EVENT_VENUES)} indoor and outdoor event spaces. Choose a hall to switch on its lights. The organisers will announce which sessions go where.</p>
       </header>
       <div className="hp-doors">
