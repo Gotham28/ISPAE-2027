@@ -14,11 +14,13 @@ vi.mock('../components/useFlyIn', () => ({ useFlyIn: () => undefined }));
 vi.mock('../components/MotionToggle', () => ({ useMotionPaused: () => false }));
 
 describe('gate driven public content', () => {
-  it('keeps PET School dates and venue provisional', () => {
+  it('shows PET School dates and venue and keeps eligibility and fees open', () => {
     const page = renderToStaticMarkup(createElement(PetPage));
     expect(page).toContain('Three-day residential programme');
-    expect(page).toContain('Dates, venue, eligibility and fees will be announced once confirmed.');
-    expect(page).not.toMatch(/Poovar|October 2027|at Venue|from Dates/);
+    expect(page).toContain('Eligibility and fees will be announced once confirmed.');
+    expect(page).toContain('12–15 October 2027');
+    expect(page).toContain('Poovar Island Resort, Poovar');
+    expect(page).not.toMatch(/₹|INR/);
   });
 
   it('takes its public state from the canonical gates', () => {
@@ -74,15 +76,16 @@ describe('gate driven public content', () => {
     }
   });
 
-  it('does not state draft eligibility in the FAQ or closed submission page', () => {
+  it('publishes the submission dates while the form stays closed', () => {
     expect(ABSTRACTS_PER_AUTHOR).toBe(2);
     const faq = conference.FAQ_ITEMS.find(item => item.id === 'registration-abstracts')!.answer;
-    expect(landing.ABSTRACT_GUIDELINES.draft).toBe(true);
-    expect(faq).toMatch(/pending Scientific Committee confirmation/);
-    expect(faq).not.toMatch(/anyone can submit|only registered delegates/i);
+    expect(landing.ABSTRACT_GUIDELINES.draft).toBe(false);
+    expect(faq).not.toMatch(/pending|only registered delegates/i);
     const page = renderToStaticMarkup(createElement(AbstractsPage, { onNavigate: () => undefined }));
-    expect(page).toContain('has not confirmed submission dates or eligibility requirements yet');
-    expect(page).not.toContain('You do not need to register to submit');
+    expect(page).toContain('Submissions open on 1 March 2027 and close on 15 August 2027, 11:59 PM (IST).');
+    expect(page).toContain('Authors will be intimated of the decision via email by 31 August 2027.');
+    expect(page).toContain('href="tel:+918281811464"');
+    expect(page).not.toMatch(/Draft guidelines|has not confirmed/);
   });
 
   it('uses consistent non-invented GST language in tariff notes and terms', () => {

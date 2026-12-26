@@ -57,7 +57,8 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
             <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Organising Secretary</h3>
             <span className="meta-subline">{SECRETARIAT_CONTACT.secretary}</span>
             <p style={{ marginTop: '8px', fontSize: '15px', color: 'var(--muted)' }}>
-              {SECRETARIAT_CONTACT.address}
+              {SECRETARIAT_CONTACT.address}<br />
+              Phone: <a href={SECRETARIAT_CONTACT.phoneHref} style={{ textDecoration: 'underline' }}>{SECRETARIAT_CONTACT.phone}</a>
             </p>
           </div>
         </div>

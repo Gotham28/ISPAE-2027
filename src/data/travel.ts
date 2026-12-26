@@ -14,8 +14,8 @@ export const venues = [
   {
     area: 'Poovar',
     name: 'Poovar Island Resort',
-    programme: 'Nearby destination',
-    dates: 'Visitor information',
+    programme: 'PET School',
+    dates: EVENT_2027.petDates,
     image: '/images/trivandrum/poovar.jpg',
     query: 'Poovar Island Resort, Poovar, Kerala, India',
     arrival: 'Confirm the boat pickup point with the resort before setting out.',
@@ -65,6 +65,27 @@ export const outings = [
     url: 'https://www.keralatourism.org/kerala-article/2022/vellayani-thiruvananthapuram/1222',
   },
   ...KERALA_DESTINATIONS,
+  {
+    id: 'kuthira-malika',
+    name: 'Kuthira Malika Palace',
+    image: '/images/trivandrum/kuthira-malika.jpg',
+    category: 'East Fort · Thiruvananthapuram',
+    description: 'Travancore-era palace museum beside the temple.',
+  },
+  {
+    id: 'shanghumukham',
+    name: 'Shanghumukham Beach',
+    image: '/images/trivandrum/shanghumukham.jpg',
+    category: 'City beach · Thiruvananthapuram',
+    description: 'City beach known for its sunsets.',
+  },
+  {
+    id: 'kanyakumari',
+    name: 'Kanyakumari',
+    image: '/images/trivandrum/kanyakumari.jpg',
+    category: 'Tamil Nadu',
+    description: 'The southern tip of mainland India, where three seas meet.',
+  },
 ];
 
 // Use a single, searchable pin for excursions that combine multiple sights.
@@ -77,10 +98,13 @@ export const excursionGroups = [
   ] },
   { name: 'In the city', places: [
     { id: 'padmanabhaswamy', pin: 'Sree Padmanabhaswamy Temple, Thiruvananthapuram' },
+    { id: 'kuthira-malika', pin: 'Kuthira Malika Palace Museum, Thiruvananthapuram' },
     { id: 'napier-museum', pin: 'Napier Museum, Thiruvananthapuram' },
+    { id: 'shanghumukham', pin: 'Shanghumukham Beach, Thiruvananthapuram' },
   ] },
   { name: 'Day trips', places: [
     { id: 'varkala-cliff', pin: 'Varkala Cliff' },
     { id: 'ponmudi-hills', pin: 'Ponmudi Hill Station' },
+    { id: 'kanyakumari', pin: 'Kanyakumari Beach, Tamil Nadu' },
   ] },
 ];

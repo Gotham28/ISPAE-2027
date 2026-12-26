@@ -153,16 +153,8 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
         <p className="hero-edition">10th edition · 2027</p>
         <h1 id="meeting-title">ISPAE <span>Biennial Meeting</span></h1>
         <p className="society">{EVENT_2027.societyFull}</p>
-        {/* Plain text for screen readers; only the decorative dot is hidden from them. */}
-        <p className="hero-tagline">
-          {EVENT_MESSAGING.tagline.map((part, i) => (
-            <Fragment key={part}>
-              {i > 0 && <>{' '}<i aria-hidden="true">·</i>{' '}</>}
-              <span>{part}</span>
-            </Fragment>
-          ))}
-        </p>
-        <p className="hero-theme">{EVENT_MESSAGING.theme.map((part) => <span key={part}>{part} </span>)}</p>
+        <p className="hero-tagline">{EVENT_MESSAGING.tagline.map((part) => <Fragment key={part}><span>{part}</span>{' '}</Fragment>)}</p>
+        <p className="hero-theme">{EVENT_MESSAGING.theme}</p>
         <div className="meeting-facts">
           <span><CalendarDays />{EVENT_2027.mainDates}</span>
           <span><MapPin />{EVENT_2027.mainVenueFull}</span>

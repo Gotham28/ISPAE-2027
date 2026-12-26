@@ -1,5 +1,5 @@
 // "Find my best fit" in Unni's guide: fixed questions, fixed rules, no AI.
-// PET School and workshop dates and fees are unconfirmed, so no wording here may state them (AGENTS.md §5.5).
+// PET School fees and all workshop details are unconfirmed, so no wording here may state them (AGENTS.md §5.5).
 
 import type { PageView } from '../components/Header';
 import { EVENT_FACTS } from '../config/event';
@@ -22,7 +22,7 @@ export const SUGGESTIONS: Record<FitId, Suggestion> = {
   },
   pet: {
     title: 'PET School', view: 'pet',
-    note: `A three-day residential training programme by ISPAE. ${EVENT_2027.petDetails}`,
+    note: `A three-day residential training programme by ISPAE, ${EVENT_FACTS.petDates} at ${EVENT_FACTS.petVenue}. ${EVENT_2027.petDetails}`,
   },
   workshops: { title: 'Workshops', view: 'workshops', note: 'Hands-on learning. Details will be announced shortly.' },
   abstracts: {

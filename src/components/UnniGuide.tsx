@@ -11,7 +11,7 @@ import { useMotionPaused } from './MotionToggle';
 import { BestFit } from './BestFit';
 import { Makers } from './Makers';
 import { SUGGESTIONS } from '../data/bestFit';
-import { EVENT_GATES } from '../config/event';
+import { EVENT_FACTS, EVENT_GATES } from '../config/event';
 import '../styles/unni.css';
 
 const choices = [
@@ -55,7 +55,7 @@ const hints: Record<PageView, string> = {
   abstracts: 'Check the guidelines before preparing your abstract.',
   presenter: 'Enter your own registration details on the form. Keep them out of chat.',
   contact: 'Keep your registration reference handy for your next visit.',
-  pet: 'ISPAE will confirm the PET School dates and venue.',
+  pet: `PET School is on ${EVENT_FACTS.petDates} at ${EVENT_FACTS.petVenue}.`,
   workshops: 'Workshop details will be announced shortly.',
   terms: 'Find the meeting details and registration information here.',
 };

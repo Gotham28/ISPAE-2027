@@ -20,9 +20,11 @@ it('can reach every suggestion', () => {
   expect(new Set(everyAnswer.flatMap(bestFit))).toEqual(new Set(Object.keys(SUGGESTIONS)));
 });
 
-it('states no PET School or workshop date or fee', () => {
+it('states the PET School dates, but no fee and no workshop date', () => {
   for (const id of ['pet', 'workshops'] as const) {
     expect(SUGGESTIONS[id].note).toContain('will be announced');
-    expect(SUGGESTIONS[id].note).not.toMatch(/\d|₹|\bRs\b|INR|October/);
+    expect(SUGGESTIONS[id].note).not.toMatch(/₹|\bRs\b|INR/);
   }
+  expect(SUGGESTIONS.pet.note).toContain('12–15 October 2027 at Poovar Island Resort');
+  expect(SUGGESTIONS.workshops.note).not.toMatch(/\d|October/);
 });

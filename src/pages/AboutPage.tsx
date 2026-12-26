@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react';
 import { PageMascot } from '../components/PageMascot';
-import { DOWNLOADS_LIST, EVENT_2027 } from '../data/conference';
+import { DOWNLOADS_LIST, EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
 import { COMMITTEE_ROLES } from '../data/landing';
 
 interface AboutPageProps {
@@ -10,7 +10,7 @@ interface AboutPageProps {
 const MESSAGES: Record<string, string[]> = {
   'Organising Chairperson': [
     'Dear Colleagues and Friends,',
-    'It is a privilege to welcome you to the 10th ISPAE Biennial Meeting 2027 in Thiruvananthapuram, Keralam, from 15–17 October 2027 at Hotel Udayasamudra, Kovalam. ISPAE will announce the dates and venue for the three-day residential PET School separately.',
+    'It is a privilege to welcome you to the 10th ISPAE Biennial Meeting 2027 in Thiruvananthapuram, Keralam, from 15 to 17 October at Hotel Udayasamudra, Kovalam. We are also pleased to invite you to the three-day residential PET School to be held at Poovar from 12 to 15 October 2027.',
     'Hosted by KAPE and IAP TVM, this meeting brings together clinicians, educators, and researchers around a shared purpose: sharing knowledge and caring for young lives. We look forward to three days of rich scientific exchange, practical learning, and warm Keralam hospitality along the coast of Kovalam.',
   ],
   'Organising Secretary': [
@@ -135,6 +135,7 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
                 </div>
                 <p style={{ marginTop: '14px', fontSize: '14px', fontWeight: 600, color: 'var(--muted)' }}>
                   Warm regards,<br />{member.name}<br />{member.role}, ISPAE 2027
+                  {member.role === 'Organising Secretary' && <><br />Phone: <a href={SECRETARIAT_CONTACT.phoneHref} style={{ textDecoration: 'underline' }}>{SECRETARIAT_CONTACT.phone}</a></>}
                 </p>
               </article>
             );

@@ -31,9 +31,9 @@ export function HomePage({ onNavigate, onOpenPoster, onOpenHotel }: HomePageProp
       <StatsBand />
       <section className="meeting-intro tana-shell" aria-label="Conference dates">
         <div>
-          <p className="eyebrow">Three-day residential training</p>
+          <p className="eyebrow">{EVENT_2027.petDates}</p>
           <h2>PET School</h2>
-          <p>{EVENT_2027.petDetails}</p>
+          <p>Three-day residential training at {EVENT_2027.petVenue}. {EVENT_2027.petDetails}</p>
           <button onClick={() => onNavigate('pet')}>Explore training <ArrowRight size={16} /></button>
         </div>
         <div>

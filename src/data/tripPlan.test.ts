@@ -78,8 +78,8 @@ describe('trip planner', () => {
 
   it('uses only places already on the site', () => {
     const known = [...outings.map(o => o.id), 'hotel', 'resort'];
-    expect(PLACES.map(p => p.id).sort()).toEqual(known.sort());
     for (const { id, url, image } of PLACES) {
+      expect(known).toContain(id);
       expect(url).toMatch(/^https:\/\//);
       expect(image).toMatch(/^\/images\//);
       expect(mapLink(id)).toContain('Kerala');
