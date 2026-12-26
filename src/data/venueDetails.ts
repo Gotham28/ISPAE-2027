@@ -164,9 +164,9 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
       },
       {
         src: '/images/venues/uds-facade-lamp.jpg',
-        alt: 'Curved facade of Uday Samudra Leisure Beach Hotel showing the traditional Kerala oil-lamp mural beside the pool deck',
-        title: 'Poolside wing & Kerala motif',
-        caption: 'Signature terracotta eaves, colonnaded verandahs, and a sculpted Kerala nilavilakku mural rising over the central pool.',
+        alt: 'Curved facade of Uday Samudra Leisure Beach Hotel showing the traditional Keralam oil-lamp mural beside the pool deck',
+        title: 'Poolside wing & Keralam motif',
+        caption: 'Signature terracotta eaves, colonnaded verandahs, and a sculpted Keralam nilavilakku mural rising over the central pool.',
         aspect: 'wide',
         credit: 'UDS Group of Hotels',
       },
@@ -182,7 +182,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
         src: '/images/venues/uds-veranda-dining.jpg',
         alt: 'Open-air garden veranda dining terrace at Uday Samudra looking across bougainvillea and tiled roofs',
         title: 'Garden veranda dining',
-        caption: 'Shaded open-air dining overlooking bougainvillea beds, tropical palms, and traditional sloping Kerala roofs.',
+        caption: 'Shaded open-air dining overlooking bougainvillea beds, tropical palms, and traditional sloping Keralam roofs.',
         aspect: 'wide',
         credit: 'UDS Group of Hotels',
       },
@@ -260,7 +260,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
     ],
     checkInOut: 'Check-in typically from 2:00 PM · Check-out 11:00 AM (confirm with the hotel)',
     dining: [
-      { name: 'Grasshopper', style: 'All-day dining & bar', description: 'Sumptuous buffets, live counters, and regional Kerala & global cuisine.' },
+      { name: 'Grasshopper', style: 'All-day dining & bar', description: 'Sumptuous buffets, live counters, and regional Keralam & global cuisine.' },
       { name: 'Courtyard', style: 'Garden à la carte', description: 'Indian, Continental, grills, and fresh local seafood beside the gardens.' },
       { name: 'Swastha', style: 'Pure vegetarian', description: 'Laid-back coastal dining overlooking the swimming pool and ocean.' },
       { name: 'Reunion', style: 'Gastropub', description: 'Relaxed evening hangout surrounded by lush tropical greenery.' },
@@ -268,7 +268,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
     ],
     wellness: [
       'Three outdoor freshwater swimming pools',
-      'Ayur Ashram for traditional Kerala Ayurveda',
+      'Ayur Ashram for traditional Keralam Ayurveda',
       'Ocean Spa with steam & jacuzzi facilities',
       'Yoga pavilion, fitness centre & games room',
       'Direct beachfront walkway onto Samudra Beach',
@@ -281,7 +281,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
       { place: 'Vizhinjam Harbour & town', distance: '~4.4 km', note: '10–15 min drive' },
       { place: 'Poovar Island Resort', distance: '~18 km', note: '~30 min drive south' },
     ],
-    address: 'G. V. Raja Road, Samudra Beach, Kovalam, Thiruvananthapuram – 695 527, Kerala, India',
+    address: 'G. V. Raja Road, Samudra Beach, Kovalam, Thiruvananthapuram – 695 527, Keralam, India',
     phones: ['+91 471 248 3222', '+91 93872 17501'],
     email: 'crs@udshotels.com',
     officialLinks: [
@@ -306,7 +306,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
     galleryKicker: 'Inside the island resort',
     galleryHeading: 'A glimpse of Poovar Island Resort',
     gallerySubtitle:
-      'Floating cottages, shaded mangrove channels, pitched-roof Kerala pavilions, and the dedicated Ayurveda Village.',
+      'Floating cottages, shaded mangrove channels, pitched-roof Keralam pavilions, and the dedicated Ayurveda Village.',
     overview: [
       'Spread across 25 lush acres where the Neyyar River meets the Arabian Sea, Poovar Island Resort sits on a secluded island. Guests arrive by a scenic ~10-minute boat crossing from the mainland Poovar Boat Jetty.',
       'Traditional red-tiled land cottages and distinctive floating cottages sit alongside the air-conditioned Emerald conference hall, multi-cuisine and floating restaurants, a swim-up pool bar, and the dedicated Poovar Ayurveda Village with its own medicinal herbarium.',
@@ -341,8 +341,17 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
     ],
     photos: [
       {
+        src: '/images/trivandrum/poovar-sunset.jpg',
+        alt: 'Aerial view at sunset of the red-roofed floating cottages of Poovar Island Resort along the Neyyar, with boats heading toward the sea',
+        title: 'Floating cottages at sunset',
+        caption: 'Evening over the Neyyar estuary: the floating cottages line the river where it meets the Arabian Sea.',
+        aspect: 'wide',
+        credit: 'ISPAE 2027 archive',
+        focus: 'center 60%',
+      },
+      {
         src: '/images/venues/poovar-ayurveda-village.jpg',
-        alt: 'Traditional Kerala tiled roofs and circular red-leaf garden framing the Ayurveda Village entrance at Poovar Island Resort',
+        alt: 'Traditional Keralam tiled roofs and circular red-leaf garden framing the Ayurveda Village entrance at Poovar Island Resort',
         title: 'Poovar Ayurveda Village',
         caption: 'Dedicated wellness courtyard surrounded by coconut palms, slate-tiled pavilions, and manicured medicinal gardens.',
         aspect: 'wide',
@@ -360,7 +369,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
       },
       {
         src: '/images/venues/poovar-pool-bar.jpg',
-        alt: 'Turquoise swimming pool with thatched sunken pool bar reflecting Kerala-tiled cottages and tall palms',
+        alt: 'Turquoise swimming pool with thatched sunken pool bar reflecting Keralam-tiled cottages and tall palms',
         title: 'Swimming pool & sunken bar',
         caption: 'Central outdoor pool featuring a swim-up thatched pavilion, loungers, and a dedicated children’s pool.',
         aspect: 'portrait',
@@ -386,7 +395,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
         src: '/images/venues/poovar-dining-buffet.jpg',
         alt: 'Open-sided timber-roofed dining pavilion showcasing a vibrant tropical fruit buffet at Poovar Island Resort',
         title: 'Tropical dining pavilion',
-        caption: 'Airy high-beam dining rooms offering fresh tropical produce, regional Kerala flavours, and buffet spreads.',
+        caption: 'Airy high-beam dining rooms offering fresh tropical produce, regional Keralam flavours, and buffet spreads.',
         aspect: 'portrait',
         credit: 'Poovar Island Resort',
       },
@@ -394,7 +403,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
         src: '/images/venues/poovar-lantern-hall.jpg',
         alt: 'Poovar dining hall illuminated by clustered brass hurricane lanterns under a soaring wooden roof',
         title: 'Lantern-lit dining hall',
-        caption: 'Warm evening dining beneath pitched Kerala timber ceilings and clusters of brass lanterns.',
+        caption: 'Warm evening dining beneath pitched Keralam timber ceilings and clusters of brass lanterns.',
         aspect: 'portrait',
         credit: 'Poovar Island Resort',
       },
@@ -434,13 +443,13 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
       '86 air-conditioned cottages and suites across 25 acres—choose between serene backwater living or garden land cottages.',
     roomCategories: [
       { name: 'Floating & Deluxe Floating Cottages', detail: 'Moored on the estuary with private decks' },
-      { name: 'Superior & Premium Land Cottages', detail: 'Red-tiled Kerala roofs amid palm gardens' },
+      { name: 'Superior & Premium Land Cottages', detail: 'Red-tiled Keralam roofs amid palm gardens' },
       { name: 'Ayurveda Village Cottages & Suites', detail: 'Quiet enclave beside the herbarium & therapy wing' },
       { name: 'Maharaja Suites', detail: 'Spacious signature suites with traditional furnishings' },
     ],
     checkInOut: 'Check-in from 2:00 PM · Check-out 11:00 AM',
     dining: [
-      { name: "Tiffin's Restaurant", style: 'Multi-cuisine & coffee shop', description: 'Indian, Continental, Asian, and regional Kerala buffets and à la carte menus.' },
+      { name: "Tiffin's Restaurant", style: 'Multi-cuisine & coffee shop', description: 'Indian, Continental, Asian, and regional Keralam buffets and à la carte menus.' },
       { name: 'Floating Restaurant', style: 'Backwater dining', description: 'Scenic dining experience out on the calm estuary waters.' },
       { name: 'Ayurveda Restaurant', style: 'Wellness cuisine', description: 'Light, health-conscious meals tailored to Ayurveda Village guests.' },
       { name: 'Kappa Bar & Sunken Bar', style: 'Evening & poolside', description: 'Unwind by the water at the swim-up pool bar or evening lounge.' },
@@ -458,7 +467,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
       { place: 'Hotel Udayasamudra, Kovalam', distance: '~18 km', note: '~30 min drive north' },
       { place: 'Trivandrum International Airport (TRV)', distance: '~30 km', note: '50–60 min drive to jetty' },
     ],
-    address: 'K.P. VII/911, Pozhiyoor, Poovar, Thiruvananthapuram – 695 513, Kerala, India',
+    address: 'K.P. VII/911, Pozhiyoor, Poovar, Thiruvananthapuram – 695 513, Keralam, India',
     phones: ['+91 808 686 1111', '+91 471 221 2068'],
     email: 'reservations@poovarislandresort.com',
     officialLinks: [

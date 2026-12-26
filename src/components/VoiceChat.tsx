@@ -3,7 +3,7 @@ import { Mic, MicOff, PhoneOff, Send } from 'lucide-react';
 
 import { useMotionPaused } from './MotionToggle';
 
-const ON_BREAK = 'Unni is taking a short break. The guide can still help you.';
+const ON_BREAK = 'Unnikkuttan is taking a short break. The guide can still help you.';
 /** Why a connected call failed. The codes match SPENT in api/voice.ts. */
 const callFailure = (error?: { code?: string | null; type?: string | null } | null) =>
   /(spend|usage)_limit_exceeded|credit_balance_exhausted|insufficient_quota/.test(`${error?.code} ${error?.type}`)
@@ -49,7 +49,7 @@ export function VoiceChat() {
     messages.push({ role: 'user', content: question });
     addLine({ id, speaker: 'You', text: question });
     setWaiting(true);
-    setMessage('Unni is typing…');
+    setMessage('Unnikkuttan is typing…');
     setText('');
     try {
       const response = await fetch('/api/voice', {
@@ -64,7 +64,7 @@ export function VoiceChat() {
       }
       const { reply } = await response.json();
       if (typeof reply !== 'string' || !reply.trim()) throw new Error();
-      addLine({ id: id + '-reply', speaker: 'Unni', text: reply });
+      addLine({ id: id + '-reply', speaker: 'Unnikkuttan', text: reply });
       setMessage('Ask a follow-up or start a voice chat.');
     } catch {
       if (!controller.signal.aborted) setMessage('Could not connect. Please try again.');
@@ -122,7 +122,7 @@ export function VoiceChat() {
     if (!paused && window.AudioContext) {
       try { session.meter = new AudioContext(); } catch { /* Audio metering is optional. */ }
     }
-    setMessage('Allow microphone access to talk to Unni.');
+    setMessage('Allow microphone access to talk to Unnikkuttan.');
 
     session.timer = window.setTimeout(() => stop('Connection timed out. Please try again.'), 35000);
     peer.ontrack = e => {
@@ -149,12 +149,12 @@ export function VoiceChat() {
       switch (event.type) {
         case 'input_audio_buffer.speech_started': setActivity('listening'); setMessage('Listening…'); break;
         case 'input_audio_buffer.speech_stopped': setActivity('thinking'); setMessage('Thinking…'); break;
-        case 'output_audio_buffer.started': setActivity('speaking'); setMessage('Unni is speaking'); break;
+        case 'output_audio_buffer.started': setActivity('speaking'); setMessage('Unnikkuttan is speaking'); break;
         case 'output_audio_buffer.stopped':
         case 'output_audio_buffer.cleared': setActivity('listening'); setMessage('Ready for your next question.'); break;
         case 'conversation.item.input_audio_transcription.completed':
         case 'response.output_audio_transcript.done':
-          if (event.transcript) addLine({ id: event.item_id, speaker: event.type.startsWith('response') ? 'Unni' : 'You', text: event.transcript });
+          if (event.transcript) addLine({ id: event.item_id, speaker: event.type.startsWith('response') ? 'Unnikkuttan' : 'You', text: event.transcript });
           break;
         case 'response.done':
           if (event.response?.status === 'failed') stop(callFailure(event.response.status_details?.error));
@@ -188,7 +188,7 @@ export function VoiceChat() {
       const track = mic.getAudioTracks()[0];
       track.onended = () => { if (active()) stop('Microphone disconnected.'); };
       peer.addTrack(track, mic);
-      setMessage('Connecting to Unni…');
+      setMessage('Connecting to Unnikkuttan…');
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
       if (!active()) return;
@@ -212,7 +212,7 @@ export function VoiceChat() {
 
   const reaction = waiting || phase === 'connecting' ? 'thinking'
     : muted && activity === 'listening' ? 'happy' : activity;
-  return <section className="unni-voice" aria-label="Chat with Unni" data-reaction={reaction}>
+  return <section className="unni-voice" aria-label="Chat with Unnikkuttan" data-reaction={reaction}>
     <audio ref={output} autoPlay />
     <div className="voice-log" role="log" ref={log} data-lenis-prevent="">
       <p>Welcome! How may I assist you today?</p>
@@ -255,7 +255,7 @@ export function VoiceChat() {
       addLine({ id: String(Date.now()), speaker: 'You', text });
       setText('');
     }}>
-      <input aria-label="Message Unni" placeholder="Ask Unni anything…" value={text} maxLength={500} onChange={e => setText(e.target.value)} />
+      <input aria-label="Message Unnikkuttan" placeholder="Ask Unnikkuttan anything…" value={text} maxLength={500} onChange={e => setText(e.target.value)} />
       <button type="submit" aria-label="Send message" disabled={waiting || !text.trim()}><Send size={18} /></button>
     </form>}
     </div>

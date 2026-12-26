@@ -18,7 +18,7 @@ const allPurposes = [
   { id: 'meeting', label: 'The meeting', detail: shortDates(EVENT_FACTS.meetingDates) },
   { id: 'pet', label: 'PET', detail: shortDates(EVENT_FACTS.petDates) },
   { id: 'both', label: 'PET and the meeting', detail: `${PET[0]}–${shortDates(EVENT_FACTS.meetingDates).split('–')[1]}` },
-  { id: 'kerala', label: 'Just Kerala', detail: `${shortDates(EVENT_FACTS.meetingDates)}, all free` },
+  { id: 'kerala', label: 'Just Keralam', detail: `${shortDates(EVENT_FACTS.meetingDates)}, all free` },
 ] as const;
 // Only confirmed schedules can be selected or restored from a saved itinerary.
 export const PURPOSES: readonly (typeof allPurposes[number])[] = allPurposes.filter(
@@ -316,7 +316,7 @@ export function planText(answers: Answers, plan: string[][]) {
     ]);
     return [`${dayLabel(day.date)} – ${day.title}`, ...(places.length ? places : [emptyText(day)]), ...(rain ? [`  If it rains: ${rain.text}`] : []), DAY_REMINDER].join('\n');
   });
-  return ['My Kerala trip, ISPAE 2027', ...days, travelBase(answers)].join('\n\n');
+  return ['My Keralam trip, ISPAE 2027', ...days, travelBase(answers)].join('\n\n');
 }
 
 const isOne = <T extends string>(list: readonly { id: T }[], value: unknown): value is T => list.some(item => item.id === value);

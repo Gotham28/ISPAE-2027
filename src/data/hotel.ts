@@ -54,8 +54,8 @@ export interface HotelStop {
 }
 
 export const HOTEL_STOPS: readonly HotelStop[] = [
-  { name: 'Welcome', image: 'welcome', rest: .0158, from: 0, to: .0789, title: 'A Kerala welcome',
-    text: 'Marigolds, oil lamps and folded hands at the entrance to one of the largest beach hotels in Kerala.',
+  { name: 'Welcome', image: 'welcome', rest: .0158, from: 0, to: .0789, title: 'A Keralam welcome',
+    text: 'Marigolds, oil lamps and folded hands at the entrance to one of the largest beach hotels in Keralam.',
     facts: [
       { value: '5', label: 'star hotel', source: HOTEL_SOURCES.location },
       { value: String(EVENT_VENUES), label: 'event venues', source: HOTEL_SOURCES.events },
@@ -106,7 +106,7 @@ export const HOTEL_PLACES = [
     author: 'Athulvis', file: `${commons}Vellayani_Lake_June_29.jpg`, ...bySa },
   { id: 'poovar', name: 'Poovar', focus: '60%', text: 'Palm-lined backwaters, close to where the Neyyar river meets the sea.',
     author: 'Mpcadus', file: `${commons}Reflection_neyyar_01.jpg`, licence: 'CC0', licenceUrl: 'https://creativecommons.org/publicdomain/zero/1.0/' },
-  { id: 'napier', name: 'Napier Museum', focus: '45%', text: 'A red-brick museum from the 1800s with steep Kerala gables, set in city gardens.',
+  { id: 'napier', name: 'Napier Museum', focus: '45%', text: 'A red-brick museum from the 1800s with steep Keralam gables, set in city gardens.',
     author: 'Shagil Muzhappilangad', file: `${commons}Napier_Museum_South_side_15_45_45_372000.jpeg`, ...bySa },
 ] as const;
 

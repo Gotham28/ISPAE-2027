@@ -107,7 +107,7 @@ export const SHOW: readonly Beat[] = [
   { clip: 'amazed', go: { section: EXPLORE, card: 4 }, say: 'Our invited speakers will be announced here. Do come back and see who is joining us.' },
   { clip: 'walk', goes: 'stage', go: { section: EXPLORE, at: 0.94, ms: 3000 } },
 
-  { clip: 'swipe-up', go: { section: ROUTE, at: 0.02 }, say: 'And after the science, my beautiful Kerala!' },
+  { clip: 'swipe-up', go: { section: ROUTE, at: 0.02 }, say: 'And after the science, my beautiful Keralam!' },
   { clip: 'amazed', say: 'Ooh, my boat! Come, there is room for you too.' },
   { clip: 'cheer', goes: 'boat' },
   { clip: 'sit' },

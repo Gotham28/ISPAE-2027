@@ -15,10 +15,10 @@ import { EVENT_GATES } from '../config/event';
 import '../styles/unni.css';
 
 const choices = [
-  { id: 'trip', title: 'Plan my Kerala trip', note: 'A day-by-day plan around the meeting', icon: Palmtree },
+  { id: 'trip', title: 'Plan my Keralam trip', note: 'A day-by-day plan around the meeting', icon: Palmtree },
   { id: 'fit', title: 'Find my best fit', note: 'Three quick taps, and I will suggest', icon: Compass },
   { id: 'makers', title: 'Who made this?', note: 'Meet the team, and my friend Mochi', icon: Heart },
-  { id: 'chat', title: 'Chat with Unni', note: 'Ask me anything about the meeting', icon: MessageCircle },
+  { id: 'chat', title: 'Chat with Unnikkuttan', note: 'Ask me anything about the meeting', icon: MessageCircle },
 ] as const;
 type Choice = typeof choices[number]['id'];
 
@@ -26,7 +26,7 @@ const titles = {
   start: 'Namaskaram!',
   fit: 'Find my best fit',
   makers: 'The team behind this website',
-  chat: 'Chat with Unni',
+  chat: 'Chat with Unnikkuttan',
   links: 'Quick links',
   passport: 'Passport',
 };
@@ -249,10 +249,10 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
     };
   }, [paused]);
   return <>
-    <button ref={launcher} className="unni-launch" type="button" aria-label="Ask Unni, conference guide" aria-haspopup="dialog"
+    <button ref={launcher} className="unni-launch" type="button" aria-label="Ask Unnikkuttan, conference guide" aria-haspopup="dialog"
       onClick={() => window.dispatchEvent(new Event('unni-open'))}>
       <img src="/images/mascot/unni-face.webp" alt="" width="256" height="256" />
-      <span>{saved && !paused ? 'Saved!' : 'Ask Unni'}</span>
+      <span>{saved && !paused ? 'Saved!' : 'Ask Unnikkuttan'}</span>
     </button>
     <dialog ref={panel} onCancel={event => { event.preventDefault(); dismiss(); }}
       onClose={() => {
@@ -275,7 +275,7 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
       <div className="unni-welcome">
         <h2 id="unni-title" ref={title} tabIndex={-1}>{titles[screen]}</h2>
         {screen === 'start' && <p>What can I do for you today?</p>}
-        {screen === 'chat' && <p>I'm Unni, your AI guide to ISPAE 2027.</p>}
+        {screen === 'chat' && <p>I'm Unnikkuttan, your AI guide to ISPAE 2027.</p>}
         {screen === 'links' && <p>{hints[view]}</p>}
       </div>
       {screen === 'start' && <>
@@ -287,7 +287,7 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
             <small>{note}</small>
           </button>)}
         </div>
-        <div className="unni-more" role="group" aria-label="More from Unni">
+        <div className="unni-more" role="group" aria-label="More from Unnikkuttan">
           <button type="button" data-choice="links" onClick={() => show('links')}><Link aria-hidden="true" /> Quick links</button>
           <button type="button" onClick={() => leaveTo(showPlan)}><Bookmark aria-hidden="true" /> My plan</button>
           <button type="button" data-choice="passport" onClick={() => show('passport')}><StampIcon aria-hidden="true" /> Passport · {earned.length}/6</button>

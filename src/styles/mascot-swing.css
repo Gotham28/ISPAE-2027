@@ -99,6 +99,7 @@ html.film-lock { padding-right: var(--film-gutter, 0px); }
 @media (min-aspect-ratio: 4/5) and (max-aspect-ratio: 4/3) {
   .ms-line { width: 19.5em; }
   .ms-line::before, .ms-line::after { content: none; }
+  .ms-title { font-size: 2.85em; } /* "Unnikkuttan" is the widest title and must fit the narrow card */
 }
 /* Phones on their side: only a narrow strip is free beside him. */
 @media (orientation: landscape) and (max-height: 490px) {

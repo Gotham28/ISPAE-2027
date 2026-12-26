@@ -25,10 +25,10 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
             >
               <ConferenceLogo />
             </button>
-            <button type="button" className="footer-guide" aria-label="Ask Unni in the footer"
+            <button type="button" className="footer-guide" aria-label="Ask Unnikkuttan in the footer"
               aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('unni-open'))}>
               <img src="/images/mascot/mascot-namaste.png" loading="lazy" alt="" className="tana-footer-brand-mascot" />
-              <span>Ask Unni</span>
+              <span>Ask Unnikkuttan</span>
             </button>
           </div>
           <p className="tana-footer-blurb">
@@ -109,7 +109,7 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
 
       <img
         src="/images/ispae-2027-poster.jpg" loading="lazy"
-        alt="Unni on a houseboat in the Kerala backwaters at sunset"
+        alt="Unnikkuttan on a houseboat in the Keralam backwaters at sunset"
         className="tana-footer-scenic-img"
       />
     </footer>

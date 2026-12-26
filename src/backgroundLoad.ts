@@ -10,7 +10,7 @@ const HOME = [
     .map(name => `/images/explore/${name}.webp`),
   '/images/mascot/unni-excited-loop.webp', '/images/mascot/unni-boat-sprite.webp',
   '/images/mascot/show/umbrella.svg', '/images/mascot/show/boat-near.webp', '/images/mascot/show/boat-empty.webp',
-  ...(['poovar', 'kovalam', 'padmanabhaswamy', 'napier', 'kanakakunnu', 'ponmudi'] as const)
+  ...(['poovar', 'poovar-sunset', 'kovalam', 'padmanabhaswamy', 'padmanabhaswamy-day', 'napier', 'kanakakunnu', 'ponmudi'] as const)
     .map(name => `/images/trivandrum/${name}.jpg`),
   '/images/hotel-udayasamudra.jpg', '/images/mascot/mascot-wave.png', '/images/mascot/mascot-namaste.png',
   '/images/footer-keralam-backwaters.jpg', '/images/logos/gothos-labs-logo.webp', '/images/ispae-2027-poster.jpg',

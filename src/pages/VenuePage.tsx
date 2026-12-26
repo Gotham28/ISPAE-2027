@@ -18,6 +18,7 @@ import {
   Plane,
   Play,
   Sailboat,
+  TrainFront,
   Flower2,
   UtensilsCrossed,
   Waves,
@@ -28,6 +29,7 @@ import { PageMascot } from '../components/PageMascot';
 import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
 import { HOTEL_PATH } from '../data/hotel';
+import { AIRPORT, DOMESTIC_FLIGHTS, INTERNATIONAL_FLIGHTS, STATION, TRAINS, type FlightRoute } from '../data/arrivals';
 import { excursionGroups, outings, stays, venues } from '../data/travel';
 import { VENUE_DOSSIERS, type VenueDossier, type VenueFact, type VenueKey } from '../data/venueDetails';
 import '../styles/travel.css';
@@ -497,6 +499,60 @@ function VenueMap({ selected, onSelect, onOpenHotel }: { selected: number; onSel
   );
 }
 
+function FlightList({ title, routes }: { title: string; routes: FlightRoute[] }) {
+  return (
+    <div className="arrive-list">
+      <h4>{title}</h4>
+      <ul>
+        {routes.map(route => (
+          <li key={route.city}><b>{route.city}</b><span>{route.airlines.join(', ')}</span></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function GettingHere() {
+  return (
+    <section className="travel-block" data-reveal="arrive" aria-labelledby="arrive-title">
+      <div className="travel-intro">
+        <h2 className="section-h2" id="arrive-title">Getting to Thiruvananthapuram</h2>
+        <p>Direct flights and the main long-distance trains to and from the city. Routes and timings change by
+          season, so please confirm with the airline or IRCTC before you book.</p>
+      </div>
+      <div className="arrive-grid">
+        <article className="arrive-card">
+          <span className="arrive-icon"><Plane size={22} aria-hidden="true" /></span>
+          <h3>By air</h3>
+          <p className="arrive-where">{AIRPORT.name}. {AIRPORT.distance}</p>
+          <FlightList title="Direct flights within India" routes={DOMESTIC_FLIGHTS} />
+          <FlightList title="Direct international flights" routes={INTERNATIONAL_FLIGHTS} />
+        </article>
+        <article className="arrive-card">
+          <span className="arrive-icon"><TrainFront size={22} aria-hidden="true" /></span>
+          <h3>By train</h3>
+          <p className="arrive-where">{STATION.name}. {STATION.distance}</p>
+          <div className="arrive-list">
+            <h4>Main trains to and from the city</h4>
+            <ul>
+              {TRAINS.map(train => (
+                <li key={train.number}>
+                  <b>{train.name}</b>
+                  <span>{train.route}{train.note ? `, ${train.note.toLowerCase()}` : ''}</span>
+                  <small>Train {train.number}</small>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="arrive-note">From Bengaluru, Kolkata and most other cities, the quickest way is a direct
+            flight, or a train to Chennai or Kochi and a connection from there.</p>
+          <a className="arrive-link" href="https://www.irctc.co.in/" target="_blank" rel="noopener noreferrer">Book trains on IRCTC <ArrowUpRight size={16} aria-hidden="true" /></a>
+        </article>
+      </div>
+    </section>
+  );
+}
+
 function NearbyStays() {
   return (
     <section className="travel-block" data-reveal="stays" aria-labelledby="stay-title">
@@ -649,6 +705,7 @@ export function VenuePage({ section, onOpenHotel }: { section?: string; onOpenHo
         </div>
       </section>
       <VenueMap selected={selected} onSelect={setSelected} onOpenHotel={onOpenHotel} />
+      <GettingHere />
       <NearbyStays />
       <Outings />
     </div>

@@ -317,6 +317,11 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(12px, 1.5vw, 18px);
 }
+/* An odd number of wide photos: the first becomes a full-width banner, so the rest still pair up. */
+.venue-wide-duo > .is-wide:first-child:nth-last-child(odd) { grid-column: 1 / -1; aspect-ratio: 21 / 8; }
+@media (max-width: 760px) {
+  .venue-wide-duo > .is-wide:first-child:nth-last-child(odd) { aspect-ratio: 16 / 10; }
+}
 .venue-portrait-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -950,3 +955,49 @@
   .travel-page * { transition: none; }
 }
 .site-motion-paused .travel-page * { transition: none; }
+
+/* Getting to Thiruvananthapuram: flights and trains */
+.arrive-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--travel-gap); }
+.arrive-card {
+  background: linear-gradient(145deg, #fffef8, #fff3d8);
+  border-radius: 18px;
+  padding: clamp(20px, 2.4vw, 36px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.arrive-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--foreground);
+  color: #ffda8a;
+}
+.arrive-card h3 { margin: 0; }
+.arrive-where { margin: 0; color: var(--muted); line-height: 1.6; }
+.arrive-list h4 { margin: 6px 0 10px; font-size: 1rem; color: var(--coral); }
+.arrive-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.arrive-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border, #00000014);
+}
+.arrive-list li b { font-weight: 600; overflow-wrap: break-word; }
+.arrive-list li span { color: var(--muted); }
+.arrive-list li small { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
+.arrive-card .arrive-list li small { grid-column: 2; }
+.arrive-note { margin: 4px 0 0; color: var(--muted); line-height: 1.6; }
+.arrive-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--foreground); margin-top: auto; }
+.arrive-link:focus-visible { outline: 2px solid var(--coral); outline-offset: 3px; }
+@media (max-width: 860px) {
+  .arrive-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .arrive-list li { grid-template-columns: minmax(0, 1fr); }
+  .arrive-card .arrive-list li small { grid-column: 1; }
+}

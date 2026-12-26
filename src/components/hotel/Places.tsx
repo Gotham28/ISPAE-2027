@@ -117,7 +117,7 @@ export function Places({ still }: { still: boolean }) {
         </picture>
       ))}
       <img className="hp-ring" src="/images/hotel/places/flower-ring.svg" alt="" />
-      <img className="hp-guide" src="/images/mascot/mascot-explore.png" alt="Unni out exploring" width="593" height="549" loading="lazy" />
+      <img className="hp-guide" src="/images/mascot/mascot-explore.png" alt="Unnikkuttan out exploring" width="593" height="549" loading="lazy" />
       <div className="hp-where" ref={words}>
         <h3 className={place.name.length > 16 ? 'hp-long' : undefined}>{place.name}</h3>
         <p>{place.text}</p>

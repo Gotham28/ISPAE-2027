@@ -30,7 +30,7 @@ export const COMMITTEE_ROLES = [
 export const BOAT_STOPS = [
   {
     id: 'poovar', name: 'Poovar Island Resort', note: 'Backwater resort', distance: `${UDS_LANDMARK_DISTANCES.poovar} from UDS`, at: 0,
-    about: 'Where the Neyyar river meets the sea.', image: '/images/trivandrum/poovar.jpg',
+    about: 'Where the Neyyar river meets the sea.', image: '/images/trivandrum/poovar-sunset.jpg', focus: '50% 62%',
   },
   {
     id: 'vizhinjam', name: 'Vizhinjam Lighthouse', note: 'Sightseeing', distance: `${UDS_LANDMARK_DISTANCES.vizhinjam} from UDS`, at: 0.2,
@@ -38,7 +38,7 @@ export const BOAT_STOPS = [
   },
   {
     id: 'padmanabhaswamy', name: 'Sree Padmanabhaswamy Temple', note: 'Sightseeing', distance: `${UDS_LANDMARK_DISTANCES.temple} from UDS`, at: 0.4,
-    about: 'The city’s landmark temple, in Dravidian style, at the heart of the old fort.', image: '/images/trivandrum/padmanabhaswamy.jpg', focus: '35%',
+    about: 'The city’s landmark temple, in Dravidian style, at the heart of the old fort.', image: '/images/trivandrum/padmanabhaswamy-day.jpg', focus: '50% 38%',
   },
   {
     id: 'napier', name: 'Napier Museum', note: 'Sightseeing', distance: `${UDS_LANDMARK_DISTANCES.napier} from UDS`, at: 0.6,
@@ -57,16 +57,17 @@ export const BOAT_STOPS = [
 
 export const WELCOME_2027 = {
   draft: !EVENT_GATES.welcomePublished,
-  heading: 'Welcome to ISPAE 2027, Kerala!',
+  heading: 'Welcome to ISPAE 2027, Keralam!',
   theme: 'Growing Stronger, Soaring Higher',
   paragraphs: [
-    'On behalf of the Organizing Committee, we are delighted to invite you to the 10th Biennial Meeting of the Indian Society for Pediatric and Adolescent Endocrinology, taking place in Kerala in October 2027.',
-    'Guided by our theme, Growing Stronger, Soaring Higher, and alongside our mascot, Unnikkuttan, we look forward to welcoming you to God\u2019s Own Country for an inspiring blend of cutting-edge pediatric endocrinology, meaningful collaborations, and warm Kerala hospitality. Our committee is busy crafting a comprehensive scientific agenda designed for clinicians, researchers, and global experts alike.',
+    'Dear Colleagues and Friends,',
+    'On behalf of the Organizing Committee, we are delighted to invite you to the 10th Biennial Meeting of the Indian Society for Pediatric and Adolescent Endocrinology, taking place in Keralam in October 2027.',
+    'Guided by our theme, Growing Stronger, Soaring Higher, and alongside our mascot, Unnikkuttan, we look forward to welcoming you to God\u2019s Own Country for an inspiring blend of cutting-edge pediatric endocrinology, meaningful collaborations, and warm Keralam hospitality. Our committee is busy crafting a comprehensive scientific agenda designed for clinicians, researchers, and global experts alike.',
     'Mark your calendars and stay tuned for the full program schedule. Meet you in October.',
     'Warm regards,',
   ],
   signOff: 'The Organizing Committee',
-  signature: 'ISPAE 2027, Kerala',
+  signature: 'ISPAE 2027, Keralam',
   /** Fill with real names and roles once confirmed; an empty list shows no signatories. */
   signatories: [] as { name: string; role: string; image?: string }[],
 };
@@ -93,10 +94,10 @@ export const ABOUT_CITY = {
   intro:
     'Thiruvananthapuram, often called Trivandrum, is the capital of Keralam and the meeting’s home city. It is a city of temples, palaces and museums, a short drive from the beaches of Kovalam and the backwaters of Poovar.',
   places: [
-    { name: 'Sree Padmanabhaswamy Temple', note: 'The city’s landmark temple, in Dravidian style, at the heart of the old fort.', image: '/images/trivandrum/padmanabhaswamy.jpg' },
+    { name: 'Sree Padmanabhaswamy Temple', note: 'The city’s landmark temple, in Dravidian style, at the heart of the old fort.', image: '/images/trivandrum/padmanabhaswamy-day.jpg' },
     { name: 'Napier Museum', note: 'A 19th-century museum of art and natural history in landscaped grounds.', image: '/images/trivandrum/napier.jpg' },
     { name: 'Kovalam', note: 'Crescent beaches and the lighthouse, beside the meeting venue.', image: '/images/trivandrum/kovalam.jpg' },
-    { name: 'Poovar', note: 'Where the Neyyar river meets the sea.', image: '/images/trivandrum/poovar.jpg' },
+    { name: 'Poovar', note: 'Where the Neyyar river meets the sea.', image: '/images/trivandrum/poovar-sunset.jpg' },
   ],
   culture: [
     { label: 'Kathakali', text: 'Classical dance-drama with elaborate make-up and costume, performed through gesture and expression.' },

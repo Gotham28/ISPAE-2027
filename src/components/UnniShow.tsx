@@ -1144,17 +1144,17 @@ export function UnniShow() {
 
   if (still || !staged) return null;
   return (
-    <dialog ref={layer} className="unni-show" aria-label="Unni's tour of the website" tabIndex={-1} data-lenis-prevent="">
+    <dialog ref={layer} className="unni-show" aria-label="Unnikkuttan's tour of the website" tabIndex={-1} data-lenis-prevent="">
       <div className="unni-show-stage" aria-hidden="true">
         <div ref={shadow} className="unni-show-shadow" />
         <div ref={figure} className="unni-show-figure"><canvas ref={canvas} width="2" height="2" /></div>
         <img ref={near} className="unni-show-near" alt="" />
         <img ref={shade} className="unni-show-shade" src={`/${FOLDER}/umbrella.svg${EDITION}`} width="576" height="576" alt="" />
       </div>
-      <p className="visually-hidden" role="status">{bubble && `Unni says: ${bubble.text}`}</p>
+      <p className="visually-hidden" role="status">{bubble && `Unnikkuttan says: ${bubble.text}`}</p>
       {bubble && (
-        <div ref={bubbleBox} className="unni-bubble" role="group" aria-label="Unni, your guide">
-          <b aria-hidden="true">Unni</b>
+        <div ref={bubbleBox} className="unni-bubble" role="group" aria-label="Unnikkuttan, your guide">
+          <b aria-hidden="true">Unnikkuttan</b>
           <p key={bubble.text}>{bubble.text}</p>
           {bubble.answers && (
             <div className="unni-bubble-answers">
