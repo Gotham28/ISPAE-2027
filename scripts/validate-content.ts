@@ -162,10 +162,10 @@ function validateHtml(html: string) {
   const ranges = description.match(explicitDate) ?? [];
   if ((title.match(/\b20\d{2}\b/g) ?? []).join() !== year
     || titleDates.some(value => value !== EVENT_FACTS.meetingDates)
-    || /\bPoovar\b/i.test(title + ' ' + description)
+    || /\bPoovar\b/i.test((title + ' ' + description).replace(EVENT_FACTS.petVenue, ''))
     || (description.match(/\b20\d{2}\b/g) ?? []).some(value => value !== year)
-    || ranges.join() !== EVENT_FACTS.meetingDates) {
-    issues.push('index.html: use only the confirmed meeting dates and venue');
+    || ranges.join() !== [EVENT_FACTS.meetingDates, EVENT_FACTS.petDates].join()) {
+    issues.push('index.html: use only the confirmed meeting and PET School dates and venues');
   }
   for (const [, attribute, value] of html.matchAll(/\b(href|src)=["']([^"']+)["']/gi)) {
     recordLink(value, 'index.html', attribute.toLowerCase() === 'href');

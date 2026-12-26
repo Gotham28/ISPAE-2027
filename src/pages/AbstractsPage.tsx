@@ -188,6 +188,7 @@ function AbstractGuidelines({ onSubmit, open, onNavigate }: { onSubmit: () => vo
           <address className="abs-secretary">
             <strong>Organising Secretary · {SECRETARIAT_CONTACT.secretary}</strong>
             {SECRETARIAT_CONTACT.address}
+            <a className="abs-withdraw" href={SECRETARIAT_CONTACT.phoneHref}>{SECRETARIAT_CONTACT.phone}</a>
             <button type="button" className="abs-withdraw" onClick={() => onNavigate('contact')}>Conference contact details</button>
           </address>
         </section>
@@ -218,7 +219,7 @@ function AbstractGuidelines({ onSubmit, open, onNavigate }: { onSubmit: () => vo
             </a>
             <a className="abs-ghost" href="/ISPAE-2027-E-Poster.pptx" download><Download size={17} aria-hidden="true" />Sample Poster Template<span className="visually-hidden">PowerPoint</span></a>
           </div>
-          <p id="submission-note">{open ? 'Save your tracking code after submitting to check your status.' : abstractPortalOpen() ? 'New submissions are currently closed.' : 'Submissions are closed. You can still download a draft to your device.'}</p>
+          <p id="submission-note">{open ? 'Save your tracking code after submitting to check your status.' : abstractPortalOpen() ? 'New submissions are currently closed.' : `Submissions open on ${g.opens}. You can already download a draft to your device.`}</p>
         </section>
       </div>
     </div>
@@ -602,9 +603,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           <div className="subpage-hero-grid">
             <PageMascot pose="laptop" />
             <h1>Abstract Guidelines</h1>
-            <p role="status">{ABSTRACT_GUIDELINES.draft
-              ? 'Submissions are currently closed. The Scientific Committee has not confirmed submission dates or eligibility requirements yet.'
-              : `Submissions are currently closed. The submission period runs from ${ABSTRACT_GUIDELINES.opens} to ${ABSTRACT_GUIDELINES.deadline}. You do not need to register to submit. The presenter of an accepted abstract must be registered and paid by ${ABSTRACT_GUIDELINES.presenterRegistration}.`}</p>
+            <p role="status">Submissions open on {ABSTRACT_GUIDELINES.opens} and close on {ABSTRACT_GUIDELINES.deadline}.</p>
             <button type="button" className="btn-outline" style={{ marginTop: 18 }}
               onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: smooth() })}>
               View abstract categories <ArrowDown size={16} />
@@ -614,9 +613,6 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
             <img src="/images/generated/spotlight-3.jpg" alt="Clinicians reviewing research findings" />
           </div>
         </section>
-        {ABSTRACT_GUIDELINES.draft && <p className="abs-draft tana-shell" role="note">
-          Draft guidelines for planning only. The Scientific Committee will confirm the requirements before submissions open.
-        </p>}
         <AbstractGuidelines open={false} onSubmit={() => toPortal('Submit abstract')} onNavigate={onNavigate} />
         <section ref={portal} tabIndex={-1} id="abstract-portal" className="abstract-portal tana-shell" aria-label="Abstract draft">
           <SubmissionForm available={false} onSaved={saved} />
@@ -670,10 +666,6 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           <dd>Oral and e-poster<small>During the meeting</small></dd>
         </div>
       </dl>
-
-      {g.draft && (
-        <p className="abs-draft tana-shell" role="note">These guidelines are a draft and will be confirmed by the Scientific Committee.</p>
-      )}
 
       <AbstractGuidelines open={!!service?.submissions} onSubmit={() => toPortal('Submit abstract')} onNavigate={onNavigate} />
 

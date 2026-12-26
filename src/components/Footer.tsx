@@ -86,7 +86,8 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
               <address style={{ fontStyle: 'normal' }}>
                 <strong>Organising Secretary</strong><br />
                 {SECRETARIAT_CONTACT.secretary}<br />
-                {SECRETARIAT_CONTACT.address}
+                {SECRETARIAT_CONTACT.address}<br />
+                <a href={SECRETARIAT_CONTACT.phoneHref} style={{ textDecoration: 'underline' }}>{SECRETARIAT_CONTACT.phone}</a>
               </address>
             </li>
           </ul>

@@ -14,16 +14,16 @@ export const MEETING_START_ISO: string = EVENT_FACTS.meetingStartIso;
  */
 export const REGISTER_CTA_LABEL: string = EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates';
 
-/** Tagline and the line under it: developer's wording, 2026-12-23. */
+/** Tagline and the smaller line under it, from the client. The tagline may wrap only between its parts. */
 export const EVENT_MESSAGING = {
-  tagline: ['Nurturing Growth', 'Transforming Futures'],
-  theme: ['Advancing Paediatric Endocrine Care', 'Growing Stronger, Soaring Higher'],
+  tagline: ['Growing Stronger,', 'Soaring Higher,', 'Transforming Future'],
+  theme: 'Advancing Pediatric Endocrine Care',
 };
 
 /** Organising committee members confirmed for ISPAE 2027. */
 export const COMMITTEE_ROLES = [
   { role: 'Organising Chairperson', name: 'M Vijayakumar', photo: '/images/committee/dr-vijaykumar.jpg' },
-  { role: 'Organising Co-Chairperson', name: 'Riyaz', photo: '/images/committee/riyaz.jpg' },
+  { role: 'Organising Co-Chairperson', name: 'Riaz I', photo: '/images/committee/riyaz.jpg' },
   { role: 'Organising Secretary', name: 'Veena V Nair', photo: '/images/committee/dr-veena.jpg' },
 ] as { role: string; name: string; photo?: string }[];
 
@@ -157,7 +157,7 @@ export const ABSTRACT_GUIDELINES = {
   formatNote: 'The Scientific Committee decides the final format for every accepted abstract.',
   deadlineAndRegistration: [
     'Abstracts must be written in English and submitted through this website. Abstracts sent by email or any other channel are not accepted.',
-    `${ABSTRACT_OPENS_ISO ? `Submissions open on ${ABSTRACT_DATES.opens}` : 'Submissions have no opening restriction'} and ${ABSTRACT_DEADLINE_ISO ? `close on ${ABSTRACT_DATES.closes}` : 'have no deadline'}. Authors will be told the decision by ${ABSTRACT_DATES.decisions}.`,
+    `${ABSTRACT_OPENS_ISO ? `Submissions open on ${ABSTRACT_DATES.opens}` : 'Submissions have no opening restriction'} and ${ABSTRACT_DEADLINE_ISO ? `close on ${ABSTRACT_DATES.closes}` : 'have no deadline'}. Authors will be intimated of the decision via email by ${ABSTRACT_DATES.decisions}.`,
     'Anyone can submit. You do not need to register for the meeting first. Each author can submit up to two abstracts, counted by email address.',
     `If an abstract is accepted, its presenter must be registered and paid by ${ABSTRACT_DATES.presenter}. The presenter can be you or a co-author. Confirm the presenter under Check status, with the reference and email of that registration.`,
     'After submitting, save your private tracking code. Use it to check decisions and reviewer feedback.',

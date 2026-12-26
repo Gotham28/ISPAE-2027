@@ -5,7 +5,7 @@ import { EVENT_FACTS, EVENT_GATES } from '../config/event.js';
 export const withoutYear = (dates: string) => dates.replace(/ \d{4}$/, '');
 /** "15–17 October 2027" → "15–17 Oct 2027" */
 export const abbreviated = (dates: string) => dates.replace('October', 'Oct');
-// Only the meeting dates are confirmed.
+// The main meeting only. PET School has its own dates and venue in EVENT_FACTS.
 const WHOLE_EVENT_DATES = EVENT_FACTS.meetingDates;
 
 export interface FaqItem {
@@ -36,7 +36,9 @@ export const EVENT_2027 = {
   hosts: `Hosted by ${EVENT_FACTS.hosts}`,
   petTitle: 'PET programme',
   petSubtitle: 'Pediatric Endocrinology Training programme',
-  petDetails: 'Dates, venue, eligibility and fees will be announced once confirmed.',
+  petDates: EVENT_FACTS.petDates,
+  petVenue: EVENT_FACTS.petVenue,
+  petDetails: 'Eligibility and fees will be announced once confirmed.',
   societyFull: 'Indian Society for Pediatric and Adolescent Endocrinology (ISPAE)',
   posterPath: '/images/ispae-2027-poster.jpg',
   registrationStatus:
@@ -63,7 +65,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'pet-poovar',
     question: 'What is the PET programme and where does it take place?',
     answer:
-      'The brochure lists a three-day residential PET School organised by ISPAE. Dates, venue, eligibility and fees will be shared when confirmed.',
+      `The PET School is a three-day residential programme organised by ISPAE. It will be held on ${EVENT_FACTS.petDates} at ${EVENT_FACTS.petVenue}. Eligibility and fees will be announced once confirmed.`,
   },
   {
     id: 'programme-faculty',
@@ -132,7 +134,7 @@ export const KERALA_DESTINATIONS: KeralaDestination[] = [
   },
   {
     id: 'napier-museum',
-    name: 'Napier Museum & Kuthira Malika Palace',
+    name: 'Napier Museum and Zoo',
     distance: '16 km north · Thiruvananthapuram',
     distanceFromHotel: '16 km north · ~30 min drive from Hotel Udayasamudra',
     category: 'Culture & Art',
@@ -187,6 +189,8 @@ export const DOWNLOADS_LIST = [
 
 export const SECRETARIAT_CONTACT = {
   secretary: 'Veena V Nair',
+  phone: '+91 82818 11464',
+  phoneHref: 'tel:+918281811464',
   address: 'IRIS Hospital, Malayil Centre, Chenthi, Pongummoodu, Thiruvananthapuram, Keralam 695011',
   host2027: {
     heading: '2027 Host Organizations',

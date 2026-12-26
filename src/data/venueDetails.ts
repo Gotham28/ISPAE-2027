@@ -297,7 +297,7 @@ export const VENUE_DOSSIERS: Record<VenueKey, VenueDossier> = {
     area: 'Poovar',
     name: 'Poovar Island Resort',
     shortName: 'Poovar Island Resort',
-    programme: 'Nearby destination',
+    programme: 'PET School',
     badge: '25-Acre Estuary Island Resort',
     tagline: 'A quiet backwater island framed by the Neyyar River, mangroves, and golden sandbar.',
     cardImage: '/images/venues/poovar-ayurveda-village.jpg',

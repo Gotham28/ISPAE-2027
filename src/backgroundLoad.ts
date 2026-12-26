@@ -25,7 +25,7 @@ const VENUE = [
     'uds-vizhinjam-hall', 'uds-lighthouse-hall', 'uds-bay-hall',
     'poovar-ayurveda-village', 'poovar-floating-cottages', 'poovar-floating-view', 'poovar-land-cottage',
     'poovar-lantern-hall', 'poovar-pool-bar', 'poovar-dining-buffet'] as const).map(name => `/images/venues/${name}.jpg`),
-  ...(['samudra-beach', 'varkala', 'vellayani-lake'] as const).map(name => `/images/trivandrum/${name}.jpg`),
+  ...(['samudra-beach', 'varkala', 'vellayani-lake', 'kuthira-malika', 'shanghumukham', 'kanyakumari'] as const).map(name => `/images/trivandrum/${name}.jpg`),
 ];
 
 const TOUR = ['welcome', 'beachfront', 'room', 'pool', 'restaurant', 'sunset', 'veranda'] as const;

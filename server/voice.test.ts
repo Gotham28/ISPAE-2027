@@ -74,7 +74,7 @@ it.each([
   expect(instructions).toContain('without Markdown');
 });
 
-it('keeps unpublished eligibility and PET dates provisional and distinguishes meeting venue from hosts', async () => {
+it('keeps unpublished eligibility provisional, states the PET dates and distinguishes meeting venue from hosts', async () => {
   Object.assign(EVENT_GATES, { abstractGuidelinesPublished: false });
   vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
   const send = vi.fn().mockResolvedValue(new Response('{"output":[]}'));
@@ -84,7 +84,7 @@ it('keeps unpublished eligibility and PET dates provisional and distinguishes me
   expect(instructions).toContain('dates and requirements await approval');
   expect(instructions).toContain('pending Scientific Committee approval');
   expect(instructions).not.toContain('Only paid delegates may submit');
-  expect(instructions).toContain('dates are provisional');
+  expect(instructions).toContain('12–15 October 2027 at Poovar Island Resort, Poovar');
   expect(instructions).toContain('Venue: Hotel Udayasamudra, Kovalam, Thiruvananthapuram, Keralam, India');
   expect(instructions).toContain('Hosts: KAPE & IAP TVM');
   expect(instructions).toContain('hosts are not the venue');
@@ -137,7 +137,7 @@ it.each([
     expect(instructions).toContain('pending Scientific Committee approval');
     expect(instructions).not.toContain('Anyone may submit');
   }
-  expect(instructions).toContain('dates are provisional');
+  expect(instructions).toContain('12–15 October 2027 at Poovar Island Resort, Poovar');
   expect(instructions).toContain('hosts are not the venue');
 });
 

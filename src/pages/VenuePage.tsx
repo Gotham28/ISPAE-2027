@@ -37,6 +37,9 @@ import '../styles/travel.css';
 const directions = (place: string) =>
   `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
 
+/** Every outing is in Kerala, except the day trip across the state border. */
+const outingDirections = (pin: string) => directions(pin.endsWith('Tamil Nadu') ? pin : pin + ', Kerala');
+
 const films: Record<string, string> = {
   'poovar.jpg': '/video/travel-poovar.mp4',
   'hotel-udayasamudra.jpg': '/video/travel-hotel-udayasamudra.mp4',
@@ -624,7 +627,7 @@ function Postcards({ initial, close }: { initial: number; close: () => void }) {
       </div>
       <div className="travel-actions">
         <SaveButton id={place.id} />
-        <a href={directions(place.pin + ', Kerala')} target="_blank" rel="noopener noreferrer">Directions <Navigation size={16} /></a>
+        <a href={outingDirections(place.pin)} target="_blank" rel="noopener noreferrer">Directions <Navigation size={16} /></a>
         {'url' in place && <a href={place.url} target="_blank" rel="noopener noreferrer">Kerala Tourism <ArrowUpRight size={16} /></a>}
       </div>
     </div>
@@ -661,7 +664,7 @@ function Outings() {
                 <p>{place.description}</p>
                 <div className="travel-actions">
                   <SaveButton id={place.id} />
-                  <a href={directions(pin + ', Kerala')} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${pin}`}>Directions <Navigation size={15} aria-hidden="true" /></a>
+                  <a href={outingDirections(pin)} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${pin}`}>Directions <Navigation size={15} aria-hidden="true" /></a>
                   {'url' in place && <a href={place.url} target="_blank" rel="noopener noreferrer">Kerala Tourism <ArrowUpRight size={16} aria-hidden="true" /></a>}
                 </div>
               </div>
@@ -677,6 +680,9 @@ function Outings() {
         <p><a href="https://commons.wikimedia.org/wiki/File:Kovalam_Samodra_Beach.JPG">Samudra Beach</a> by P.K.Niyogi, public domain.</p>
         <p><a href="https://commons.wikimedia.org/wiki/File:Vellayani_Lake.JPG">Vellayani Lake</a> by Sugeesh, Malayalam Wikipedia, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</p>
         <p><a href="https://commons.wikimedia.org/wiki/File:Kanakakkunnu-palace-trivandrum.jpg">Kanakakunnu Palace</a> by Jkurkure, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+        <p><a href="https://commons.wikimedia.org/wiki/File:Kuthira_malika.JPG">Kuthira Malika Palace</a> by Kiran Gopi, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>, resized.</p>
+        <p><a href="https://commons.wikimedia.org/wiki/File:Shankumugam_Beach_(2746578126).jpg">Shanghumukham Beach</a> by Thejas Panarkandy, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, resized.</p>
+        <p><a href="https://commons.wikimedia.org/wiki/File:Kanyakumari_rock_memorial.jpg">Kanyakumari</a> by Abhignya simhachalam, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, resized.</p>
       </details>
     </section>
   );
@@ -700,7 +706,7 @@ export function VenuePage({ section, onOpenHotel }: { section?: string; onOpenHo
           <PageMascot pose="explore" />
           <div>
             <h1>Venues, Stay &amp; Travel</h1>
-            <p>Join us for the <strong>10th Biennial Meeting in Kovalam</strong> on {EVENT_2027.mainDates}. The PET School dates and venue will be announced separately.</p>
+            <p>Join us for the <strong>10th Biennial Meeting in Kovalam</strong> on {EVENT_2027.mainDates}. The PET School will be held on {EVENT_2027.petDates} at {EVENT_2027.petVenue}.</p>
           </div>
         </div>
       </section>

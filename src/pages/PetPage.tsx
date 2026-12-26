@@ -14,6 +14,10 @@ export function PetPage() {
             </div>
           </div>
           <div>
+            <p style={{ fontSize: '20px', color: 'var(--foreground)' }}>
+              <strong>{EVENT_2027.petDates}</strong><br />
+              {EVENT_2027.petVenue}
+            </p>
             <p>
               ISPAE organises this training programme. {EVENT_2027.petDetails}
             </p>

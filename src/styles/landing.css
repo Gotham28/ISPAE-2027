@@ -50,15 +50,12 @@
 
 /* ---------- Hero tagline and theme (same type family and shadows as the other hero lines) ---------- */
 .hero-tagline { margin-top: 14px; font: 600 clamp(21px, 2.1vw, 33px)/1.2 var(--font-display); letter-spacing: 0.02em; }
-.hero-tagline span { display: inline-block; }
-.hero-theme span { display: block; }
+/* The tagline stays on one line on desktop and wraps only after a comma on phones. */
+.hero-tagline span { white-space: nowrap; }
 .hero-theme { margin-top: 10px; max-width: 60ch; font-size: clamp(15px, 1.25vw, 19px); font-weight: 500; letter-spacing: 0.03em; line-height: 1.5; }
 .hero-theme::before { display: block; width: 42px; height: 2px; margin-bottom: 8px; background: var(--hero-gold); content: ''; }
-.hero-tagline i { font-style: normal; color: var(--hero-gold); }
 @media (max-width: 720px) {
   .hero-tagline { font-size: clamp(17px, 5.6vw, 24px); }
-  .hero-tagline i { display: none; }
-  .hero-tagline span { display: block; }
   .beach-hero h1 { max-width: none; font-size: clamp(38px, 10.2vw, 58px); }
   .beach-hero h1 span { display: block; }
 }
