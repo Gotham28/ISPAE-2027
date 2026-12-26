@@ -8,7 +8,7 @@ import '../styles/unni-show.css';
 /**
  * After the opening film Unni hops out of the countdown and offers to show the visitor around. He is one canvas over
  * the page, playing the clips in data/unniShow.ts. A clip only ever gives way to another on its last picture, which is
- * the next one's first, and the page only ever moves forward, until his umbrella hides it at the end.
+ * the next one's first, and once the tour is under way the page only moves forward, until his umbrella hides it at the end.
  *
  * Everything of his is in one see-through dialog. From the visitor's yes it is modal, so nothing under it can be
  * scrolled, clicked or reached until it closes, whatever way the tour ends.
@@ -139,6 +139,12 @@ function stanceAt(spot: Spot | 'home'): Stance {
     return { ...corner, x: Math.min(corner.x + (to - from) * STRIDE * h, vw - h * 0.55) };
   }
   return corner;
+}
+
+/** Where the page is with the countdown in the middle of the window. */
+function countdownTop() {
+  const box = document.querySelector('.countdown')?.getBoundingClientRect();
+  return box && Math.max(0, window.scrollY + box.top - Math.max(84, (window.innerHeight - box.height) / 2));
 }
 
 function placeTop({ section, at, card }: Place) {
@@ -407,13 +413,30 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
       glide = { slow: next.ms === 'line', from: y, to: top, start: performance.now(), ms: ms || clamp(700 + (top - y) * 0.6, 1300, 2300), done };
     });
   }
+  /**
+   * The tour only goes down the page, so a visitor who said yes further down is first brought back to the countdown.
+   * The places are measured now, and again if the window changed on the way.
+   */
+  async function goBack() {
+    const first = SHOW.find((beat) => beat.go)?.go;
+    scrollWindowTo(window.scrollY, false); // a page still coasting stops here
+    while (first && !over && !leaving) {
+      const y = window.scrollY;
+      const top = countdownTop();
+      if (top === undefined || y <= (placeTop(first) ?? y)) return;
+      await new Promise<void>((done) => {
+        glide = { slow: false, from: y, to: top, start: performance.now(), ms: clamp(700 + (y - top) * 0.6, 1300, 2300), done };
+      });
+    }
+  }
   function scroll(now: number) {
     const gone = now - scrolled;
     scrolled = now;
     if (!glide) return;
     if (asked && glide.slow) glide.start += gone; // it keeps time with his words, so it waits with them
     const t = clamp((now - glide.start) / glide.ms, 0, 1);
-    scrollWindowTo(Math.max(window.scrollY, glide.from + (glide.to - glide.from) * inOut(t)), false);
+    const y = glide.from + (glide.to - glide.from) * inOut(t);
+    scrollWindowTo(glide.to < glide.from ? y : Math.max(window.scrollY, y), false);
     if (t < 1) return;
     const { done } = glide;
     glide = null;
@@ -646,7 +669,6 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
   let goes: () => void;
   const going = new Promise<void>((done) => { goes = done; });
   let touring = false;
-  let started = 0; // where the page was when he hopped out
   class Left extends Error {}
 
   /** He rests, breathing, until `until` settles. */
@@ -681,8 +703,8 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
         done(yes);
       };
       const timer = window.setInterval(() => {
-        // No answer to his invitation, or the visitor has gone on without him.
-        const gone = !layer.matches(':modal') && (Math.abs(window.scrollY - started) > window.innerHeight * 0.8 || performance.now() - began > 30000);
+        // No answer to his invitation. Scrolling is not an answer: he comes along, and goes on waiting.
+        const gone = !layer.matches(':modal') && performance.now() - began > 30000;
         if (over || leaving || gone) settle(false);
       }, 200);
       answer = settle;
@@ -799,6 +821,7 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
         quiet = performance.now() + 900;
         lock();
         onTour(true);
+        await rest(goBack());
         // On a slow connection he waits here for the rest of his clips.
         await rest(Promise.race([others, going, wait(25000).then(() => { throw new Error('Clips are late'); })]));
       } else if (beat.clip === 'sit') await board();
@@ -837,11 +860,8 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     root.classList.add('unni-is-covered');
     figure.style.visibility = shadow.style.visibility = 'hidden';
     spot = 'home';
-    const back = document.querySelector('.countdown');
-    if (back) {
-      const box = back.getBoundingClientRect();
-      scrollWindowTo(Math.max(0, window.scrollY + box.top - Math.max(84, (window.innerHeight - box.height) / 2)), false);
-    }
+    const back = countdownTop();
+    if (back !== undefined) scrollWindowTo(back, false);
     root.classList.remove('unni-has-left', 'unni-is-out');
     await wait(450);
     root.classList.remove('unni-is-covered');
@@ -959,7 +979,6 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     trial.currentTime = 0;
     markShowSeen();
     touring = true;
-    started = window.scrollY;
     for (const [name, on] of listeners) window.addEventListener(name, on as EventListener, true);
     for (const [name, on] of locks) layer.addEventListener(name, on as EventListener, { passive: false });
     raf = requestAnimationFrame(tick);
