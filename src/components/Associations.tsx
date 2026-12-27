@@ -1,21 +1,36 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, type CSSProperties } from 'react';
 import { ASSOCIATIONS } from '../data/landing';
 
-function LogoGroup({ copy = false }: { copy?: boolean }) {
+function Logos({ className, copy = false }: { className: string; copy?: boolean }) {
   return (
-    <div className="assoc-group" aria-hidden={copy || undefined}>
-      {ASSOCIATIONS.map(({ label, members }) => (
-        <div className="assoc-set" key={label}>
-          <h3>{label}</h3>
-          <ul>
-            {members.map(({ name, short, logo, width, height }) => (
-              <li key={short}>
-                <img src={logo} alt={copy ? '' : `${name} (${short})`} width={width} height={height} decoding="async" draggable={false} />
-              </li>
-            ))}
-          </ul>
-        </div>
+    <ul className={className} aria-hidden={copy || undefined} aria-label={copy ? undefined : 'Associations'}>
+      {ASSOCIATIONS.map(({ name, short, logo, width, height }) => (
+        <li key={short}>
+          <img src={logo} alt={copy ? '' : `${name} (${short})`} width={width} height={height} decoding="async" draggable={false} />
+        </li>
       ))}
+    </ul>
+  );
+}
+
+// Three rounds of the six logos fill the wheel, so several are always in view.
+const WHEEL = [0, 1, 2].flatMap((round) => ASSOCIATIONS.map((item) => ({ ...item, round })));
+
+/**
+ * The same six logos as round medallions, riding a gold arc over the hero's beach: a quarter circle from the
+ * top-right corner on wide screens, a rising half circle under the text on small ones. The wheel turns one way and
+ * each medallion the other, so the logos stay upright. Both are plain CSS transforms.
+ */
+export function HeroLogos() {
+  return (
+    <div className="hero-wheel">
+      <ul className="hero-wheel-ring" aria-label="Associations">
+        {WHEEL.map(({ name, short, logo, mark, round }, i) => (
+          <li key={`${short}-${round}`} style={{ '--turn': `${i * (360 / WHEEL.length)}deg` } as CSSProperties} aria-hidden={round > 0 || undefined}>
+            <span><img className={`is-${short.toLowerCase()}`} src={mark ?? logo} alt={round ? '' : `${name} (${short})`} decoding="async" draggable={false} /></span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -51,12 +66,11 @@ function useGlideSpeed() {
 export function Associations() {
   const { track, glideTo } = useGlideSpeed();
   return (
-    <section className="assoc tana-shell" aria-labelledby="assoc-title">
-      <h2 id="assoc-title">National and international associations</h2>
+    <section className="assoc tana-shell" aria-label="Associations">
       <div className="assoc-window" onPointerEnter={() => glideTo(0)} onPointerLeave={() => glideTo(1)} onPointerCancel={() => glideTo(1)}>
         <div className="assoc-track" ref={track}>
-          <LogoGroup />
-          <LogoGroup copy />
+          <Logos className="assoc-group" />
+          <Logos className="assoc-group" copy />
         </div>
       </div>
     </section>

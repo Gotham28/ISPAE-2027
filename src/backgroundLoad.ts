@@ -8,7 +8,7 @@ const HOME = [
   '/images/ispae-2027-logo.jpg', '/images/committee/dr-veena.jpg', '/images/committee/dr-vijaykumar.jpg', '/images/committee/riyaz.jpg',
   ...(['programme', 'pet', 'workshops', 'abstracts', 'faculty', 'venue', 'hotel', 'registration', 'about'] as const)
     .map(name => `/images/explore/${name}.webp`),
-  ...(['kape.svg', 'ispae.svg', 'iap.webp', 'espe.svg', 'ispad.svg', 'appes.webp'] as const).map(name => `/images/logos/associations/${name}`),
+  ...(['kape.svg', 'ispae.svg', 'iap.webp', 'espe.svg', 'ispad.svg', 'appes.webp', 'iap-mark.webp', 'espe-mark.svg', 'ispad-mark.webp'] as const).map(name => `/images/logos/associations/${name}`),
   '/images/mascot/unni-excited-loop.webp', '/images/mascot/unni-boat-sprite.webp',
   '/images/mascot/show/umbrella.svg', '/images/mascot/show/boat-near.webp', '/images/mascot/show/boat-empty.webp',
   ...(['poovar', 'poovar-sunset', 'kovalam', 'padmanabhaswamy', 'padmanabhaswamy-day', 'napier', 'kanakakunnu', 'ponmudi'] as const)
