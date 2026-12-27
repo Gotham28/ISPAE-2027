@@ -59,10 +59,9 @@ export const BOAT_STOPS = [
 export const WELCOME_2027 = {
   draft: !EVENT_GATES.welcomePublished,
   heading: 'Welcome to ISPAE 2027, Keralam!',
-  theme: 'Growing Stronger, Soaring Higher',
   paragraphs: [
     'Dear Colleagues and Friends,',
-    'On behalf of the Organizing Committee, we are delighted to invite you to the 10th Biennial Meeting of the Indian Society for Pediatric and Adolescent Endocrinology, taking place in Keralam in October 2027.',
+    'On behalf of the Organizing Committee, we are delighted to invite you to the 10th Biennial Meeting of the Indian Society for Pediatric and Adolescent Endocrinology, to be held in Keralam in October 2027.',
     'Guided by our theme, Growing Stronger, Soaring Higher, and alongside our mascot, Unnikkuttan, we look forward to welcoming you to God\u2019s Own Country for an inspiring blend of cutting-edge pediatric endocrinology, meaningful collaborations, and warm Keralam hospitality. Our committee is busy crafting a comprehensive scientific agenda designed for clinicians, researchers, and global experts alike.',
     'Mark your calendars and stay tuned for the full program schedule. Meet you in October.',
     'Warm regards,',

@@ -26,9 +26,9 @@
 .beach-hero .tana-shell { text-shadow: 0 1px 2px var(--hero-text-edge), 0 2px 22px var(--hero-text-halo); }
 .beach-hero .welcome { color: var(--hero-gold); text-shadow: 0 1px 2px var(--hero-text-edge), 0 0 6px var(--hero-text-halo), 0 0 24px var(--hero-text-halo); }
 .beach-hero h1 span { color: var(--hero-text); }
-.hero-edition { margin-bottom: 8px; color: var(--hero-gold); font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.beach-hero .hero-edition { margin-bottom: 4px; color: var(--hero-gold); font: 600 clamp(30px, 3.4vw, 48px)/1.1 var(--font-display); }
 .beach-hero h1 { font: 400 clamp(42px, 5.4vw, 76px)/1.03 var(--font-display); color: var(--hero-text); }
-.beach-hero h1 span { display: inline; font: inherit; }
+.beach-hero h1 span { display: inline; font: inherit; white-space: nowrap; }
 .beach-hero .society { max-width: 56ch; margin-top: 12px; font-size: clamp(14px, 1.2vw, 17px); font-weight: 500; }
 .beach-hero .meeting-facts span { align-items: flex-start; line-height: 1.42; }
 .beach-hero .meeting-facts svg { flex-shrink: 0; }
@@ -57,7 +57,6 @@
 @media (max-width: 720px) {
   .hero-tagline { font-size: clamp(17px, 5.6vw, 24px); }
   .beach-hero h1 { max-width: none; font-size: clamp(38px, 10.2vw, 58px); }
-  .beach-hero h1 span { display: block; }
 }
 
 /* ---------- Organising committee (placeholders; names are announced later) ---------- */
@@ -135,7 +134,6 @@
   min-width: 0;
 }
 .welcome-letter-body { max-width: 66ch; }
-.welcome-letter-body > p:first-child { margin-bottom: 14px; font-family: var(--font-display); font-size: 1.2em; font-weight: 600; color: var(--foreground); }
 .welcome-letter-body p { font-size: 18px; line-height: 1.7; color: var(--muted); }
 .welcome-letter-body p + p { margin-top: 16px; }
 .welcome-letter-body .welcome-letter-sign { margin-top: 26px; color: var(--foreground); font-weight: 600; }
