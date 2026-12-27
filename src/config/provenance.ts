@@ -23,6 +23,7 @@ export const CONTENT_COLLECTIONS = [
   'SECRETARIAT_CONTACT',
   // src/data/landing.ts
   'WELCOME_2027',
+  'ASSOCIATIONS',
   'STATS',
   'ABOUT_CITY',
   'ABSTRACT_GUIDELINES',
@@ -49,6 +50,7 @@ export const CONTENT_REGISTRY = {
   SECRETARIAT_CONTACT: { edition: '2027', approval: 'approved', source: 'src/data/conference.ts; phone number from the client brief, 2026-12-27' },
 
   WELCOME_2027: { edition: '2027', approval: 'draft', source: 'src/data/landing.ts; draft copy for the Organising Committee' },
+  ASSOCIATIONS: { edition: '2027', approval: 'unconfirmed', source: 'src/data/landing.ts; list from the organisers, logos from each society\'s own website, KAPE\'s from the organisers\' PDF; permission and role to be confirmed' },
   STATS: { edition: '2027', approval: 'unconfirmed', source: 'src/data/landing.ts; unconfirmed figures are not shown' },
   ABOUT_CITY: { edition: '2027', approval: 'unconfirmed', source: 'src/data/landing.ts; ISPAE Brochure 2.png "Explore Thiruvananthapuram"' },
   ABSTRACT_GUIDELINES: { edition: '2027', approval: 'approved', source: 'src/data/landing.ts; draft notice removed on the client brief of 2026-12-27' },

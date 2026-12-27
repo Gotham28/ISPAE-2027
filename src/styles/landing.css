@@ -119,6 +119,33 @@
 .countdown-clock dt { margin-top: 6px; font-size: clamp(14px, 1.2vw, 17px); font-weight: 500; color: var(--countdown-label); }
 .countdown-cta { white-space: nowrap; }
 
+/* ---------- Associations: one endless row of logos, moved by a single transform ---------- */
+.assoc { padding-block: clamp(44px, 5vw, 76px) clamp(8px, 1vw, 16px); }
+.assoc h2 { margin: 0 0 clamp(18px, 2vw, 28px); font: 600 clamp(24px, 2.2vw, 32px)/1.15 var(--font-display); letter-spacing: -.02em; text-align: center; text-wrap: balance; color: var(--foreground); }
+.assoc-window { overflow: clip; mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent); }
+.assoc-track { display: flex; width: max-content; padding-block: 12px 20px; }
+.assoc-group, .assoc-set, .assoc-set ul { display: flex; flex: none; align-items: center; gap: var(--assoc-gap); }
+.assoc { --assoc-gap: clamp(12px, 1.5vw, 20px); --assoc-tile: clamp(168px, 17vw, 224px); }
+.assoc-group { padding-right: var(--assoc-gap); }
+.assoc-set h3 { padding-inline: clamp(10px, 1.4vw, 22px) 4px; font: 400 clamp(28px, 2.6vw, 38px)/1.2 var(--font-script); letter-spacing: 0; white-space: nowrap; color: var(--coral); }
+.assoc-set ul { margin: 0; padding: 0; list-style: none; }
+.assoc-set li { display: grid; place-items: center; width: var(--assoc-tile); height: calc(var(--assoc-tile) * .6); padding: 14px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--countdown-surface); transition: transform .25s ease-out, border-color .25s ease-out; }
+.assoc-set img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+@media (hover: hover) { .assoc-set li:hover { transform: translateY(-4px); border-color: var(--border-strong); } }
+@media (prefers-reduced-motion: no-preference) {
+  .assoc-track { animation: assoc-glide 20s linear infinite; will-change: transform; }
+}
+@keyframes assoc-glide { to { transform: translate3d(-50%, 0, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .assoc-window { mask-image: none; }
+  .assoc-track { width: auto; }
+  .assoc-group[aria-hidden] { display: none; }
+  .assoc-group { flex: 1 1 auto; flex-direction: column; padding-right: 0; }
+  .assoc-set { flex-direction: column; }
+  .assoc-set ul { flex-wrap: wrap; justify-content: center; }
+  .assoc-set li { transition: none; }
+}
+
 /* ---------- Welcome message ---------- */
 .welcome-letter {
   display: grid;

@@ -75,7 +75,7 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
         <div className="portrait-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px' }}>
           <article style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <img src="/images/logos/ispae-logo.png" alt="ISPAE logo" style={logoBoxStyle} />
+              <img src="/images/logos/associations/ispae.svg" alt="ISPAE logo" style={logoBoxStyle} />
               <div>
                 <h2 style={{ fontSize: '24px', fontWeight: 700, margin: 0 }}>About ISPAE</h2>
                 <span className="meta-subline">Indian Society for Pediatric and Adolescent Endocrinology</span>
@@ -91,7 +91,7 @@ export function AboutPage({ onOpenPoster }: AboutPageProps) {
 
           <article style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <img src="/images/logos/kape-logo.png" alt="KAPE logo" style={logoBoxStyle} />
+              <img src="/images/logos/associations/kape.svg" alt="KAPE logo" style={logoBoxStyle} />
               <div>
                 <h2 style={{ fontSize: '24px', fontWeight: 700, margin: 0 }}>About KAPE</h2>
                 <span className="meta-subline">Kairali Association of Pediatric Endocrinology</span>
