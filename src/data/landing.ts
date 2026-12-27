@@ -72,6 +72,26 @@ export const WELCOME_2027 = {
   signatories: [] as { name: string; role: string; image?: string }[],
 };
 
+/** The six associations the organisers asked to show. Their role (host, partner, supporter) is not confirmed, so none is stated. */
+export const ASSOCIATIONS = [
+  {
+    label: 'National',
+    members: [
+      { short: 'KAPE', name: 'Kairali Association of Pediatric Endocrinology', logo: '/images/logos/associations/kape.svg', width: 556, height: 532 },
+      { short: 'ISPAE', name: 'Indian Society for Pediatric and Adolescent Endocrinology', logo: '/images/logos/associations/ispae.svg', width: 115, height: 115 },
+      { short: 'IAP', name: 'Indian Academy of Pediatrics', logo: '/images/logos/associations/iap.webp', width: 474, height: 159 },
+    ],
+  },
+  {
+    label: 'International',
+    members: [
+      { short: 'ESPE', name: 'European Society for Paediatric Endocrinology', logo: '/images/logos/associations/espe.svg', width: 255, height: 33 },
+      { short: 'ISPAD', name: 'International Society for Pediatric and Adolescent Diabetes', logo: '/images/logos/associations/ispad.svg', width: 200, height: 98 },
+      { short: 'APPES', name: 'Asia Pacific Paediatric Endocrine Society', logo: '/images/logos/associations/appes.webp', width: 840, height: 241 },
+    ],
+  },
+];
+
 export interface Stat {
   value: string;
   label: string;

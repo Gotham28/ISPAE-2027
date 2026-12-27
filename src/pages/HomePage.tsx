@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
+import { Associations } from '../components/Associations';
 import { Hero } from '../components/Hero';
 import { ClosingMark, ExploreDeck, VenueScene, VenuesRoute } from '../components/KeralaScenes';
 import { OrganisingCommittee } from '../components/OrganisingCommittee';
@@ -22,6 +23,7 @@ export function HomePage({ onNavigate, onOpenPoster, onOpenHotel }: HomePageProp
     <>
       <Hero onNavigate={onNavigate} />
       <Countdown onNavigate={onNavigate} />
+      <Associations />
       <UnniShow />
       <WelcomeMessage />
       <OrganisingCommittee />
