@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type RefObject } fr
 import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
 import { EVENT_2027 } from '../data/conference';
 import { EVENT_MESSAGING, REGISTER_CTA_LABEL } from '../data/landing';
+import { HeroLogos } from './Associations';
 import { LandingIntro } from './LandingIntro';
 import { useMotionPaused } from './MotionToggle';
 import { MascotReveal, unniFilmSeen } from './MascotSwing';
@@ -166,6 +167,7 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
           <button className="glass-button" onClick={() => onNavigate('programme')}>View programme</button>
         </div>
         <p className="hosts">{EVENT_2027.hosts}</p>
+        <HeroLogos />
       </div>
     </section>
   );
