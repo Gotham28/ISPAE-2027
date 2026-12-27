@@ -150,8 +150,8 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
       </div>
       <div className="tana-shell">
         <p className="welcome">Welcome to Keralam</p>
-        <p className="hero-edition">10th edition · 2027</p>
-        <h1 id="meeting-title">ISPAE <span>Biennial Meeting</span></h1>
+        <p className="hero-edition">10th</p>
+        <h1 id="meeting-title">ISPAE Biennial <span>Meeting - 2027</span></h1>
         <p className="society">{EVENT_2027.societyFull}</p>
         <p className="hero-tagline">{EVENT_MESSAGING.tagline.map((part) => <Fragment key={part}><span>{part}</span>{' '}</Fragment>)}</p>
         <p className="hero-theme">{EVENT_MESSAGING.theme}</p>

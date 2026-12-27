@@ -67,7 +67,6 @@ export function WelcomeMessage() {
         <h2 id="welcome-title">{WELCOME_2027.heading}</h2>
       </div>
       <div className="welcome-letter-body">
-        <p><em>{WELCOME_2027.theme}</em></p>
         {WELCOME_2027.paragraphs.map((text) => <p key={text}>{text}</p>)}
         <p className="welcome-letter-sign">{WELCOME_2027.signOff}</p>
         <p>{WELCOME_2027.signature}</p>
