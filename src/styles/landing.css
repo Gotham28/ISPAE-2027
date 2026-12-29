@@ -126,8 +126,6 @@
 .assoc .logo-pause { display: flex; margin-inline: auto; }
 .logo-pause { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 8px 18px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--countdown-surface); color: var(--foreground); font-size: 15px; font-weight: 600; text-shadow: none; cursor: pointer; }
 .logo-pause:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
-.beach-hero .logo-pause { margin-top: 16px; }
-.beach-hero .logo-pause:focus-visible { outline-color: var(--hero-gold); }
 .assoc-group { display: flex; flex: none; align-items: center; gap: var(--assoc-gap); margin: 0; padding: 0 var(--assoc-gap) 0 0; list-style: none; }
 .assoc-group li { display: grid; place-items: center; width: var(--assoc-tile); height: calc(var(--assoc-tile) * .6); padding: 14px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--countdown-surface); transition: transform .25s ease-out, border-color .25s ease-out; }
 .assoc-group img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
@@ -145,26 +143,14 @@
   .assoc-group li { transition: none; }
 }
 
-/* ---------- Hero wheel: association medallions riding a gold arc. --r is the arc's radius, --d a medallion. ---------- */
-.hero-wheel { --r: min(72vw, 400px); --d: calc(var(--r) * .3); --cx: 50%; --cy: calc(var(--d) / 2 + 6px + var(--r)); position: relative; height: calc(var(--d) + var(--r) * .34); margin: 18px calc(50% - 50vw) 0; overflow: clip; mask-image: linear-gradient(#000 72%, transparent); pointer-events: none; }
-.hero-wheel::before { content: ''; position: absolute; left: var(--cx); top: var(--cy); width: calc(var(--r) * 2); height: calc(var(--r) * 2); translate: -50% -50%; border: 1.5px solid var(--hero-gold); border-radius: 50%; opacity: .75; }
-.hero-wheel-ring { position: absolute; left: var(--cx); top: var(--cy); width: 0; height: 0; margin: 0; padding: 0; list-style: none; }
-.hero-wheel li { position: absolute; left: calc(var(--d) / -2); top: calc(var(--d) / -2); width: var(--d); height: var(--d); transform: rotate(var(--turn)) translateY(calc(var(--r) * -1)); }
-.hero-wheel li > span { --from: calc(var(--turn) * -1); display: grid; place-items: center; width: 100%; height: 100%; border: 2px solid var(--hero-gold); border-radius: 50%; background: var(--countdown-surface); box-shadow: 0 6px 18px var(--hero-text-edge); transform: rotate(var(--from)); }
-.hero-wheel img { display: block; width: 74%; height: 62%; object-fit: contain; }
-.hero-wheel img.is-kape, .hero-wheel img.is-ispae, .hero-wheel img.is-iap { width: 72%; height: 70%; }
-.hero-wheel img.is-appes { width: 82%; }
-@media (prefers-reduced-motion: no-preference) {
-  .hero-wheel-ring { animation: wheel-turn 48s linear infinite; will-change: transform; }
-  .hero-wheel li > span { animation: wheel-upright 48s linear infinite; will-change: transform; }
-}
-.hero-wheel.is-paused :is(.hero-wheel-ring, li > span) { animation-play-state: paused; }
-@keyframes wheel-turn { to { transform: rotate(-360deg); } }
-@keyframes wheel-upright { to { transform: rotate(calc(var(--from) + 360deg)); } }
-/* Wide screens: the arc's centre sits on the right edge just below the header. The radius also gives way to short
-   windows, so the last medallion stays above the Ask Unnikkuttan button. */
+/* ---------- Hero logos: the six association logos in their own colours, one thin line with no discs. A hairline white edge keeps the blues readable on the sky. ---------- */
+.hero-logos { --h: 21px; display: flex; align-items: center; gap: 11px; margin: 16px 0 0; padding: 0; list-style: none; }
+.hero-logos img { display: block; width: auto; height: var(--h); filter: drop-shadow(0 0 .6px var(--countdown-surface)) drop-shadow(0 0 .6px var(--countdown-surface)) drop-shadow(0 0 .8px var(--countdown-surface)) drop-shadow(0 0 1px var(--countdown-surface)); }
+.hero-logos img.is-kape, .hero-logos img.is-ispae, .hero-logos img.is-iap { height: calc(var(--h) * 1.2); }
+.hero-logos img.is-espe { height: calc(var(--h) * .58); }
+.hero-logos img.is-appes { height: calc(var(--h) * .72); }
 @media (min-width: 1024px) {
-  .hero-wheel { --r: min(24.5vw, 470px, max(230px, 100svh - 290px)); --cx: 100%; --cy: 0px; position: absolute; top: 128px; right: 0; width: calc(var(--r) + var(--d) / 2 + 12px); height: calc(var(--r) + var(--d) / 2 + 24px); margin: 0; mask-image: linear-gradient(transparent, #000 84px); }
+  .hero-logos { --h: clamp(28px, 2.2vw, 34px); position: absolute; top: 146px; right: max(6%, calc((100% - 1200px) / 2)); gap: 20px; margin: 0; }
 }
 
 /* ---------- Welcome message ---------- */

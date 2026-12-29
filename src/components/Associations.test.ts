@@ -13,15 +13,17 @@ const show = (display: keyof typeof displays, count: number) =>
 const files = (item: typeof ASSOCIATIONS[number]) => [item.logo, ...(item.mark ? [item.mark] : [])];
 
 describe('association logos', () => {
-  it('has a record of who agreed: the two hosts, and nobody else yet', () => {
+  it('has a record of who agreed: all six', () => {
     expect(ASSOCIATIONS.map(({ short, confirmed }) => [short, confirmed])).toEqual([
-      ['KAPE', true], ['ISPAE', true], ['IAP', false], ['ESPE', false], ['ISPAD', false], ['APPES', false],
+      ['KAPE', true], ['ISPAE', true], ['IAP', true], ['ESPE', true], ['ISPAD', true], ['APPES', true],
     ]);
   });
 
-  it('shows nothing on the home page today, and leaves no empty box', () => {
-    expect(renderToStaticMarkup(createElement(HeroLogos))).toBe('');
-    expect(renderToStaticMarkup(createElement(Associations))).toBe('');
+  it('shows all six on the home page today', () => {
+    for (const display of [HeroLogos, Associations]) {
+      const page = renderToStaticMarkup(createElement(display));
+      for (const { short } of ASSOCIATIONS) expect(page).toContain(`(${short})`);
+    }
   });
 
   it.each(['hero', 'row'] as const)('shows the %s only from four confirmed on', display => {
@@ -38,7 +40,7 @@ describe('association logos', () => {
   it('never asks the browser for a logo that is not shown', () => {
     const unconfirmed = ASSOCIATIONS.slice(2).flatMap(files);
     for (const small of [true, false]) {
-      expect(pictures(small).filter(file => unconfirmed.includes(file))).toEqual([]);
+      expect(pictures(small, confirmed(2)).filter(file => unconfirmed.includes(file))).toEqual([]);
       expect(pictures(small, confirmed(3)).filter(file => unconfirmed.includes(file))).toEqual([]);
       const four = pictures(small, confirmed(4));
       expect(four).toEqual(expect.arrayContaining(ASSOCIATIONS.slice(0, 4).flatMap(files)));
@@ -49,8 +51,9 @@ describe('association logos', () => {
     }
   });
 
-  it.each(['hero', 'row'] as const)('gives the %s a real button that says what it does', display => {
-    expect(show(display, 6).match(/<button[^>]*>.*?<\/button>/g)).toEqual([expect.stringMatching(/^<button type="button" .*Pause logos<\/button>$/)]);
+  it('gives the moving row a real button that says what it does, and the still hero none', () => {
+    expect(show('hero', 6)).not.toContain('<button');
+    expect(show('row', 6).match(/<button[^>]*>.*?<\/button>/g)).toEqual([expect.stringMatching(/^<button type="button" .*Pause logos<\/button>$/)]);
   });
 
   it('names each list once, differently, and hides every copy', () => {

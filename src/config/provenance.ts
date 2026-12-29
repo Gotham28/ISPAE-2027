@@ -50,7 +50,7 @@ export const CONTENT_REGISTRY = {
   SECRETARIAT_CONTACT: { edition: '2027', approval: 'approved', source: 'src/data/conference.ts; phone number from the client brief, 2026-12-27' },
 
   WELCOME_2027: { edition: '2027', approval: 'draft', source: 'src/data/landing.ts; draft copy for the Organising Committee' },
-  ASSOCIATIONS: { edition: '2027', approval: 'unconfirmed', source: 'src/data/landing.ts; list from the organisers, logos from each society\'s own website, KAPE\'s from the organisers\' PDF; permission and role to be confirmed. KAPE and ISPAE are the hosts; the other four are not shown before they agree, and the logos need four' },
+  ASSOCIATIONS: { edition: '2027', approval: 'approved', source: 'src/data/landing.ts; list from the organisers, logos from each society\'s own website, KAPE\'s from the organisers\' PDF; all six agreed to be shown, confirmed by the organisers\' web team on 29 December 2026; roles are not stated' },
   STATS: { edition: '2027', approval: 'unconfirmed', source: 'src/data/landing.ts; unconfirmed figures are not shown' },
   ABOUT_CITY: { edition: '2027', approval: 'unconfirmed', source: 'src/data/landing.ts; ISPAE Brochure 2.png "Explore Thiruvananthapuram"' },
   ABSTRACT_GUIDELINES: { edition: '2027', approval: 'draft', source: 'src/data/landing.ts; awaiting written approval by the Scientific Committee. The client brief of 2026-12-27 asked for the notice to go, which does not settle the dates or the rules' },

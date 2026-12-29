@@ -72,29 +72,29 @@ export const WELCOME_2027 = {
   signatories: [] as { name: string; role: string; image?: string }[],
 };
 
-/** The six associations the organisers asked to show: three national, then three international. Their role (host, partner, supporter) is not confirmed, so none is stated. */
+/** The six associations the organisers asked to show: three national, then three international. All six agreed to be shown (organisers, 29 December 2026). Their exact roles are not stated. */
 export interface Association {
   short: string;
   name: string;
   logo: string;
   width: number;
   height: number;
-  /** Compact version for a round medallion. */
+  /** Compact, clear-background version for the hero. */
   mark?: string;
-  /** False until the society has agreed to its role and to the use of its logo. */
+  /** False until the society has agreed to the use of its logo. */
   confirmed: boolean;
 }
 
 export const ASSOCIATIONS: Association[] = [
   { short: 'KAPE', name: 'Kairali Association of Pediatric Endocrinology', logo: '/images/logos/associations/kape.svg', width: 556, height: 532, confirmed: true },
   { short: 'ISPAE', name: 'Indian Society for Pediatric and Adolescent Endocrinology', logo: '/images/logos/associations/ispae.svg', width: 115, height: 115, confirmed: true },
-  { short: 'IAP', name: 'Indian Academy of Pediatrics', logo: '/images/logos/associations/iap.webp', mark: '/images/logos/associations/iap-mark.webp', width: 474, height: 159, confirmed: false },
-  { short: 'ESPE', name: 'European Society for Paediatric Endocrinology', logo: '/images/logos/associations/espe.svg', mark: '/images/logos/associations/espe-mark.svg', width: 255, height: 33, confirmed: false },
-  { short: 'ISPAD', name: 'International Society for Pediatric and Adolescent Diabetes', logo: '/images/logos/associations/ispad.svg', mark: '/images/logos/associations/ispad-mark.webp', width: 200, height: 98, confirmed: false },
-  { short: 'APPES', name: 'Asia Pacific Paediatric Endocrine Society', logo: '/images/logos/associations/appes.webp', width: 840, height: 241, confirmed: false },
+  { short: 'IAP', name: 'Indian Academy of Pediatrics', logo: '/images/logos/associations/iap.webp', mark: '/images/logos/associations/iap-mark.webp', width: 474, height: 159, confirmed: true },
+  { short: 'ESPE', name: 'European Society for Paediatric Endocrinology', logo: '/images/logos/associations/espe.svg', mark: '/images/logos/associations/espe-mark.svg', width: 255, height: 33, confirmed: true },
+  { short: 'ISPAD', name: 'International Society for Pediatric and Adolescent Diabetes', logo: '/images/logos/associations/ispad.svg', mark: '/images/logos/associations/ispad-clear.webp', width: 200, height: 98, confirmed: true },
+  { short: 'APPES', name: 'Asia Pacific Paediatric Endocrine Society', logo: '/images/logos/associations/appes.webp', mark: '/images/logos/associations/appes-clear.webp', width: 840, height: 241, confirmed: true },
 ];
 
-/** With fewer logos than this, a moving row or wheel looks broken, so neither is shown. */
+/** With fewer logos than this, the moving row looks broken, so none are shown. */
 const LOGOS_NEEDED = 4;
 
 /** The logos on the home page: the hero, the row and the early downloads all take them from here. */
