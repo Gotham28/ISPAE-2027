@@ -21,12 +21,54 @@ export const EVENT_MESSAGING = {
   theme: 'Advancing Pediatric Endocrine Care',
 };
 
-/** Organising committee members confirmed for ISPAE 2027. */
-export const COMMITTEE_ROLES = [
+export type CommitteeMember = { role: string; name: string; photo?: string };
+
+/** The main organisers, also shown on the home page. From the client's list of 2026-12-29. */
+export const COMMITTEE_ROLES: CommitteeMember[] = [
   { role: 'Organising Chairperson', name: 'M Vijayakumar', photo: '/images/committee/dr-vijaykumar.jpg' },
   { role: 'Organising Co-Chairperson', name: 'Riaz I', photo: '/images/committee/riyaz.jpg' },
   { role: 'Organising Secretary', name: 'Veena V Nair', photo: '/images/committee/dr-veena.jpg' },
-] as { role: string; name: string; photo?: string }[];
+  { role: 'Organising Joint Secretary', name: 'Sheeja M' },
+  { role: 'Organising Joint Secretary, IAP TVM', name: 'Sreejith Kumar K C' },
+];
+
+/** Portraits by name, for people on several committees. Without one, the page shows initials. */
+const PORTRAITS: Record<string, string> = {
+  ...Object.fromEntries(COMMITTEE_ROLES.flatMap(({ name, photo }) => photo ? [[name, photo]] : [])),
+  'P Raghupathy': '/images/committee/p-raghupathy.webp',
+  'PSN Menon': '/images/committee/psn-menon.webp',
+  'Vaman Khadilkar': '/images/committee/vaman-khadilkar.webp',
+  'Anju Virmani': '/images/committee/anju-virmani.webp',
+  'Anurag Bajpai': '/images/committee/anurag-bajpai.webp',
+  'Ahila Ayyavoo': '/images/committee/ahila-ayyavoo.webp',
+  'Hemchand Prasad': '/images/committee/hemchand-prasad.webp',
+};
+const inRole = (role: string, ...names: string[]): CommitteeMember[] =>
+  names.map(name => ({ role, name, photo: PORTRAITS[name] }));
+
+/** Every committee, in the client's order. OPEN QUESTION: the client's picture cut off the scientific members after Veena V Nair. */
+export const COMMITTEES: { title: string; members: CommitteeMember[] }[] = [
+  { title: 'Patrons', members: inRole('Patron', 'P Raghupathy', 'PSN Menon', 'Vijayalekshmi Bhatia') },
+  { title: 'Advisors', members: inRole('Advisor', 'Vaman Khadilkar', 'Anju Virmani') },
+  { title: 'Organising Committee', members: COMMITTEE_ROLES },
+  {
+    title: 'Scientific Committee',
+    members: [
+      ...inRole('Advisor', 'PSN Menon'), ...inRole('Chairperson', 'Anurag Bajpai'),
+      ...inRole('Member', 'Ahila Ayyavoo', 'Hemchand Prasad', 'Riaz I', 'Veena V Nair'),
+    ],
+  },
+  { title: 'Workshops', members: inRole('Workshops', 'Rajesh T V', 'Dhanya S M') },
+  { title: 'Abstracts and Posters', members: inRole('Abstracts and Posters', 'Deepa Anirudhan') },
+  {
+    title: 'Website and Promotion',
+    members: [...inRole('Website and Promotion', 'Reetha G'), ...inRole('Technical Advisor', 'Praveen K S')],
+  },
+  {
+    title: 'PET Programme',
+    members: [...inRole('National Convenor', 'Anurag Bajpai'), ...inRole('Co-Convenor', 'M Vijayakumar')],
+  },
+];
 
 /** The sailing route, in order. `at` is the place along the path (0 to 1). The organisers still have to confirm it. */
 export const BOAT_STOPS = [

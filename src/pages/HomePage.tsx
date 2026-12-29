@@ -26,7 +26,7 @@ export function HomePage({ onNavigate, onOpenPoster, onOpenHotel }: HomePageProp
       <Associations />
       <UnniShow />
       <WelcomeMessage />
-      <OrganisingCommittee />
+      <OrganisingCommittee onSeeAll={() => onNavigate('faculty')} />
       <ExploreDeck onNavigate={onNavigate} onOpenHotel={onOpenHotel} />
       <VenuesRoute />
       <VenueScene onNavigate={onNavigate} onOpenHotel={onOpenHotel} />

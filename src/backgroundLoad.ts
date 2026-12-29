@@ -36,6 +36,8 @@ const PLACES = ['kovalam', 'temple', 'vellayani', 'poovar', 'napier'] as const;
 
 const OTHER_PAGES = [
   ...(['present', 'doctor', 'laptop', 'search', 'scroll'] as const).map(name => `/images/mascot/mascot-${name}.png`),
+  ...(['p-raghupathy', 'psn-menon', 'vaman-khadilkar', 'anju-virmani', 'anurag-bajpai', 'ahila-ayyavoo', 'hemchand-prasad'] as const)
+    .map(name => `/images/committee/${name}.webp`),
   ...([1, 3, 4, 5] as const).map(number => `/images/generated/spotlight-${number}.jpg`),
 ];
 

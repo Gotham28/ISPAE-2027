@@ -1,5 +1,4 @@
 import { EVENT_2027 } from './conference';
-import { COMMITTEE_ROLES } from './landing';
 import { outings, stays, venues } from './travel';
 
 export interface PlanItem {
@@ -26,12 +25,8 @@ export const meetingDays: PlanItem[] = [15, 16, 17].map((day, i) => ({
   detail: 'Biennial Meeting',
 }));
 
-export const people: PlanItem[] = COMMITTEE_ROLES.map<PlanItem>(member => ({
-  id: 'committee-' + member.name, name: member.name, detail: member.role,
-})).concat(faculty);
-
 export const catalogue: PlanItem[] = [
-  ...meetingDays, ...talks, ...people,
+  ...meetingDays, ...talks, ...faculty,
   ...outings.map(item => ({ id: item.id, name: item.name, detail: item.category })),
   ...[...stays, ...venues].map(item => ({ id: item.name, name: item.name, detail: item.area })),
 ];

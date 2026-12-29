@@ -49,7 +49,7 @@ const shortcuts = [
 const hints: Record<PageView, string> = {
   home: 'Where would you like to go?',
   venue: 'Tap a postcard to explore a place. Save your favourites to My plan.',
-  faculty: 'Save committee members to find their names again in My plan.',
+  faculty: 'Meet the committees preparing the meeting for you.',
   about: 'Find out who is hosting the meeting, or explore the programme.',
   programme: 'Choose a day to save it or add it to Google Calendar.',
   abstracts: 'Check the guidelines before preparing your abstract.',
