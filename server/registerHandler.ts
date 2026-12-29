@@ -6,7 +6,7 @@ import { registrationQuote } from './registrationQuote.js';
 import { paymentPreview, paymentReference, registrationOpen } from './paymentPolicy.js';
 import { checkoutEnabled } from './razorpay.js';
 import { deliver, emailSettings, inBackground, queueRegistrationEmail } from './email.js';
-import { categories, meals, type RegistrationSummary } from '../src/config/registration.js';
+import { ACCOMPANYING, categories, meals, type RegistrationSummary } from '../src/config/registration.js';
 
 export { database };
 
@@ -120,8 +120,11 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
     ? createHmac('sha256', String(process.env.DATABASE_URL)).update(email + '|' + body.requestId).digest('hex').slice(0, 24)
     : randomBytes(12).toString('hex');
   const reference = 'ISPAE27-' + token.toUpperCase();
+  // Guests have no designation or institution. Those columns say who they are and whom they come with.
+  const guest = category === ACCOMPANYING;
   const values = [
-    reference, field(body.name), email, contact, field(body.designation), field(body.institution),
+    reference, field(body.name), email, contact, guest ? 'Accompanying person' : field(body.designation),
+    guest ? 'With ' + field(body.accompanying) : field(body.institution),
     field(body.stateCity), category, member, member && body.membershipNo ? field(body.membershipNo, 80) : null, dietary,
   ];
 

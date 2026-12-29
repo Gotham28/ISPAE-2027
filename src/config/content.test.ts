@@ -25,6 +25,8 @@ describe('gate driven public content', () => {
   it('takes its public state from the canonical gates', () => {
     expect(landing.REGISTER_CTA_LABEL).toBe(EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates');
     expect(landing.TARIFFS.published).toBe(EVENT_GATES.tariffsPublished);
+    // The fees are public before the form: no registration and no payment yet.
+    expect(EVENT_GATES).toMatchObject({ tariffsPublished: true, registrationOpen: false, termsPublished: false });
     expect(abstractPortalOpen()).toBe(EVENT_GATES.abstractPortalOpen);
     expect(submissionSwitchOpen()).toBe(EVENT_GATES.abstractPortalOpen && EVENT_GATES.abstractSubmissionsOpen);
   });
@@ -159,8 +161,9 @@ describe('gate driven public content', () => {
 
   it('uses consistent non-invented GST language in tariff notes and terms', () => {
     const taxCopy = [...landing.TARIFFS.notes, ...landing.TERMS.sections.flatMap(section => section.items)];
-    expect(taxCopy.filter(text => /GST applies where marked/.test(text)).length).toBeGreaterThan(0);
-    expect(taxCopy.join(' ')).toContain('Tax treatment for unmarked fees has not been confirmed');
+    expect(taxCopy.filter(text => /early bird fees include GST/i.test(text)).length).toBe(2);
+    // The note promises it, so every announced fee must say the same.
+    expect(landing.TARIFFS.rows.map(row => row.fees.early).filter(fee => fee?.amount != null && fee.gst !== 'incl')).toEqual([]);
     expect(taxCopy.join(' ')).not.toMatch(/18%|inclusive of GST for all/i);
   });
 });

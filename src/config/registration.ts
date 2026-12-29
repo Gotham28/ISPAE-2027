@@ -1,3 +1,6 @@
+/** Pays for a guest, not a delegate: no designation or institution, and never the presenter of an abstract. */
+export const ACCOMPANYING = 'Accompanying Person';
+
 export const categories = [
   'ISPAE Member',
   'Non ISPAE Member',
@@ -5,6 +8,7 @@ export const categories = [
   'International Delegates',
   'Pediatricians and Physicians (1-day)',
   'Allied HCPs',
+  ACCOMPANYING,
 ];
 
 export const meals = ['Veg', 'Non Veg'];

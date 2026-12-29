@@ -7,14 +7,20 @@ export function registrationQuote(category: string, now = new Date()) {
   if (!row) return { available: false, reason: 'unknown_category' } as const;
 
   const period = currentTariffWindow(now);
-  if (!feesOpen() || !period) {
-    return { available: false, reason: 'registration_closed' } as const;
-  }
+  if (!feesOpen()) return { available: false, reason: 'registration_closed' } as const;
+  // After the last announced period the next fee is still to come.
+  if (!period) return { available: false, reason: 'fee_pending' } as const;
   const fee = row.fees[period.id];
   if (fee?.amount == null) return { available: false, reason: 'fee_pending' } as const;
-  if (row.currency !== 'INR') return { available: false, reason: 'currency_pending' } as const;
+  // The fee is known, but only rupees can be paid online. The delegate still sees the amount.
+  if (row.currency !== 'INR') {
+    return {
+      available: false, reason: 'currency_pending', category, period: period.id,
+      amountMinor: fee.amount * 100, currency: row.currency, gstIncluded: fee.gst === 'incl',
+    } as const;
+  }
 
-  // Only GST-inclusive INR prices are unambiguous in the current draft.
+  // Only GST-inclusive INR prices are unambiguous for online payment.
   if (fee.gst !== 'incl') return { available: false, reason: 'tax_policy_pending' } as const;
   return {
     available: true,

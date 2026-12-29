@@ -106,11 +106,11 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   const { publicOrigin, checkoutEnabled } = await app.ssrLoadModule('/server/razorpay.ts');
   assert.equal(await checkPayments(false, false), true);
   assert.equal(registrationQuote('ISPAE Member', new Date('2027-03-31T18:29:59Z')).amountPaise, 950000);
-  assert.equal(registrationQuote('ISPAE Member', new Date('2027-03-31T18:30:00Z')).reason, 'tax_policy_pending');
-  assert.equal(registrationQuote('ISPAE Member', new Date('2027-09-30T18:30:00Z')).reason, 'registration_closed');
+  assert.equal(registrationQuote('ISPAE Member', new Date('2027-03-31T18:30:00Z')).reason, 'fee_pending');
   assert.equal(registrationQuote('International Delegates').reason, 'currency_pending');
   assert.equal(registrationQuote('Allied HCPs').reason, 'fee_pending');
-  assert.equal(registrationQuote('Pediatricians and Physicians (1-day)').reason, 'tax_policy_pending');
+  assert.equal(registrationQuote('Pediatricians and Physicians (1-day)').amountPaise, 300000);
+  assert.equal(registrationQuote('Accompanying Person').amountPaise, 750000);
   assert.equal(registrationQuote('Non ISPAE Member').amountPaise, 1050000);
   assert.equal(registrationQuote('Trainees / PGs').amountPaise, 750000);
   await post('register', { ...delegate, membershipNo: '' }, 400);
@@ -122,11 +122,17 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
     assert.match(refused.error, /review the fee again/);
     assert.match(refused.error, /refresh this page/, 'A page from before this rule never sends the fee');
   }
-  // Tax is not settled for this category, so there is no fee to send. An old one must be reviewed again.
-  const oneDay = { ...delegate, email: 'oneday@example.org', category: 'Pediatricians and Physicians (1-day)' };
-  await post('register', { ...oneDay, ...reviewed }, 409);
+  // This category has no fee yet, so there is none to send. An old one must be reviewed again.
+  const unpriced = { ...delegate, email: 'unpriced@example.org', category: 'Allied HCPs' };
+  await post('register', { ...unpriced, ...reviewed }, 409);
   assert.equal((await db.query('SELECT 1 FROM registrations')).rowCount, 0);
-  await post('register', oneDay, 201);
+  await post('register', unpriced, 201);
+  // A guest says whom they come with instead of a designation and an institution.
+  const guest = { ...delegate, email: 'guest@example.org', category: 'Accompanying Person', designation: '', institution: '', period: quote.period, amountPaise: 750000 };
+  await post('register', guest, 400);
+  await post('register', { ...guest, accompanying: 'Sample Delegate' }, 201);
+  assert.deepEqual((await db.query("SELECT designation, institution FROM registrations WHERE email='guest@example.org'")).rows,
+    [{ designation: 'Accompanying person', institution: 'With Sample Delegate' }]);
   await db.query('DELETE FROM registrations');
   Object.assign(delegate, reviewed);
   const [one,two] = await Promise.all([post('register', delegate, 201), post('register', delegate, 201)]);
