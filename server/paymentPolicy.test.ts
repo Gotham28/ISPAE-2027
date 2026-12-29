@@ -50,6 +50,30 @@ describe('Razorpay environments', () => {
     vi.stubEnv('RAZORPAY_WEBHOOK_SECRET', '');
     expect(paymentPreview()).toBe(false);
   });
+  const config = async () => {
+    const response = await handlePayment(new Request('https://example.org/api/payments/config', { method: 'POST' }));
+    return [response.status, await response.json()];
+  };
+  it('names the state: disabled only when no payment mode is set', async () => {
+    expect(await config()).toEqual([200, { state: 'enabled', preview: true, mode: 'test' }]);
+    for (const [name, value] of [['PAYMENT_MODE', 'sandbox'], ['PAYMENT_ORDERS_PAUSED', 'true'], ['RAZORPAY_KEY_ID', ''],
+      ['RAZORPAY_KEY_SECRET', ''], ['PAYMENT_TEST_PREVIEW', 'false']]) {
+      const before = process.env[name];
+      vi.stubEnv(name, value);
+      expect([name, ...await config()]).toEqual([name, 200, { state: 'unavailable', preview: false, mode: 'test' }]);
+      vi.stubEnv(name, before);
+    }
+    vi.stubEnv('PAYMENT_MODE', undefined);
+    expect(await config()).toEqual([200, { state: 'disabled', preview: false, mode: 'test' }]);
+  });
+  it('tells a hosted site whose payment check fails from one without payments', async () => {
+    production();
+    gates.registrationOpen = gates.tariffsPublished = gates.termsPublished = true;
+    // Everything is set but the database.
+    expect(await config()).toEqual([200, { state: 'unavailable', preview: false, mode: 'live' }]);
+    vi.stubEnv('PAYMENT_MODE', undefined);
+    expect(await config()).toEqual([200, { state: 'disabled', preview: false, mode: 'test' }]);
+  });
   it('blocks simulated checkout on production', async () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     expect(checkoutEnabled()).toBe(false);

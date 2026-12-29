@@ -1,14 +1,15 @@
 import { filmIsIn } from './components/MascotSwing';
+import { shownAssociations, type Association } from './data/landing';
 
 // `as const` lets `npm run validate` check every built-up name against the files.
-const HOME = [
+const HOME: string[] = [
   '/images/mascot/unni-excited-still.webp', '/images/mascot/unni-face.webp',
   '/images/mascot/countdown-backwaters.webp', '/images/mascot/countdown-arch.svg', '/images/mascot/title-card.svg',
   '/video/hero-kovalam-noon-poster.jpg', '/video/unni-film-poster.jpg', '/video/unni-film-wave.webp', '/video/unni-film-sand.webp',
   '/images/ispae-2027-logo.jpg', '/images/committee/dr-veena.jpg', '/images/committee/dr-vijaykumar.jpg', '/images/committee/riyaz.jpg',
   ...(['programme', 'pet', 'workshops', 'abstracts', 'faculty', 'venue', 'hotel', 'registration', 'about'] as const)
     .map(name => `/images/explore/${name}.webp`),
-  ...(['kape.svg', 'ispae.svg', 'iap.webp', 'espe.svg', 'ispad.svg', 'appes.webp', 'iap-mark.webp', 'espe-mark.svg', 'ispad-mark.webp'] as const).map(name => `/images/logos/associations/${name}`),
+  '/images/logos/associations/kape.svg', '/images/logos/associations/ispae.svg', // the About page
   '/images/mascot/unni-excited-loop.webp', '/images/mascot/unni-boat-sprite.webp',
   '/images/mascot/show/umbrella.svg', '/images/mascot/show/boat-near.webp', '/images/mascot/show/boat-empty.webp',
   ...(['poovar', 'poovar-sunset', 'kovalam', 'padmanabhaswamy', 'padmanabhaswamy-day', 'napier', 'kanakakunnu', 'ponmudi'] as const)
@@ -39,10 +40,12 @@ const OTHER_PAGES = [
 ];
 
 /** Every picture the site can show on this size of screen, in the order visitors are likely to need them. */
-export function pictures(small: boolean) {
+export function pictures(small: boolean, associations?: Association[]) {
   const size = small ? '-m' : '';
+  const logos = shownAssociations(associations).flatMap(({ logo, mark }) => mark ? [logo, mark] : [logo]);
   return [
     ...HOME,
+    ...logos.filter(file => !HOME.includes(file)),
     ...VENUE,
     '/images/hotel/front.webp', '/images/hotel/places/flower-ring.svg',
     ...TOUR.map(name => `/images/hotel/tour/${name}-m.webp`), // the tour's stop buttons use these on every screen

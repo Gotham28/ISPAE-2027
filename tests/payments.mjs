@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import { test } from 'node:test';
 import { Client } from 'pg';
 import { createServer } from 'vite';
@@ -13,6 +14,9 @@ const webhookSecret = randomUUID();
 const sign = (secret, value) => createHmac('sha256', secret).update(value).digest('hex');
 
 const testDatabaseUrl = requireIspaePaymentTestDatabase();
+// Everything the payment report may answer (AGENTS.md section 5.6). A name or an email here is a leak.
+const reportKeys = ['attempt', 'captured', 'capturedAt', 'category', 'currency', 'errorCode', 'extraCapture', 'method', 'orderAmount',
+  'orderId', 'paymentId', 'receiptStatus', 'reference', 'refundState', 'refunded', 'registeredAt', 'status'];
 
 test('delegate checkout, recovery, signed events and receipts', async context => {
   context.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-19T12:00:00Z') });
@@ -110,6 +114,21 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   assert.equal(registrationQuote('Non ISPAE Member').amountPaise, 1050000);
   assert.equal(registrationQuote('Trainees / PGs').amountPaise, 750000);
   await post('register', { ...delegate, membershipNo: '' }, 400);
+  // The register request carries the fee that the delegate reviewed. Without it, or with an old one, nothing is saved.
+  const reviewed = { period: quote.period, amountPaise: quote.amountPaise };
+  for (const fee of [{}, { period: quote.period }, { ...reviewed, amountPaise: 900000 }, { ...reviewed, amountPaise: '950000' }, { ...reviewed, period: 'regular' }]) {
+    const refused = await post('register', { ...delegate, ...fee }, 409);
+    assert.equal(refused.reviewFee, true);
+    assert.match(refused.error, /review the fee again/);
+    assert.match(refused.error, /refresh this page/, 'A page from before this rule never sends the fee');
+  }
+  // Tax is not settled for this category, so there is no fee to send. An old one must be reviewed again.
+  const oneDay = { ...delegate, email: 'oneday@example.org', category: 'Pediatricians and Physicians (1-day)' };
+  await post('register', { ...oneDay, ...reviewed }, 409);
+  assert.equal((await db.query('SELECT 1 FROM registrations')).rowCount, 0);
+  await post('register', oneDay, 201);
+  await db.query('DELETE FROM registrations');
+  Object.assign(delegate, reviewed);
   const [one,two] = await Promise.all([post('register', delegate, 201), post('register', delegate, 201)]);
   const credentials = { ref: one.registration.referenceCode, email: delegate.email };
   assert.equal(credentials.ref, two.registration.referenceCode);
@@ -118,6 +137,41 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   await post('register', { action: 'lookup', ...credentials, email: 'wrong@example.org' }, 404);
   await post('register', { action: 'lookup', ...credentials });
   const fields = { ...credentials, period: quote.period, amountPaise: quote.amountPaise };
+
+  // The same state decides for the settings answer and for a new registration, on this local site too.
+  const { EVENT_GATES } = await app.ssrLoadModule('/src/config/event.ts');
+  EVENT_GATES.registrationOpen = true;
+  // The site's own routes hold a separate copy of the switches, so these requests go to a second server.
+  const { handleRegistrationRequest } = await app.ssrLoadModule('/server/registerHandler.ts');
+  const copy = createHttpServer((req, res) => handleRegistrationRequest(req, res, () => res.end()));
+  await new Promise(done => copy.listen(0, '127.0.0.1', done));
+  const site = origin;
+  origin = 'http://127.0.0.1:' + copy.address().port;
+  const stranger = { ...delegate, requestId: randomUUID() };
+  for (const [state, setting] of [
+    ['unavailable', { PAYMENT_MODE: 'sandbox' }], ['unavailable', { PAYMENT_ORDERS_PAUSED: 'true' }],
+    ['unavailable', { RAZORPAY_KEY_SECRET: '' }], ['disabled', { PAYMENT_MODE: '' }], ['enabled', {}],
+  ]) {
+    const before = Object.fromEntries(Object.keys(setting).map(name => [name, process.env[name]]));
+    Object.assign(process.env, setting);
+    const person = { ...stranger, email: randomUUID() + '@example.org' };
+    assert.equal((await post('payments/config', {})).state, state);
+    const { payments, error } = await post('register', person, state === 'unavailable' ? 503 : 201);
+    assert.equal(payments, state === 'unavailable' ? undefined : state === 'enabled');
+    if (error) assert.match(error, /temporarily unavailable/);
+    const saved = await db.query('SELECT payment_status FROM registrations WHERE email=$1', [person.email]);
+    assert.deepEqual(saved.rows.map(row => row.payment_status), { unavailable: [], disabled: ['unverified'], enabled: ['pending'] }[state]);
+    // Finding an earlier registration never depends on payments.
+    assert.equal((await post('register', { action: 'lookup', ...credentials })).registration.referenceCode, credentials.ref);
+    await db.query('DELETE FROM registrations WHERE email=$1', [person.email]);
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+  EVENT_GATES.registrationOpen = false;
+  origin = site;
+  await new Promise(done => copy.close(done));
   await post('payments/create-order', { ...fields, amountPaise: 1 }, 409);
   const orders = await Promise.all([post('payments/create-order', fields), post('payments/create-order', fields)]);
   assert.equal(orderCount, 1);
@@ -192,10 +246,17 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   assert.equal((await post('payments/status', retry)).payment.status, 'paid');
   assert.equal(orderCount, 2);
   await post('payments/report', {}, 401);
+  await post('payments/report', {}, 401, { Authorization: 'Bearer ' + randomUUID() });
   const report = await post('payments/report', {}, 200, { Authorization: 'Bearer ' + adminKey });
   assert.equal(report.rows.length, 3);
   assert.equal(report.rows.reduce((sum, row) => sum + row.refunded, 0), 950000);
   assert.equal(report.rows.reduce((sum, row) => sum + row.captured, 0), 1900000);
+  assert.equal(new Set(report.rows.map(row => row.reference)).size, 2);
+  assert.deepEqual(Object.keys(report).sort(), ['emailEnabled', 'mode', 'rows']);
+  for (const row of report.rows) assert.deepEqual(Object.keys(row).sort(), reportKeys);
+  for (const personal of [delegate.name, delegate.email, other.email, delegate.contactNo, delegate.institution, delegate.membershipNo]) {
+    assert.ok(!JSON.stringify(report).includes(personal), 'The report must not name a person');
+  }
 
   const { pay } = await app.ssrLoadModule('/src/paymentClient.ts');
   const { reconcileOpenOrders, deliverReceipt } = await app.ssrLoadModule('/server/paymentJobs.ts');

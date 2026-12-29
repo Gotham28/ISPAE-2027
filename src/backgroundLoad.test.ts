@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pictures, queue, spareData } from './backgroundLoad';
+import { ASSOCIATIONS } from './data/landing';
 import { HOTEL_PLACES, HOTEL_ROOMS, HOTEL_STOPS } from './data/hotel';
 
 describe('background pictures', () => {
@@ -13,13 +14,14 @@ describe('background pictures', () => {
     }
   });
 
-  it('includes every picture named in the code', () => {
+  it('includes every picture named in the code, except association logos that are not shown', () => {
     const all = new Set([...pictures(true), ...pictures(false)]);
     const named = readdirSync('src', { recursive: true, encoding: 'utf8' })
       .filter(file => /\.(tsx?|css)$/.test(file) && !/\.test\.ts$|backgroundLoad/.test(file))
       .flatMap(file => readFileSync(join('src', file), 'utf8').match(/\/(?:images|video)\/[\w/.-]+\.(?:webp|png|jpe?g|svg)/g) ?? []);
     expect(named.length).toBeGreaterThan(50);
-    expect(named.filter(file => !all.has(file))).toEqual([]);
+    const hidden = ASSOCIATIONS.filter(item => !item.confirmed).flatMap(item => [item.logo, ...(item.mark ? [item.mark] : [])]);
+    expect(named.filter(file => !all.has(file)).sort()).toEqual(hidden.sort());
   });
 
   it('includes every hotel picture, whose names the page builds', () => {

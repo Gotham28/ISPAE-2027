@@ -6,7 +6,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { Client, Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentStaffRecipient, deliver, emailSettings, type EmailSettings } from './email';
+import { backgroundEmails, currentStaffRecipient, deliver, emailSettings, inBackground, runLimit, type EmailSettings } from './email';
 import { abstractEmail, registrationReceived, type AbstractNews } from './emailTemplates';
 
 /** Work that the server does after it has answered. */
@@ -153,6 +153,41 @@ describe('daily run', () => {
     expect(await call()).toBe(401);
     expect(await call('Bearer wrong')).toBe(401);
     expect(await call('Bearer right')).toBe(503);
+  });
+
+  it('answers, and does not throw, when the database address is missing', async () => {
+    const { default: cron } = await import('../api/cron/emails');
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const [name, value] of [['CRON_SECRET', 'right'], ['RESEND_API_KEY', 'k'], ['EMAIL_FROM', 'a@b.test'], ['DATABASE_URL', '']]) vi.stubEnv(name, value);
+    let body = '';
+    const res = { statusCode: 0, setHeader() {}, end(text: string) { body = text; } };
+    await cron({ headers: { authorization: 'Bearer right' } } as unknown as IncomingMessage, res as unknown as ServerResponse);
+    expect([res.statusCode, JSON.parse(body)]).toEqual([503, { ok: false }]);
+    expect(said).toHaveBeenCalledWith('The email queue could not be processed.');
+    said.mockRestore();
+  });
+});
+
+describe('stopping a standalone server', () => {
+  it('waits for the emails that were started after an answer, also one that fails', async () => {
+    let finish = () => {};
+    let done = false;
+    void inBackground(new Promise<void>(end => { finish = end; }));
+    void inBackground(Promise.reject(new Error('x')).catch(() => {}));
+    const all = backgroundEmails().then(() => { done = true; });
+    await new Promise(next => setTimeout(next, 20));
+    expect(done).toBe(false);
+    finish();
+    await all;
+    expect(done).toBe(true);
+  });
+
+  it('starts no email so late that it could outlast the 40 seconds', () => {
+    vi.stubEnv('VERCEL', '');
+    const slowest = 5000 + 1000 + 5000; // An answer that never comes, a pause, and one more try.
+    expect(runLimit() + slowest).toBeLessThan(40000 - 2000);
+    vi.stubEnv('VERCEL', '1');
+    expect(runLimit()).toBe(35000);
   });
 });
 
