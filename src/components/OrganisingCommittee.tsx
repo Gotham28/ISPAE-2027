@@ -1,41 +1,29 @@
-import { COMMITTEE_ROLES } from '../data/landing';
-import { Tba } from './Tba';
+import { ArrowRight } from 'lucide-react';
+import { COMMITTEE_ROLES, type CommitteeMember } from '../data/landing';
 
-/** Organising committee: confirmed members show their portrait and name; pending roles show TBA. */
-export function OrganisingCommittee() {
+/** The portrait, or the initials until there is one. */
+export function MemberPortrait({ member: { name, photo } }: { member: CommitteeMember }) {
+  return photo
+    ? <img className="member-portrait" src={photo} alt="" width={112} height={112} loading="lazy" />
+    : <span className="member-portrait" aria-hidden="true">{name.split(' ').map(word => word[0]).slice(0, 2).join('')}</span>;
+}
+
+/** The main organisers, with the way to every committee. */
+export function OrganisingCommittee({ onSeeAll }: { onSeeAll: () => void }) {
   return (
     <section className="committee tana-section tana-shell" data-reveal="committee" aria-labelledby="committee-title">
       <p className="eyebrow">KAPE &amp; IAP TVM</p>
       <h2 id="committee-title">Organising committee</h2>
       <ul className="committee-grid">
         {COMMITTEE_ROLES.map((member) => (
-          <li key={member.role}>
-            {member.photo ? (
-              <img
-                src={member.photo}
-                alt={member.name}
-                width={88}
-                height={88}
-                loading="lazy"
-                style={{
-                  width: '88px',
-                  height: '88px',
-                  marginBottom: '8px',
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  objectPosition: 'center 20%',
-                  border: '2px solid var(--border-strong)',
-                  background: 'var(--surface-subtle)',
-                }}
-              />
-            ) : (
-              <span className="committee-seat" aria-hidden="true" />
-            )}
-            <strong>{member.role}</strong>
-            {member.name ? <span>{member.name}</span> : <Tba />}
+          <li key={member.name}>
+            <MemberPortrait member={member} />
+            <strong>{member.name}</strong>
+            <span>{member.role}</span>
           </li>
         ))}
       </ul>
+      <button type="button" className="committee-all" onClick={onSeeAll}>See all committees <ArrowRight size={16} aria-hidden="true" /></button>
     </section>
   );
 }

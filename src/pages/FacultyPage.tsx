@@ -3,7 +3,8 @@ import { SaveButton } from '../components/Planner';
 import { faculty } from '../data/itinerary';
 import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
-import { COMMITTEE_ROLES } from '../data/landing';
+import { COMMITTEES } from '../data/landing';
+import { MemberPortrait } from '../components/OrganisingCommittee';
 
 interface FacultyPageProps {
   initialQuery?: string;
@@ -39,33 +40,23 @@ export function FacultyPage(_props: FacultyPageProps) {
         </div>
       </section>
 
-      <section className="tana-section" style={{ paddingTop: '48px' }}>
-        <h2 className="section-h2" style={{ marginBottom: '20px' }}>Organising Committee</h2>
-        <div className="portrait-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 340px))', gap: '24px' }}>
-          {COMMITTEE_ROLES.map((member) => (
-            <article
-              key={member.role}
-              className="portrait-card"
-              style={{ padding: '24px', background: 'var(--surface-subtle)', display: 'grid', justifyItems: 'center', textAlign: 'center', gap: '10px' }}
-            >
-              {member.photo && (
-                <img
-                  src={member.photo}
-                  alt={member.name}
-                  width={120}
-                  height={120}
-                  loading="lazy"
-                  style={{ width: '120px', height: '120px', borderRadius: '50%', objectFit: 'cover', objectPosition: 'center 20%', border: '2px solid var(--border-strong)', background: '#ffffff' }}
-                />
-              )}
-              <div>
-                <h3 style={{ fontSize: '20px', fontWeight: 700, margin: 0 }}>{member.name}</h3>
-                <p className="meta-subline" style={{ marginTop: '4px' }}>{member.role}</p>
-              </div>
-              <SaveButton id={'committee-' + member.name} />
-            </article>
-          ))}
-        </div>
+      <section className="tana-section committees" aria-label="Committees">
+        {COMMITTEES.map(({ title, members }) => (
+          <div className="committees-group" key={title}>
+            <h2 className="section-h2">{title}</h2>
+            <ul>
+              {members.map(member => (
+                <li key={member.role + member.name}>
+                  <MemberPortrait member={member} />
+                  <div>
+                    <h3>{member.name}</h3>
+                    {member.role !== title && <p>{member.role}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
 
       <section className="tana-section" style={{ paddingTop: 0 }}>
