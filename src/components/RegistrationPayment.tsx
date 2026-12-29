@@ -10,25 +10,29 @@ function money(amount: number, currency = 'INR') {
 const unavailable = {
   fee_pending: 'The committee will announce this fee later.',
   tax_policy_pending: 'Online payment opens once the committee confirms the tax treatment for this fee.',
-  currency_pending: 'International checkout is awaiting activation.',
+  currency_pending: 'Online payment in US dollars is not open yet.',
   registration_closed: 'Online registration has closed.',
   unknown_category: 'Please select a current registration category.',
 };
 
 export function FeeSummary({ quote }: { quote: Quote }) {
-  if (!quote.available) return <p role="status">{unavailable[quote.reason]}</p>;
+  if (!quote.available && quote.reason !== 'currency_pending') return <p role="status">{unavailable[quote.reason]}</p>;
   const period = TARIFFS.windows.find(window => window.id === quote.period);
+  const included = quote.gstIncluded && <span>GST included</span>;
   return (
+    <>
     <div className="payment-quote">
       <div>
         <strong>{quote.category}</strong>
         <span>{period?.label} · {period?.when} (IST)</span>
       </div>
       <div>
-        <strong>{money(quote.amountPaise)}</strong>
-        <span>GST included</span>
+        <strong>{quote.available ? money(quote.amountPaise) : `USD ${quote.amountMinor / 100}`}</strong>
+        {included}
       </div>
     </div>
+    {!quote.available && <p role="status">{unavailable[quote.reason]}</p>}
+    </>
   );
 }
 

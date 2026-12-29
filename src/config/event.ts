@@ -28,7 +28,8 @@ export const EVENT_GATES: EventGates = {
   registrationOpen: false,
   abstractPortalOpen: false,
   abstractSubmissionsOpen: false,
-  tariffsPublished: false,
+  // The early bird fees only, from the client's table of 2026-12-29. Registration and payment stay closed.
+  tariffsPublished: true,
   termsPublished: false,
   welcomePublished: false,
   abstractGuidelinesPublished: false,

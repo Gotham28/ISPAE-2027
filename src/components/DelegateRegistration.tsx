@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
 import { earnStamp } from './UnniGuide';
-import { categories, meals, type RegistrationSummary } from '../config/registration';
+import { ACCOMPANYING, categories, meals, type RegistrationSummary } from '../config/registration';
 import { EVENT_GATES } from '../config/event';
 import { EVENT_2027 } from '../data/conference';
 
@@ -49,7 +49,9 @@ export function DelegateRegistration() {
   const [completion, setCompletion] = useState(0);
   const [checking, setChecking] = useState(!open);
   const lookup = checking || !open;
-  const [member, setMember] = useState(false);
+  const [category, setCategory] = useState('');
+  const member = category === 'ISPAE Member';
+  const guest = category === ACCOMPANYING;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState<RegistrationSummary>();
@@ -61,7 +63,7 @@ export function DelegateRegistration() {
     setShowPayment(false);
     setCompletion(0);
     setChecking(check);
-    setMember(false);
+    setCategory('');
     setReceipt(undefined);
     setError('');
   }
@@ -174,7 +176,7 @@ export function DelegateRegistration() {
                 </div>
               ) : (
                 <>
-                  {fields.map(([name, label, auto]) => (
+                  {fields.filter(([name]) => !guest || (name !== 'designation' && name !== 'institution')).map(([name, label, auto]) => (
                     <div className="form-field" key={name}>
                       <label htmlFor={'reg-' + name}>{label}</label>
                       <input id={'reg-' + name} name={name} type={auto === 'tel' ? 'tel' : 'text'} autoComplete={auto}
@@ -184,7 +186,7 @@ export function DelegateRegistration() {
                   <div className="form-field">
                     <label htmlFor="reg-category">Registration category</label>
                     <select name="category" id="reg-category" defaultValue="" required disabled={busy}
-                      onChange={e => setMember(e.target.value === 'ISPAE Member')}>
+                      onChange={e => setCategory(e.target.value)}>
                       <option disabled value="">Choose a category</option>
                       {categories.map(c => <option key={c}>{c}</option>)}
                     </select>
@@ -196,6 +198,10 @@ export function DelegateRegistration() {
                       {meals.map(m => <option key={m}>{m}</option>)}
                     </select>
                   </div>
+                  {guest && <div className="form-field">
+                    <label htmlFor="reg-accompanying">Name of the delegate you are accompanying</label>
+                    <input id="reg-accompanying" name="accompanying" required maxLength={150} disabled={busy} />
+                  </div>}
                   {member && <div className="form-field">
                     <label htmlFor="reg-member">ISPAE membership number{payments !== 'enabled' && ' (optional)'}</label>
                     <input id="reg-member" name="membershipNo" required={payments === 'enabled'} maxLength={80} disabled={busy} />

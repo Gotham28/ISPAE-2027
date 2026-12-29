@@ -3,6 +3,7 @@ import { checkoutEnabled } from './razorpay.js';
 import { feesOpen, paymentPreview, registrationOpen } from './paymentPolicy.js';
 import { registrationQuote } from './registrationQuote.js';
 import { handlePayment } from './paymentHandler.js';
+import { categories } from '../src/config/registration.js';
 
 const gates = vi.hoisted(() => ({ registrationOpen: false, tariffsPublished: false, termsPublished: false }));
 vi.mock('../src/config/event.js', async original => ({
@@ -35,6 +36,32 @@ function production() {
   vi.stubEnv('PAYMENT_TEST_PREVIEW', 'false');
   vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_fixture');
 }
+
+describe('early bird fees', () => {
+  const at = (category: string, time: string) => registrationQuote(category, new Date(time));
+  const now = '2026-12-29T06:00:00Z';
+  it('charges the client\'s table of 2026-12-29', () => {
+    for (const [category, rupees] of [['ISPAE Member', 9500], ['Non ISPAE Member', 10500], ['Trainees / PGs', 7500],
+      ['Pediatricians and Physicians (1-day)', 3000], ['Accompanying Person', 7500]] as const) {
+      expect([category, at(category, now)]).toEqual([category, expect.objectContaining(
+        { available: true, period: 'early', amountPaise: rupees * 100, currency: 'INR', gstIncluded: true })]);
+    }
+  });
+  it('names the dollar fee but takes no online payment for it, nor without a fee', () => {
+    expect(at('International Delegates', now)).toEqual({
+      available: false, reason: 'currency_pending', category: 'International Delegates', period: 'early',
+      amountMinor: 20000, currency: 'USD', gstIncluded: true,
+    });
+    expect(at('Allied HCPs', now)).toEqual({ available: false, reason: 'fee_pending' });
+  });
+  it('knows every category of the form', () => {
+    for (const category of categories) expect([category, at(category, now)]).not.toEqual([category, { available: false, reason: 'unknown_category' }]);
+  });
+  it('ends with 31 March 2027 in India, and then waits for the next fee', () => {
+    expect(at('ISPAE Member', '2027-03-31T18:29:59Z')).toMatchObject({ amountPaise: 950000 });
+    for (const category of categories) expect(at(category, '2027-03-31T18:30:00Z')).toEqual({ available: false, reason: 'fee_pending' });
+  });
+});
 
 describe('Razorpay environments', () => {
   it('keeps the opt-in localhost preview working', () => {

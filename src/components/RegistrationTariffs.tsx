@@ -1,6 +1,5 @@
 import { useRef, useState, type CSSProperties } from 'react';
-import { UsersRound } from 'lucide-react';
-import { currentTariffWindow, TARIFFS, type Fee, type TariffRow } from '../data/landing';
+import { currentTariffWindow, TARIFFS, TERMS, type Fee, type TariffRow } from '../data/landing';
 import { useFlyIn } from './useFlyIn';
 
 function money(fee: Fee, currency: TariffRow['currency']) {
@@ -44,8 +43,6 @@ export function RegistrationTariffs({ onOpenTerms }: { onOpenTerms: () => void }
     );
   }
 
-  const spot = money(TARIFFS.spot, 'INR');
-
   return (
     <div ref={root} className="rg tana-shell">
       <section className="rg-sec" aria-labelledby="tariffs-title">
@@ -53,11 +50,13 @@ export function RegistrationTariffs({ onOpenTerms }: { onOpenTerms: () => void }
           <span className="abs-num" aria-hidden="true">01</span>
           <div>
             <h2 id="tariffs-title">Registration fees</h2>
-            <p>Fees depend on when you register. Pick a period to compare, or read the full table.</p>
+            <p>{TARIFFS.windows.length > 1
+              ? 'Fees depend on when you register. Pick a period to compare, or read the full table.'
+              : 'Early bird fees are for registrations until 31 March 2027.'}</p>
           </div>
         </header>
 
-        <div className="rg-periods" role="group" aria-label="Registration period">
+        {TARIFFS.windows.length > 1 && <div className="rg-periods" role="group" aria-label="Registration period">
           {TARIFFS.windows.map((w, i) => (
             <button
               key={w.id}
@@ -73,7 +72,7 @@ export function RegistrationTariffs({ onOpenTerms }: { onOpenTerms: () => void }
               {open === w.id && <span className="rg-open">Open now</span>}
             </button>
           ))}
-        </div>
+        </div>}
 
         <div className="rg-table-wrap" data-fly>
           <table className="rg-table">
@@ -103,32 +102,13 @@ export function RegistrationTariffs({ onOpenTerms }: { onOpenTerms: () => void }
             </tbody>
           </table>
         </div>
-      </section>
-
-      <section className="rg-sec" aria-labelledby="pay-title">
-        <header className="abs-head" data-fly="left">
-          <span className="abs-num" aria-hidden="true">02</span>
-          <div>
-            <h2 id="pay-title">Spot registration</h2>
-            <p>For online registration, review your category and fee in the registration form above.</p>
-          </div>
-        </header>
-
-        <div className="rg-pay-grid">
-          <div className="rg-spot" data-fly="left">
-            <UsersRound size={28} aria-hidden="true" />
-            <p>Spot registration at the venue</p>
-            <strong>{spot}</strong>
-            <span>plus GST</span>
-          </div>
-        </div>
 
         <ul className="rg-notes" data-fly>
           {TARIFFS.notes.map((note) => <li key={note}>{note}</li>)}
-          <li>
+          {!TERMS.draft && <li>
             Review the registration{' '}
             <button type="button" className="terms-link" onClick={onOpenTerms}>terms and conditions</button>.
-          </li>
+          </li>}
         </ul>
       </section>
     </div>

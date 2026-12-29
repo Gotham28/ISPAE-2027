@@ -3,6 +3,7 @@
 // or labels it until a real value is filled in here. Never replace a pending value with a guess.
 
 import { ABSTRACT_OPENS_ISO, ABSTRACT_DEADLINE_ISO, ABSTRACT_NOTIFY_BY_ISO, EVENT_FACTS, EVENT_GATES, PRESENTER_DEADLINE_ISO } from '../config/event.js';
+import { ACCOMPANYING } from '../config/registration.js';
 import { UDS_LANDMARK_DISTANCES } from './conference.js';
 
 /** Opening of the main meeting, in IST. */
@@ -248,9 +249,8 @@ export const ABSTRACT_GUIDELINES = {
 export type TariffWindow = {
   id: string;
   label: string;
-  /** As printed on the official poster. */
   when: string;
-  /** Last day of the window (inclusive), when the poster gives a full date. */
+  /** Last day of the window (inclusive), in India time. */
   until?: string;
 };
 export type Fee = { amount: number | null; gst: 'incl' | 'plus' | 'none' };
@@ -264,28 +264,29 @@ export type TariffRow = {
 
 const inr = (amount: number | null, gst: Fee['gst']): Fee => ({ amount, gst });
 
-/** Registration fees from the official 2027 poster (Organising Committee). */
+/**
+ * Early bird fees from the client's table of 2026-12-29. The other fees are not final: for the next period add its
+ * window with its last day, and its amount to each row. The form, the server and the fee table then use them.
+ */
 export const TARIFFS = {
-  // Unpublished until the Organising Committee confirms fees, GST and payment arrangements (§5.5).
+  // Fees can be shown before registration and payment open: those have their own switches.
   published: EVENT_GATES.tariffsPublished,
   windows: [
-    { id: 'earliest', label: 'Early early bird', when: '24–25 October only' },
     { id: 'early', label: 'Early bird', when: 'Until 31 March 2027', until: '2027-03-31' },
-    { id: 'regular', label: 'Regular', when: 'Until 31 July 2027', until: '2027-07-31' },
-    { id: 'late', label: 'Late', when: 'Until 30 September 2027', until: '2027-09-30' },
   ] as TariffWindow[],
   rows: [
-    { registrationCategory: 'ISPAE Member', category: 'ISPAE member', currency: 'INR', fees: { earliest: inr(9000, 'incl'), early: inr(9500, 'incl'), regular: inr(10500, 'plus'), late: inr(12500, 'plus') } },
-    { registrationCategory: 'Non ISPAE Member', category: 'Non-ISPAE member', currency: 'INR', fees: { early: inr(10500, 'incl'), regular: inr(11000, 'plus'), late: inr(14000, 'plus') } },
-    { registrationCategory: 'Trainees / PGs', category: 'Trainees and postgraduates', currency: 'INR', fees: { early: inr(7500, 'incl'), regular: inr(8500, 'plus'), late: inr(9500, 'plus') } },
-    { registrationCategory: 'International Delegates', category: 'International delegates', currency: 'USD', fees: { early: inr(150, 'none'), regular: inr(150, 'none'), late: inr(175, 'none') } },
-    { registrationCategory: 'Pediatricians and Physicians (1-day)', category: 'Pediatricians and physicians, one day', currency: 'INR', fees: { early: inr(4000, 'none'), regular: inr(4500, 'none'), late: inr(5000, 'none') } },
-    { registrationCategory: 'Allied HCPs', category: 'Allied healthcare professionals', currency: 'INR', fees: { early: inr(null, 'none'), regular: inr(null, 'none'), late: inr(null, 'none') } },
+    { registrationCategory: 'ISPAE Member', category: 'ISPAE member', currency: 'INR', fees: { early: inr(9500, 'incl') } },
+    { registrationCategory: 'Non ISPAE Member', category: 'Non-ISPAE member', currency: 'INR', fees: { early: inr(10500, 'incl') } },
+    { registrationCategory: 'Trainees / PGs', category: 'Trainees and postgraduates', currency: 'INR', fees: { early: inr(7500, 'incl') } },
+    { registrationCategory: 'Pediatricians and Physicians (1-day)', category: 'Pediatricians and physicians, one day (Sunday)', currency: 'INR', fees: { early: inr(3000, 'incl') } },
+    { registrationCategory: 'International Delegates', category: 'International delegates', currency: 'USD', fees: { early: inr(200, 'incl') } },
+    { registrationCategory: ACCOMPANYING, category: 'Accompanying person', currency: 'INR', fees: { early: inr(7500, 'incl') } },
+    // Not in the client's table. OPEN QUESTION: their fee, or whether they register as another category.
+    { registrationCategory: 'Allied HCPs', category: 'Allied healthcare professionals', currency: 'INR', fees: { early: inr(null, 'none') } },
   ] as TariffRow[],
-  spot: { amount: 15000, gst: 'plus' } as Fee,
   notes: [
-    'GST applies where marked against a fee. Tax treatment for unmarked fees has not been confirmed.',
-    'Fees marked “to be announced” will be published by the Organising Committee.',
+    'All early bird fees include GST.',
+    'Fees after 31 March 2027, and fees marked “to be announced”, will be published by the Organising Committee.',
   ],
 };
 
@@ -294,7 +295,6 @@ const conferenceDate = new Intl.DateTimeFormat('sv-SE', {
 });
 
 export function currentTariffWindow(now: Date) {
-  // The poster gives no year for the October promotion. Only use dated windows.
   const today = conferenceDate.format(now);
   return TARIFFS.windows.find(window => window.until && today <= window.until);
 }
@@ -315,7 +315,7 @@ export const TERMS = {
     {
       heading: 'Fees and payment',
       items: [
-        'GST applies where marked against a fee. Tax treatment for unmarked fees has not been confirmed.',
+        'Early bird fees include GST.',
         'Bank and transaction charges are paid by the delegate.',
         'The fee in force on the date the payment is received applies.',
       ],
