@@ -1,26 +1,6 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { shownAssociations, type Association } from '../data/landing';
-
-// Someone who pauses the logos in one place does not want them moving in the other, so both share one switch.
-let paused = false;
-const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-};
-const usePaused = () => useSyncExternalStore(subscribe, () => paused, () => false);
-
-/** Not shown under prefers-reduced-motion, where nothing moves. */
-function PauseButton() {
-  const isPaused = usePaused();
-  return (
-    <button type="button" className="logo-pause" onClick={() => { paused = !paused; listeners.forEach(listener => listener()); }}>
-      {isPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-      {isPaused ? 'Play logos' : 'Pause logos'}
-    </button>
-  );
-}
 
 function Logos({ items, copy }: { items: Association[]; copy: boolean }) {
   return (
@@ -34,30 +14,18 @@ function Logos({ items, copy }: { items: Association[]; copy: boolean }) {
   );
 }
 
-/**
- * The logos as round medallions, riding a gold arc over the hero's beach: a quarter circle from the top-right corner
- * on wide screens, a rising half circle under the text on small ones. The wheel turns one way and each medallion the
- * other, so the logos stay upright. Both are plain CSS transforms, and stop together. Three rounds of the logos fill
- * the wheel, so several are always in view.
- */
+/** The same logos, small and still, in one line: in the sky on wide screens, under the text on small ones. */
 export function HeroLogos({ associations }: { associations?: Association[] }) {
-  const isPaused = usePaused();
   const items = shownAssociations(associations);
   if (!items.length) return null;
-  const wheel = [0, 1, 2].flatMap(round => items.map(item => ({ ...item, round })));
   return (
-    <>
-      <PauseButton />
-      <div className={isPaused ? 'hero-wheel is-paused' : 'hero-wheel'}>
-        <ul className="hero-wheel-ring" aria-label="Association emblems">
-          {wheel.map(({ name, short, logo, mark, round }, i) => (
-            <li key={`${short}-${round}`} style={{ '--turn': `${i * (360 / wheel.length)}deg` } as CSSProperties} aria-hidden={round > 0 || undefined}>
-              <span><img className={`is-${short.toLowerCase()}`} src={mark ?? logo} alt={round ? '' : `${name} (${short})`} decoding="async" draggable={false} /></span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </>
+    <ul className="hero-logos" aria-label="Association emblems">
+      {items.map(({ name, short, logo, mark }) => (
+        <li key={short}>
+          <img className={`is-${short.toLowerCase()}`} src={mark ?? logo} alt={`${name} (${short})`} decoding="async" draggable={false} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -89,7 +57,7 @@ const TILES_NEEDED = 6;
 
 function LogoRow({ items }: { items: Association[] }) {
   const { track, glideTo } = useGlideSpeed();
-  const isPaused = usePaused();
+  const [isPaused, setPaused] = useState(false);
   const speed = isPaused ? 0 : 1;
   const half = Math.ceil(TILES_NEEDED / items.length);
   useEffect(() => glideTo(speed), [glideTo, speed]);
@@ -102,7 +70,11 @@ function LogoRow({ items }: { items: Association[] }) {
           {Array.from({ length: half * 2 }, (_, i) => <Logos key={i} items={items} copy={i > 0} />)}
         </div>
       </div>
-      <PauseButton />
+      {/* Not shown under prefers-reduced-motion, where nothing moves. */}
+      <button type="button" className="logo-pause" onClick={() => setPaused(!isPaused)}>
+        {isPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+        {isPaused ? 'Play logos' : 'Pause logos'}
+      </button>
     </section>
   );
 }

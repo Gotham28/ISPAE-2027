@@ -49,8 +49,9 @@ describe('association logos', () => {
     }
   });
 
-  it.each(['hero', 'row'] as const)('gives the %s a real button that says what it does', display => {
-    expect(show(display, 6).match(/<button[^>]*>.*?<\/button>/g)).toEqual([expect.stringMatching(/^<button type="button" .*Pause logos<\/button>$/)]);
+  it('gives the moving row a real button that says what it does, and the still hero none', () => {
+    expect(show('hero', 6)).not.toContain('<button');
+    expect(show('row', 6).match(/<button[^>]*>.*?<\/button>/g)).toEqual([expect.stringMatching(/^<button type="button" .*Pause logos<\/button>$/)]);
   });
 
   it('names each list once, differently, and hides every copy', () => {
