@@ -239,14 +239,9 @@ dialog.unni-panel::backdrop { background: #0a271f73; backdrop-filter: none; }
 
 /* Who made this? */
 .unni-makers { padding: 0 6px 4px; }
-.unni-panel .makers-bubble {
-  position: relative; margin: 0 0 14px; padding: 12px 16px; border-radius: 16px; background: #fffdf5; color: #27392c;
-  border: 1.5px solid #dcc08c; font-size: 15px; line-height: 1.45;
-}
-.makers-bubble::after {
-  content: ''; position: absolute; left: 24%; bottom: -8px; z-index: 1; width: 13px; height: 13px; rotate: 45deg; background: inherit;
-  border: solid #dcc08c; border-width: 0 1.5px 1.5px 0;
-}
+/* No scroll bar here. A short screen still scrolls. */
+.unni-panel[data-screen="makers"] .scroll-content { scrollbar-width: none; }
+.unni-panel[data-screen="makers"] .scroll-content::-webkit-scrollbar { display: none; }
 .makers-film { position: relative; border-radius: 18px; overflow: hidden; border: 1.5px solid #dcc08c; box-shadow: 0 8px 22px #5a371026; background: #e9d9b4; }
 .makers-film :is(video,img) { display: block; width: 100%; height: auto; }
 .makers-film button {

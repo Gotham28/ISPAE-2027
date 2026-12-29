@@ -27,9 +27,6 @@ function HighFive() {
 /** Who made this website. The company facts are the ones in the site's footer; add no others. */
 export function Makers() {
   return <div className="unni-makers">
-    <p className="makers-bubble">
-      This is my friend Mochi, the green owl of Gothos Labs. Mochi can fly. I have an umbrella. We manage very well.
-    </p>
     <div className="makers-film"><HighFive /></div>
     <div className="makers-card">
       <img src="/images/logos/gothos-labs-logo.webp" width="396" height="372" alt="" />
