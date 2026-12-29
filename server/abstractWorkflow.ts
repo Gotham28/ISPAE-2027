@@ -2,9 +2,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { recordAccountEvent, RequestError, type Staff } from '../database/reviewerAuth.js';
 import { queueAbstractEmails, requeueDecision, sendAbstractEmails, transaction } from './email.js';
-import { mailbox, RANDOM_REFERENCE } from './registerHandler.js';
+import { isCounted, lockMailbox, placesTaken } from './authorLimit.js';
+import { RANDOM_REFERENCE } from './registerHandler.js';
 import { presenterPaid, presenterPaidOnTime } from './presenterPayment.js';
-import { ABSTRACTS_PER_AUTHOR, REJECTED_ABSTRACTS_COUNT } from '../src/config/event.js';
+import { ABSTRACTS_PER_AUTHOR } from '../src/config/event.js';
 import { indianDate, isAccepted, presentBy, presenterDateOver, statuses } from '../src/data/abstracts.js';
 import type {
   AbstractEvent, AccountLogEntry, CoordinatorAbstract, CoordinatorRow, Decision, FacultyAbstract, FacultyMember, FacultyOverview, FacultyRow,
@@ -25,10 +26,12 @@ const authorColumns = `a.id, a.title, a.authors, a.institution, a.email, a.categ
 const presenterSteps = `(SELECT count(*)::int FROM ispae_2027.abstract_history quiet WHERE quiet.abstract_id=a.id AND quiet.event IN ('presenter', 'extended'))`;
 const facultyRow = `a.id, a.title, a.category, a.preferred_format, a.status, a.version - ${presenterSteps} AS version, a.assigned_at`;
 const facultyAbstract = facultyRow + ', a.body, a.feedback';
-const coordinatorRow = `a.id, a.title, a.authors, a.institution, a.email, a.category, a.preferred_format, a.status,
+const coordinatorRow = `a.id, a.title, a.authors, a.institution, a.category, a.preferred_format, a.status,
   a.format, a.version, a.updated_at, a.assignee_id, a.assigned_at, a.present_by,
-  ${presenterStatus} AS presenter_status, p.name AS presenter_name, p.category AS presenter_category,
+  ${presenterStatus} AS presenter_status, p.name AS presenter_name,
   coalesce(nullif(f.name, ''), f.email) AS assignee_name, f.active AND f.role='faculty' AND f.origin=me.origin AS assignee_active`;
+/** Only when one abstract is opened: casework needs these, the list does not show them. */
+const coordinatorAbstract = coordinatorRow + ', a.email, p.category AS presenter_category, a.body, a.feedback';
 /** "me" is the signed-in coordinator, checked again here. */
 const coordinatorFrom = `FROM ispae_2027.reviewers me CROSS JOIN ispae_2027.abstracts a LEFT JOIN ispae_2027.reviewers f ON f.id=a.assignee_id
   LEFT JOIN public.registrations p ON p.id=a.registration_id
@@ -113,12 +116,9 @@ export function submitAbstract(pool: Pool, codeHash: string, reference: string, 
       content.category, content.preferredFormat, content.body, content.document, content.format,
     ];
     // Simultaneous submissions from one mailbox wait for each other here, or they could pass the limit together.
-    await client.query(`SELECT pg_advisory_xact_lock(2028, hashtext(${mailbox('$1::text')}))`, [email]);
-    const earlier = await client.query<{ others: number; retry: boolean }>(`
-      SELECT count(*) FILTER (WHERE ${mailbox('email')} = ${mailbox('$2::text')} AND status<>'Withdrawn' AND ($3 OR status<>'Rejected'))::int AS others,
-        coalesce(bool_or(code_hash=$1), false) AS retry
-      FROM ispae_2027.abstracts`, [codeHash, email, REJECTED_ABSTRACTS_COUNT]);
-    if (!earlier.rows[0].retry && earlier.rows[0].others >= ABSTRACTS_PER_AUTHOR) {
+    await lockMailbox(client, email);
+    const retry = await client.query('SELECT 1 FROM ispae_2027.abstracts WHERE code_hash=$1', [codeHash]);
+    if (!retry.rowCount && await placesTaken(client, email) >= ABSTRACTS_PER_AUTHOR) {
       throw new RequestError(`No more abstracts can be sent with this email address. The limit is ${ABSTRACTS_PER_AUTHOR} for each author. If you did not send any, write to the secretariat.`, 403);
     }
     const inserted = await client.query<Submission>(`
@@ -252,14 +252,16 @@ interface Rule {
   to?: Status | 'earlier';
   /** Who has the abstract afterwards. 'untouched': as it is, also when nobody has it. */
   assignee: 'chosen' | 'same' | 'nobody' | 'untouched';
+  /** It can bring back an abstract that did not count towards the author's limit. */
+  takesPlace?: true;
 }
 const accepted = ['Accepted (oral)', 'Accepted (e-poster)'] as const;
 const rules = {
   assign: { role: 'coordinator', from: ['Submitted'], to: 'With faculty', assignee: 'chosen' },
   reassign: { role: 'coordinator', from: ['With faculty'], to: 'With faculty', assignee: 'chosen' },
-  reopen: { role: 'coordinator', from: [...accepted, 'Rejected'], to: 'With faculty', assignee: 'same' },
+  reopen: { role: 'coordinator', from: [...accepted, 'Rejected'], to: 'With faculty', assignee: 'same', takesPlace: true },
   withdraw: { role: 'coordinator', from: statuses.filter(status => status !== 'Withdrawn'), to: 'Withdrawn', assignee: 'untouched' },
-  restore: { role: 'coordinator', from: ['Withdrawn'], to: 'earlier', assignee: 'untouched' },
+  restore: { role: 'coordinator', from: ['Withdrawn'], to: 'earlier', assignee: 'untouched', takesPlace: true },
   decide: { role: 'faculty', from: ['With faculty'], assignee: 'same' },
   handBack: { role: 'faculty', from: ['With faculty'], to: 'Submitted', assignee: 'nobody' },
 } as const satisfies Record<string, Rule>;
@@ -282,12 +284,20 @@ const decisionEvents: Record<Decision, AbstractEvent> = {
 /**
  * One statement checks version, status, assignee and both people's active roles, so whoever is
  * second gets 409. The share locks make a deactivation wait, or make this change see it.
+ * A change that takes a place of the author (see authorLimit.ts) is refused when there is none left, and then
+ * nothing of it is saved. Between two statuses that both count, it is never refused.
  */
 async function change(pool: Pool, staff: Staff, name: keyof typeof rules, { id, version, event, to, facultyId, note, feedback }: Change) {
   const rule: Rule = rules[name];
   // Faculty count versions without the steps about the presenter. None can be added while they have the abstract.
   const hidden = rule.role === 'faculty' ? presenterSteps : '0';
   return step(pool, async client => {
+    let before: { email: string; status: Status } | undefined;
+    if (rule.takesPlace) {
+      // The address never changes, and a status that changes after this raises the version, so the update below refuses.
+      before = (await client.query('SELECT email, status FROM ispae_2027.abstracts WHERE id=$1', [id])).rows[0];
+      if (before) await lockMailbox(client, before.email);
+    }
     const result = await client.query<{ id: number; version: number; status: Status }>(`
       WITH actor AS (
         SELECT id, origin FROM ispae_2027.reviewers WHERE id=$1 AND active AND role=$2 FOR SHARE
@@ -315,6 +325,10 @@ async function change(pool: Pool, staff: Staff, name: keyof typeof rules, { id, 
       if (own.rowCount) throw new RequestError('This person sent the abstract. Choose someone else.', 400);
     }
     if (!result.rowCount) throw new RequestError('This abstract has changed or is no longer yours to change. Refresh the list.', 409);
+    if (before && !isCounted(before.status) && isCounted(result.rows[0].status)
+      && await placesTaken(client, before.email) > ABSTRACTS_PER_AUTHOR) {
+      throw new RequestError(`This author already has ${ABSTRACTS_PER_AUTHOR} abstracts, the limit for each author. Withdraw another one before you bring this one back.`, 403);
+    }
     await recordEvent(client, { abstractId: id, event, actorId: staff.id, note });
     return result.rows[0];
   });
@@ -339,7 +353,7 @@ export const handBackAbstract = (pool: Pool, staff: Staff, id: number, version: 
 export const withdrawAbstract = (pool: Pool, staff: Staff, id: number, version: number, reason: string) =>
   change(pool, staff, 'withdraw', { id, version, note: reason, event: 'withdrawn' });
 
-/** Back to the status and faculty member it had. A coordinator's own choice, so the author's limit does not stop it. */
+/** Back to the status and faculty member it had. Refused while the author has no free place. */
 export const restoreAbstract = (pool: Pool, staff: Staff, id: number, version: number) =>
   change(pool, staff, 'restore', { id, version, event: 'restored' });
 
@@ -383,8 +397,8 @@ export async function coordinatorList(pool: Pool, staff: Staff) {
 }
 
 export async function coordinatorOpen(pool: Pool, staff: Staff, id: number): Promise<CoordinatorAbstract> {
-  const result = await pool.query<CoordinatorRow & { body: string; feedback: string }>(`
-    SELECT ${coordinatorRow}, a.body, a.feedback ${coordinatorFrom} AND a.id=$2`, [staff.id, id]);
+  const result = await pool.query<Omit<CoordinatorAbstract, 'history'>>(`
+    SELECT ${coordinatorAbstract} ${coordinatorFrom} AND a.id=$2`, [staff.id, id]);
   if (!result.rowCount) throw new RequestError('Abstract not found. Refresh the list.', 404);
   const history = await pool.query<HistoryEntry>(`
     SELECT h.version, h.event, h.status, coalesce(nullif(p.name, ''), p.email) AS actor,

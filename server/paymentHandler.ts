@@ -27,16 +27,29 @@ function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
+/** On a hosted site nothing may be missing, or a delegate could register and then not be able to pay. */
+const hosted = () => paymentMode() === 'live' || Boolean(process.env.VERCEL_ENV);
+
+/**
+ * Whether new registrations are paid online. The settings answer and the registration itself both ask here.
+ * Disabled: no payment mode is set at all, so people register without paying. Unavailable: one is set, but it is
+ * not known, paused, incomplete or fails its check, so nobody new can register.
+ */
+export async function paymentState(): Promise<'disabled' | 'enabled' | 'unavailable'> {
+  if (!process.env.PAYMENT_MODE) return 'disabled';
+  if (!checkoutEnabled() || !feesOpen()) return 'unavailable';
+  return !hosted() || await checkPayments(true, false) ? 'enabled' : 'unavailable';
+}
+
 export async function handlePayment(request: Request): Promise<Response> {
   try {
     if (request.method !== 'POST') throw new PaymentError('Use POST.', 405);
     const action = new URL(request.url).pathname.replace(/^\/api\/payments\//, '');
     const headers = request.headers;
-    const hosted = paymentMode() === 'live' || Boolean(process.env.VERCEL_ENV);
     const enabled = checkoutEnabled() && feesOpen();
     if (action === 'config') {
-      const ready = enabled && (!hosted || await checkPayments(true, false));
-      return json({ preview: paymentPreview() && ready, enabled: ready, mode: paymentMode() });
+      const state = await paymentState();
+      return json({ state, preview: state === 'enabled' && paymentPreview(), mode: paymentMode() });
     }
     if (action === 'report') {
       if (!deploymentMatchesMode()) throw new PaymentError('Report unavailable in this environment.', 503);
@@ -46,7 +59,7 @@ export async function handlePayment(request: Request): Promise<Response> {
       throw new PaymentError('Unknown endpoint.', 404);
     }
     if (action === 'create-order' && !enabled) throw new PaymentError('New payments are currently closed.', 503);
-    if (action !== 'quote' && hosted && !await checkPayments(true, false)) {
+    if (action !== 'quote' && hosted() && !await checkPayments(true, false)) {
       throw new PaymentError('Payment configuration is incomplete.', 503);
     }
     if (action === 'webhook') {

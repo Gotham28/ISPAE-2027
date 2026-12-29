@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
 import { earnStamp } from './UnniGuide';
 import { categories, meals, type RegistrationSummary } from '../config/registration';
@@ -6,6 +6,7 @@ import { EVENT_GATES } from '../config/event';
 import { EVENT_2027 } from '../data/conference';
 
 import { post, type Quote } from '../paymentClient';
+import { firstState, nextStep, registrationState, reviewedFee } from '../registrationState';
 import { FeeSummary, RegistrationPayment } from './RegistrationPayment';
 
 const fields = [
@@ -18,22 +19,36 @@ const fields = [
 
 /** While registration is closed, only the check of an existing registration is offered. */
 export function DelegateRegistration() {
-  const [config, setConfig] = useState({ preview: false, enabled: false });
-  const [review, setReview] = useState<Quote>();
+  const [state, dispatch] = useReducer(registrationState, firstState);
+  const { payments, preview, quote: review } = state;
   const [showPayment, setShowPayment] = useState(false);
   const requestId = useRef('');
-  const open = EVENT_GATES.registrationOpen || config.preview;
-  useEffect(() => {
-    let active = true;
-    post<typeof config>('payments/config', {}).then(result => {
-      if (!active) return;
-      setConfig(result);
-      if (result.preview) setLookup(false);
-    }).catch(() => { /* Registration lookup remains available independently of payments. */ });
-    return () => { active = false; };
+  const attempts = useRef(0);
+  const requests = useRef(0);
+  const open = EVENT_GATES.registrationOpen || preview;
+  const next = nextStep(state);
+  const load = useCallback(async () => {
+    const attempt = ++attempts.current;
+    dispatch({ type: 'load', attempt });
+    // Without a clear answer nobody new registers. Finding an earlier registration never waits for this.
+    const answer = await post<{ preview?: unknown }>('payments/config', {}).catch(() => undefined);
+    if (attempt !== attempts.current) return;
+    dispatch({ type: 'settings', attempt, answer });
+    if (answer?.preview === true) setChecking(false);
   }, []);
+  useEffect(() => {
+    const tries = attempts;
+    void load();
+    return () => { tries.current++; };
+  }, [load]);
+  function edited() {
+    const request = ++requests.current;
+    dispatch({ type: 'edit', request });
+    return request;
+  }
   const [completion, setCompletion] = useState(0);
-  const [lookup, setLookup] = useState(!open);
+  const [checking, setChecking] = useState(!open);
+  const lookup = checking || !open;
   const [member, setMember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -42,10 +57,10 @@ export function DelegateRegistration() {
 
   function changeMode(check: boolean) {
     requestId.current = '';
-    setReview(undefined);
+    edited();
     setShowPayment(false);
     setCompletion(0);
-    setLookup(check);
+    setChecking(check);
     setMember(false);
     setReceipt(undefined);
     setError('');
@@ -53,14 +68,14 @@ export function DelegateRegistration() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (!lookup && next === 'wait')) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setError('');
     try {
-      if (!lookup && config.enabled && !review) {
-        const quote = await post<Quote>('payments/quote', { category: fields.category });
-        setReview(quote);
+      if (!lookup && next === 'review') {
+        const request = edited();
+        dispatch({ type: 'quote', request, quote: await post<Quote>('payments/quote', { category: fields.category }) });
         requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
         return;
       }
@@ -68,11 +83,13 @@ export function DelegateRegistration() {
       const response = await fetch('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...fields, requestId: requestId.current, action: lookup ? 'lookup' : 'register' }),
+        body: JSON.stringify({ ...fields, ...(!lookup && reviewedFee(state)), requestId: requestId.current, action: lookup ? 'lookup' : 'register' }),
       });
       const result = await response.json();
       if (!response.ok || !result.registration?.referenceCode) {
         setError(result.error || 'Could not complete your request. Please try again.');
+        // The details stay in the form. The settings load again, because payments may have opened or closed since.
+        if (result.reviewFee) await load();
         return;
       }
       setShowPayment(result.payments === true);
@@ -88,7 +105,7 @@ export function DelegateRegistration() {
 
   return (
     <section id="registration-form" ref={panel} className="delegate-portal tana-shell" aria-label="Registration portal">
-      {config.preview && <p className="payment-test">Test preview. Use sample details only. No real payments will be taken.</p>}
+      {preview && <p className="payment-test">Test preview. Use sample details only. No real payments will be taken.</p>}
       {receipt && showPayment ? (
         <RegistrationPayment registration={receipt} reset={() => changeMode(!open)} />
       ) : receipt ? (
@@ -131,13 +148,14 @@ export function DelegateRegistration() {
           <form key={String(lookup)} className="reg-form-body selection-content" onSubmit={submit} aria-busy={busy}
             onInput={e => {
               const fields = Array.from(e.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[required]'));
+              if (!lookup) edited();
               setCompletion(fields.filter(field => field.validity.valid).length / fields.length);
             }}>
             {review && <>
               <h2>Review your registration fee</h2>
               <FeeSummary quote={review} />
               {!review.available && <p>You can save your registration and check back when online payment opens.</p>}
-              <button type="button" className="btn-outline" disabled={busy} onClick={() => setReview(undefined)}>Edit details</button>
+              <button type="button" className="btn-outline" disabled={busy} onClick={edited}>Edit details</button>
             </>}
             <div hidden={!!review}>
             {!lookup && <div className="form-progress" role="progressbar" aria-label="Registration fields completed"
@@ -179,16 +197,21 @@ export function DelegateRegistration() {
                     </select>
                   </div>
                   {member && <div className="form-field">
-                    <label htmlFor="reg-member">ISPAE membership number{!config.enabled && ' (optional)'}</label>
-                    <input id="reg-member" name="membershipNo" required={config.enabled} maxLength={80} disabled={busy} />
+                    <label htmlFor="reg-member">ISPAE membership number{payments !== 'enabled' && ' (optional)'}</label>
+                    <input id="reg-member" name="membershipNo" required={payments === 'enabled'} maxLength={80} disabled={busy} />
                   </div>}
                 </>
               )}
             </div>
             </div>
             {error && <p className="reg-error-banner" role="alert">{error}</p>}
-            <button className="btn-lime reg-submit-btn" disabled={busy}>
-              {busy ? 'Please wait…' : lookup ? 'Find registration' : config.enabled && !review ? 'Review fee' : 'Submit registration'} <ArrowRight size={17} />
+            {!lookup && next === 'wait' && <div className="reg-wait" role="status">
+              <p>{payments === 'loading' ? 'Checking whether registration is ready…'
+                : 'New registrations are not available right now. Your details stay here while you try again. You can still check an earlier registration.'}</p>
+              <button type="button" className="btn-outline" disabled={busy} onClick={() => void load()}>Try again</button>
+            </div>}
+            <button className="btn-lime reg-submit-btn" disabled={busy || (!lookup && next === 'wait')}>
+              {busy ? 'Please wait…' : lookup ? 'Find registration' : next === 'review' ? 'Review fee' : 'Submit registration'} <ArrowRight size={17} />
             </button>
           </form>
         </div>

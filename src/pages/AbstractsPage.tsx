@@ -34,6 +34,20 @@ const SECTIONS = [
 const ETHICS_ICONS = [ShieldCheck, HandHeart, Scale];
 const FORMAT_ICONS = [Mic, Presentation];
 
+/** While the guidelines are a draft, every date of theirs says so where it stands. */
+export function dated(text: string) {
+  const { draft, opens, deadline, selection, presenterRegistration } = ABSTRACT_GUIDELINES;
+  if (!draft) return text;
+  // Without a digit it is "To be announced" or "No deadline". The deadline comes with and without its time, longest first.
+  const all = [deadline, deadline.split(',')[0], opens, selection, presenterRegistration].filter(date => /\d/.test(date));
+  if (!all.length) return text;
+  return text.replace(new RegExp(all.map(date => date.replace(/[()]/g, '\\$&')).join('|'), 'g'), '$& (provisional)');
+}
+
+function DraftNotice({ children }: { children: string }) {
+  return ABSTRACT_GUIDELINES.draft ? <p className="abs-draft tana-shell" role="note">{children}</p> : null;
+}
+
 function SectionHead({ n, id, title, lede }: { n: number; id: string; title: string; lede?: string }) {
   return (
     <header className="abs-head" data-fly="left">
@@ -49,7 +63,7 @@ function SectionHead({ n, id, title, lede }: { n: number; id: string; title: str
 function Rules({ items }: { items: readonly string[] }) {
   return (
     <ol className="abs-rules">
-      {items.map((t, i) => <li key={t} data-fly style={{ '--d': i } as CSSProperties}>{t}</li>)}
+      {items.map((t, i) => <li key={t} data-fly style={{ '--d': i } as CSSProperties}>{dated(t)}</li>)}
     </ol>
   );
 }
@@ -111,7 +125,7 @@ function AbstractGuidelines({ onSubmit, open, onNavigate }: { onSubmit: () => vo
 
         <section id="deadline" className="abs-sec" aria-labelledby="deadline-title">
           <SectionHead n={2} id="deadline" title="Deadline and registration" />
-          <p className="abs-deadline">Submit online by {g.deadline}. Late submissions will not be accepted.</p>
+          <p className="abs-deadline">{g.draft ? `Planned deadline: ${dated(g.deadline)}.` : `Submit online by ${g.deadline}. Late submissions will not be accepted.`}</p>
           <Rules items={g.deadlineAndRegistration} />
           <button type="button" className="abs-withdraw" onClick={() => jump('important-dates')}>View important dates and poster resources</button>
         </section>
@@ -178,7 +192,8 @@ function AbstractGuidelines({ onSubmit, open, onNavigate }: { onSubmit: () => vo
             'Attend your session in person. A judge will ask you to summarise your work and answer questions. Remote presentations are not available.',
             `If you cannot attend, send the replacement presenter’s name to the secretariat before ${g.presenterRegistration}. Only a listed co-author may present in your place, subject to committee approval.`,
           ]} />
-          <a className="abs-withdraw" href="/ISPAE-2027-E-Poster-Guidelines.pdf" download>Download guidelines (PDF)</a>
+          {/* The PDF calls itself a draft, so it goes once the guidelines are published. */}
+          {g.draft && <a className="abs-withdraw" href="/ISPAE-2027-E-Poster-Guidelines.pdf" download>Download guidelines (PDF)</a>}
         </section>
 
         <section id="changes" className="abs-sec" aria-labelledby="changes-title">
@@ -201,10 +216,10 @@ function AbstractGuidelines({ onSubmit, open, onNavigate }: { onSubmit: () => vo
           <table id="important-dates" className="abs-milestones">
             <caption>Abstract Submission Important Dates</caption>
             <tbody>
-              <tr><th scope="row">Submissions open</th><td>{g.opens}</td></tr>
-              <tr><th scope="row">Submission deadline</th><td>{g.deadline}</td></tr>
-              <tr><th scope="row">Notification of selection by</th><td>{g.selection}</td></tr>
-              <tr><th scope="row">Presenter registration deadline</th><td>{g.presenterRegistration}</td></tr>
+              <tr><th scope="row">Submissions open</th><td>{dated(g.opens)}</td></tr>
+              <tr><th scope="row">Submission deadline</th><td>{dated(g.deadline)}</td></tr>
+              <tr><th scope="row">Notification of selection by</th><td>{dated(g.selection)}</td></tr>
+              <tr><th scope="row">Presenter registration deadline</th><td>{dated(g.presenterRegistration)}</td></tr>
             </tbody>
           </table>
         </section>
@@ -214,12 +229,14 @@ function AbstractGuidelines({ onSubmit, open, onNavigate }: { onSubmit: () => vo
             <button type="button" className="gold-button" onClick={onSubmit} aria-describedby="submission-note">
               Submit Your Abstract <ArrowDown size={16} aria-hidden="true" />
             </button>
-            <a className="abs-ghost" href="/ISPAE-2027-E-Poster-Guidelines.pdf" target="_blank" rel="noopener">
+            {g.draft && <a className="abs-ghost" href="/ISPAE-2027-E-Poster-Guidelines.pdf" target="_blank" rel="noopener">
               E-Poster Guidelines <ArrowUpRight size={17} aria-hidden="true" /><span className="visually-hidden">PDF, opens in a new tab</span>
-            </a>
+            </a>}
             <a className="abs-ghost" href="/ISPAE-2027-E-Poster.pptx" download><Download size={17} aria-hidden="true" />Sample Poster Template<span className="visually-hidden">PowerPoint</span></a>
           </div>
-          <p id="submission-note">{open ? 'Save your tracking code after submitting to check your status.' : abstractPortalOpen() ? 'New submissions are currently closed.' : `Submissions open on ${g.opens}. You can already download a draft to your device.`}</p>
+          <p id="submission-note">{open ? 'Save your tracking code after submitting to check your status.' : abstractPortalOpen() ? 'New submissions are currently closed.'
+            : g.draft ? `Submissions are closed. The planned opening date is ${dated(g.opens)}. You can still download a draft to your device.`
+              : `Submissions open on ${g.opens}. You can already download a draft to your device.`}</p>
         </section>
       </div>
     </div>
@@ -288,7 +305,7 @@ function SubmissionForm({ available, revision, onSaved }: {
       <fieldset className="abstract-fields" disabled={busy}>
         {available && !entry && (
           <>
-            <p className="abs-contact">You do not need to register before you submit. If your abstract is accepted, its presenter must be registered and paid by {ABSTRACT_GUIDELINES.presenterRegistration}.</p>
+            <p className="abs-contact">You do not need to register before you submit. If your abstract is accepted, its presenter must be registered and paid by {dated(ABSTRACT_GUIDELINES.presenterRegistration)}.</p>
             <div className="desk-pair" onInput={() => emailAgain.current?.setCustomValidity('')}>
               <div className="form-field">
                 <label htmlFor="email">Your email</label>
@@ -444,7 +461,7 @@ function Presenter({ entry, code, onChange }: { entry: Submission; code: string;
   const [notice, setNotice] = useState('');
   const [issued, setIssued] = useState<{ link: string; version: number }>();
   const { busy, error, run } = useRequest();
-  const date = indianDate(presentBy(entry.present_by));
+  const date = dated(indianDate(presentBy(entry.present_by)));
   const over = presenterDateOver(entry.present_by);
   const linked = entry.presenter_status !== 'Not registered';
   const link = issued?.version === entry.version ? issued.link : '';
@@ -603,7 +620,9 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           <div className="subpage-hero-grid">
             <PageMascot pose="laptop" />
             <h1>Abstract Guidelines</h1>
-            <p role="status">Submissions open on {ABSTRACT_GUIDELINES.opens} and close on {ABSTRACT_GUIDELINES.deadline}.</p>
+            <p role="status">{ABSTRACT_GUIDELINES.draft
+              ? 'Submissions are currently closed. The Scientific Committee has not confirmed submission dates or eligibility requirements yet.'
+              : `Submissions open on ${ABSTRACT_GUIDELINES.opens} and close on ${ABSTRACT_GUIDELINES.deadline}.`}</p>
             <button type="button" className="btn-outline" style={{ marginTop: 18 }}
               onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: smooth() })}>
               View abstract categories <ArrowDown size={16} />
@@ -613,6 +632,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
             <img src="/images/generated/spotlight-3.jpg" alt="Clinicians reviewing research findings" />
           </div>
         </section>
+        <DraftNotice>Draft guidelines for planning only. The Scientific Committee will confirm the requirements before submissions open.</DraftNotice>
         <AbstractGuidelines open={false} onSubmit={() => toPortal('Submit abstract')} onNavigate={onNavigate} />
         <section ref={portal} tabIndex={-1} id="abstract-portal" className="abstract-portal tana-shell" aria-label="Abstract draft">
           <SubmissionForm available={false} onSaved={saved} />
@@ -655,7 +675,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
       <dl className="abs-dates tana-shell">
         <div data-fly style={{ '--d': 0 } as CSSProperties}>
           <dt><CalendarClock size={22} aria-hidden="true" />Submission deadline</dt>
-          <dd>{g.deadline || 'To be announced'}</dd>
+          <dd>{dated(g.deadline || 'To be announced')}</dd>
         </div>
         <div data-fly style={{ '--d': 1 } as CSSProperties}>
           <dt><CalendarDays size={22} aria-hidden="true" />Meeting</dt>
@@ -666,6 +686,8 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
           <dd>Oral and e-poster<small>During the meeting</small></dd>
         </div>
       </dl>
+
+      <DraftNotice>These guidelines are a draft and will be confirmed by the Scientific Committee.</DraftNotice>
 
       <AbstractGuidelines open={!!service?.submissions} onSubmit={() => toPortal('Submit abstract')} onNavigate={onNavigate} />
 
@@ -703,7 +725,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
             </div>
           ) : service.available && !service.submissions ? (
             <div className="reg-form-card" role="status">
-              <h2 className="section-h2">{closedMessage(service.window ?? 'open').replace(/\.$/, '')}</h2>
+              <h2 className="section-h2">{dated(closedMessage(service.window ?? 'open').replace(/\.$/, ''))}</h2>
               <p>{service.window === 'early' && !g.draft ? `You do not need to register before you submit. If your abstract is accepted, its presenter must be registered and paid by ${g.presenterRegistration}.` : g.draft ? 'Submission dates and eligibility requirements are pending Scientific Committee approval. Check this page for updates.' : 'If you have already submitted, choose Check status to see the decision or send a revision.'}</p>
             </div>
           ) : (

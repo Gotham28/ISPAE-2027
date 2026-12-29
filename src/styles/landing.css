@@ -123,6 +123,11 @@
 .assoc { --assoc-gap: clamp(12px, 1.5vw, 20px); --assoc-tile: clamp(168px, 17vw, 224px); padding-block: clamp(32px, 3.6vw, 54px) clamp(4px, .8vw, 12px); }
 .assoc-window { overflow: clip; mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent); }
 .assoc-track { display: flex; width: max-content; padding-block: 12px 20px; }
+.assoc .logo-pause { display: flex; margin-inline: auto; }
+.logo-pause { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 8px 18px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--countdown-surface); color: var(--foreground); font-size: 15px; font-weight: 600; text-shadow: none; cursor: pointer; }
+.logo-pause:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+.beach-hero .logo-pause { margin-top: 16px; }
+.beach-hero .logo-pause:focus-visible { outline-color: var(--hero-gold); }
 .assoc-group { display: flex; flex: none; align-items: center; gap: var(--assoc-gap); margin: 0; padding: 0 var(--assoc-gap) 0 0; list-style: none; }
 .assoc-group li { display: grid; place-items: center; width: var(--assoc-tile); height: calc(var(--assoc-tile) * .6); padding: 14px 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--countdown-surface); transition: transform .25s ease-out, border-color .25s ease-out; }
 .assoc-group img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
@@ -132,6 +137,7 @@
 }
 @keyframes assoc-glide { to { transform: translate3d(-50%, 0, 0); } }
 @media (prefers-reduced-motion: reduce) {
+  .logo-pause, .assoc .logo-pause { display: none; }
   .assoc-window { mask-image: none; }
   .assoc-track { width: auto; }
   .assoc-group[aria-hidden] { display: none; }
@@ -152,6 +158,7 @@
   .hero-wheel-ring { animation: wheel-turn 48s linear infinite; will-change: transform; }
   .hero-wheel li > span { animation: wheel-upright 48s linear infinite; will-change: transform; }
 }
+.hero-wheel.is-paused :is(.hero-wheel-ring, li > span) { animation-play-state: paused; }
 @keyframes wheel-turn { to { transform: rotate(-360deg); } }
 @keyframes wheel-upright { to { transform: rotate(calc(var(--from) + 360deg)); } }
 /* Wide screens: the arc's centre sits on the right edge just below the header. The radius also gives way to short

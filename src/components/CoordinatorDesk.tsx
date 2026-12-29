@@ -4,6 +4,7 @@ import {
   daysToNotify, extensionDays, indianDate, isAccepted, isDecided, isFinal, notifyDate, OVERDUE_DAYS, presentBy, presenterDateOver, type CoordinatorAbstract,
   type CoordinatorRow, type EmailOverview, type EmailProblem, type FacultyOverview, type HistoryEntry,
 } from '../data/abstracts';
+import { abstractColumns, toCsv } from '../data/exports';
 import { download, focusHere, OutOfDate, request, shortDate, showOpened, useRequest } from '../abstractClient';
 
 /** No final decision after the day by which authors should know. */
@@ -33,19 +34,6 @@ const eventNames: Record<EmailProblem['event'], string> = {
   reassigned: 'Reassigned', returned: 'Returned to the author', accepted: 'Accepted', rejected: 'Rejected', 'handed back': 'Handed back', reopened: 'Reopened',
   presenter: 'Presenter confirmed', extended: 'Later date for the presenter', withdrawn: 'Withdrawn', restored: 'Restored', reminder: 'Presenter reminder',
 };
-
-function exportList(rows: CoordinatorRow[]) {
-  const cells = rows.map(row => [
-    row.id, row.title, row.authors, row.institution, row.email, row.category, row.preferred_format, row.status,
-    row.assignee_name ?? '', row.assigned_at ?? '', row.updated_at,
-    row.presenter_status, row.presenter_name ?? '', row.presenter_category ?? '', isAccepted(row.status) ? presenterDate(row) : '',
-  ].map(value => {
-    const text = String(value).replace(/"/g, '""');
-    return '"' + (/^\s*[=+@-]/.test(text) ? "'" : '') + text + '"';
-  }).join(','));
-  download('ISPAE-abstracts.csv',
-    '\uFEFFID,Title,Authors,Institution,Email,Category,Preferred,Status,Faculty,Assigned,Updated,Presenter status,Presenter,Presenter category,Presenter deadline\r\n' + cells.join('\r\n'));
-}
 
 const dateAndTime = (value: string) =>
   new Date(value).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -369,7 +357,7 @@ export function CoordinatorDesk() {
         {entry.status === 'Withdrawn' ? (
           <section>
             <h4>Restore the abstract</h4>
-            <p className="review-note">It gets back the status and faculty member it had before. The author is not emailed about this, so tell them yourself. An earlier decision email that had not gone out yet still goes.</p>
+            <p className="review-note">It gets back the status and faculty member it had before. If it would take the author over the limit, withdraw another of their abstracts first. The author is not emailed about this, so tell them yourself. An earlier decision email that had not gone out yet still goes.</p>
             <button className="btn-lime" disabled={busy} onClick={() => save('restore', target, `#${entry.id} is restored.`)}>{busy ? 'Saving…' : 'Restore'}</button>
           </section>
         ) : (
@@ -427,7 +415,7 @@ export function CoordinatorDesk() {
               <input aria-label="Search abstracts" type="search" placeholder="Title, author, institution, faculty or ID"
                 value={query} onChange={event => setQuery(event.target.value)} />
             </div>
-            <button className="btn-outline" disabled={!visible.length} onClick={() => exportList(visible)}>
+            <button className="btn-outline" disabled={!visible.length} onClick={() => download('ISPAE-abstracts.csv', toCsv(abstractColumns, visible))}>
               <Download size={16} aria-hidden="true" />Export CSV
             </button>
           </div>

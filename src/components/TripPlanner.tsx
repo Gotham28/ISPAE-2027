@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Baby, Check, CloudRain, Heart, Navigation, Palmtree, Pencil, Plus, Presentation, Printer, Repeat2, Share2, Trash2,
+  ArrowRight, ArrowUpRight, Baby, CalendarRange, Check, CloudRain, GraduationCap, Heart, Navigation, Palmtree, Pencil, Plus, Presentation, Printer, Repeat2, Share2, Trash2,
   User, Users, X, type LucideIcon,
 } from 'lucide-react';
 import {
@@ -32,7 +32,7 @@ export function TripInvite() {
 }
 
 const icons: Record<string, LucideIcon> = {
-  meeting: Presentation, kerala: Palmtree, alone: User, partner: Heart, children: Baby, parents: Users,
+  meeting: Presentation, pet: GraduationCap, both: CalendarRange, kerala: Palmtree, alone: User, partner: Heart, children: Baby, parents: Users,
 };
 
 /** unni-boat-sprite.webp starts with 27 frames of one rowing stroke, seven to a row and seven rows. */

@@ -17,7 +17,10 @@ export interface EventGates {
   readonly termsPublished: boolean;
   /** The welcome letter loses its draft label. */
   readonly welcomePublished: boolean;
-  /** The abstract guidelines lose their draft label. */
+  /**
+   * The abstract guidelines lose their draft label. Only on written approval of the full rules and all dates by the
+   * Scientific Committee: a request to change the page is not one. OPEN QUESTION: 15 or 30 August, 15 or 30 September.
+   */
   readonly abstractGuidelinesPublished: boolean;
 }
 
@@ -28,7 +31,7 @@ export const EVENT_GATES: EventGates = {
   tariffsPublished: false,
   termsPublished: false,
   welcomePublished: false,
-  abstractGuidelinesPublished: true,
+  abstractGuidelinesPublished: false,
 };
 
 // Abstract dates from the organisers, 2026-12-23, in India time. The switches above close submissions whatever the

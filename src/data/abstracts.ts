@@ -82,10 +82,10 @@ export interface Submission {
   present_by: string | null;
 }
 
-export interface CoordinatorRow extends Omit<Submission, 'body' | 'feedback'> {
+/** One line of the coordinators' list. Only what the list shows: the email comes with the opened abstract. */
+export interface CoordinatorRow extends Omit<Submission, 'body' | 'feedback' | 'email'> {
   /** From the presenter's registration. Null: none linked. */
   presenter_name: string | null;
-  presenter_category: string | null;
   assignee_id: number | null;
   assignee_name: string | null;
   /** False when the assigned person has been deactivated and the abstract needs someone else. */
@@ -113,6 +113,8 @@ export interface HistoryEntry {
   created_at: string;
 }
 export interface CoordinatorAbstract extends CoordinatorRow {
+  email: string;
+  presenter_category: string | null;
   body: string;
   feedback: string;
   history: HistoryEntry[];

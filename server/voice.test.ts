@@ -90,6 +90,18 @@ it('keeps unpublished eligibility provisional, states the PET dates and distingu
   expect(instructions).toContain('hosts are not the venue');
 });
 
+it('treats the abstract guidelines as a draft while the switch is as shipped, in typed chat and in calls', async () => {
+  vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
+  const send = vi.fn().mockImplementation(async () => new Response('{"output":[]}'));
+  vi.stubGlobal('fetch', send);
+  await request(undefined, { messages: [{ role: 'user', content: 'When is the abstract deadline?' }] });
+  await request();
+  const typed = JSON.parse(send.mock.calls[0][1].body).instructions as string;
+  expect(typed).toContain('draft and pending Scientific Committee approval');
+  expect(typed).not.toMatch(/guidelines are published|15 August|31 August|15 September|Anyone may submit/);
+  expect(JSON.parse(send.mock.calls[1][1].body.get('session')).instructions).toBe(typed);
+});
+
 it('lets typed chat and calls say who made the website', async () => {
   vi.stubEnv('OPENAI_API_KEY', 'test-only-token');
   const send = vi.fn().mockImplementation(async () => new Response('{"output":[]}'));

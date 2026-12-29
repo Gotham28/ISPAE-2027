@@ -1,53 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { download } from '../abstractClient';
+import { paymentColumns, toCsv, type PaymentEntry } from '../data/exports';
 import { message, type Mode } from '../paymentClient';
 import { createPaymentReportSession } from './paymentReportSession';
 
-interface Entry {
-  reference: string;
-  name: string;
-  email: string;
-  category: string;
-  registeredAt: string;
-  status: string;
-  orderId: string | null;
-  paymentId: string | null;
-  capturedAt: string | null;
-  currency: string | null;
-  method: string | null;
-  attempt: string | null;
-  errorCode: string | null;
-  orderAmount: number | null;
-  captured: number;
-  refunded: number;
-  refundState: string | null;
-  receiptStatus: string | null;
-  extraCapture: boolean;
-}
-
 const money = (paise: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
 const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' });
-const rowDay = (row: Entry) => day.format(new Date(row.capturedAt ?? row.registeredAt));
-
-function exportEntries(rows: Entry[]) {
-  function cell(value: unknown) {
-    const text = String(value ?? '').replaceAll('"', '""');
-    return '"' + (/^\s*[=+@-]/.test(text) ? "'" : '') + text + '"';
-  }
-  const header = ['Reference', 'Delegate', 'Email', 'Category', 'Registered (UTC)', 'Status', 'Order',
-    'Payment', 'Method', 'Attempt', 'Error', 'Capture recorded (UTC)', 'Currency', 'Order amount',
-    'Captured', 'Processed refunds', 'Refund states', 'Receipt email', 'Extra capture'];
-  const entries = rows.map(row => [row.reference, row.name, row.email, row.category, row.registeredAt, row.status,
-    row.orderId, row.paymentId, row.method, row.attempt, row.errorCode, row.capturedAt, row.currency,
-    row.orderAmount == null ? '' : row.orderAmount / 100, row.captured / 100, row.refunded / 100, row.refundState,
-    row.receiptStatus, row.extraCapture ? 'Yes' : '']);
-  download('ISPAE-payments.csv', '\uFEFF' + [header, ...entries].map(row => row.map(cell).join(',')).join('\r\n'));
-}
+const rowDay = (row: PaymentEntry) => day.format(new Date(row.capturedAt ?? row.registeredAt));
 
 export default function PaymentReport() {
   const session = useRef(createPaymentReportSession()).current;
   const [key, setKey] = useState('');
-  const [report, setReport] = useState<{ mode: Mode; emailEnabled: boolean; rows: Entry[] }>();
+  const [report, setReport] = useState<{ mode: Mode; emailEnabled: boolean; rows: PaymentEntry[] }>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
@@ -97,7 +61,7 @@ export default function PaymentReport() {
   const rows = (report?.rows ?? []).filter(row =>
     (!filter || row.status === filter || row.attempt === filter)
     && (!date || rowDay(row) === date)
-    && [row.reference, row.name, row.email, row.category, row.orderId, row.paymentId, row.method, row.receiptStatus,
+    && [row.reference, row.category, row.orderId, row.paymentId, row.method, row.receiptStatus,
       row.extraCapture && 'extra capture']
       .join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const count = new Set(rows.map(row => row.reference)).size;
@@ -123,12 +87,13 @@ export default function PaymentReport() {
           {report.mode === 'test' && <p className="payment-test">Test mode · Simulated payments only</p>}
           <div className="reg-success-actions">
             <button className="btn-outline" disabled={busy} onClick={load}>{busy ? 'Refreshing…' : 'Refresh'}</button>
-            <button className="btn-lime" disabled={!rows.length} onClick={() => exportEntries(rows)}>Export filtered CSV</button>
+            <button className="btn-lime" disabled={!rows.length}
+              onClick={() => download('ISPAE-payments.csv', toCsv(paymentColumns, rows))}>Export filtered CSV</button>
             <button className="btn-outline" onClick={signOut}>Sign out</button>
           </div>
           <div className="form-grid-3">
             <label className="form-field">Search
-              <input type="search" placeholder="Delegate, ID or category" value={search} onChange={e => setSearch(e.target.value)} />
+              <input type="search" placeholder="Reference, ID or category" value={search} onChange={e => setSearch(e.target.value)} />
             </label>
             <label className="form-field">Status or attempt
               <select value={filter} onChange={e => setFilter(e.target.value)}>
@@ -147,17 +112,18 @@ export default function PaymentReport() {
             <div><small>Processed refunds recorded</small><strong>{money(refunds)}</strong></div>
             <div><small>After recorded refunds, before charges</small><strong>{money(captured - refunds)}</strong></div>
           </div>
-          <p>Each row shows one payment attempt or a registration awaiting payment. Verify settlement in the merchant dashboard.</p>
+          <p>Each row shows one payment attempt or a registration awaiting payment. Verify settlement in the merchant dashboard. To find the person behind a
+            payment, look up its payment ID there.</p>
           {report.emailEnabled && <p>Accepted emails have reached the mail provider. Check its delivery log for bounces.
             Search for “needs review” to find receipts that ran out of retries.</p>}
           <div className="rg-table-wrap">
             <table className="rg-table">
-              <thead><tr><th>Delegate</th><th>Registration</th><th>Attempt</th><th>Captured</th><th>Refunds</th></tr></thead>
+              <thead><tr><th>Registration</th><th>Status</th><th>Attempt</th><th>Captured</th><th>Refunds</th></tr></thead>
               <tbody>
                 {rows.map(row => (
                   <tr key={row.paymentId ?? row.orderId ?? row.reference}>
-                    <th scope="row">{row.name}<small>{row.email}</small><small>{row.category}</small></th>
-                    <td>{row.status.replaceAll('_', ' ')}<small>{row.reference}</small><small>{rowDay(row)}</small></td>
+                    <th scope="row">{row.reference}<small>{row.category}</small></th>
+                    <td>{row.status.replaceAll('_', ' ')}<small>{rowDay(row)}</small></td>
                     <td>{row.attempt ?? '—'} {row.method}<small>{row.paymentId}</small><small>{row.orderId}</small><small>{row.errorCode}</small></td>
                     <td>{money(row.captured)}{row.extraCapture && <small>Extra capture</small>}
                       {row.receiptStatus && <small>Email · {row.receiptStatus}</small>}</td>

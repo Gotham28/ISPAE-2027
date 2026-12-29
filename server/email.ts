@@ -167,6 +167,15 @@ export const queueAccountEmail = (client: PoolClient, eventId: string) => queueS
   SELECT 'account_' || e.event, e.id, r.id FROM ispae_2027.account_events e JOIN ispae_2027.reviewers r ON r.id=e.reviewer_id
   WHERE e.id=$1 AND r.role='faculty' AND e.event IN ('invited', 'enrolled') ON CONFLICT DO NOTHING`, [eventId]);
 
+const background = new Set<Promise<unknown>>();
+/** Goes on after the answer, on Vercel and on a standalone server, which waits for it before it stops. */
+export function inBackground(work: Promise<unknown>) {
+  const entry = work.catch(() => {}).finally(() => background.delete(entry));
+  background.add(entry);
+  waitUntil(work);
+}
+export const backgroundEmails = () => Promise.all(background);
+
 /**
  * Call after the commit: works through the waiting abstract emails once the answer has gone out, the most
  * important first. What does not go now waits for the next change or the daily runs.
@@ -174,7 +183,7 @@ export const queueAccountEmail = (client: PoolClient, eventId: string) => queueS
 export function sendAbstractEmails(pool: Pool) {
   const settings = emailSettings();
   if (!settings) return;
-  waitUntil(deliver(pool, settings, { abstractsOnly: true }).catch(() => {
+  inBackground(deliver(pool, settings, { abstractsOnly: true }).catch(() => {
     console.error('Abstract step saved, but its emails are still waiting.');
   }));
 }
@@ -340,6 +349,8 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
         SELECT o.id, o.first_attempt_at IS NOT NULL AS maybe_sent
         FROM used CROSS JOIN ispae_2027.email_outbox o LEFT JOIN ispae_2027.abstract_history h ON h.id=o.history_id
         WHERE o.kind <> 'registration_received' AND o.status IN ('queued', 'sending') AND o.due_at <= now()
+          -- Another server may use this database for another site address. Its staff emails wait for it.
+          AND NOT EXISTS (SELECT 1 FROM ispae_2027.reviewers r WHERE r.id=o.reviewer_id AND r.origin IS DISTINCT FROM $5)
           -- An email that may have been sent is already counted.
           AND (o.first_attempt_at IS NOT NULL OR used.abstracts < $1 AND used.everything < $2
             -- The others leave the reserved places free, in both limits.
@@ -354,7 +365,7 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
       SET status='sending', attempts=o.attempts+1, first_attempt_at=coalesce(o.first_attempt_at, now()),
           next_attempt_at=now() + interval '5 minutes'
       FROM due WHERE o.id=due.id RETURNING o.id, due.maybe_sent AS "maybeSent"`,
-      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT, RESERVED_FOR_DECISIONS, usage.everything]);
+      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT, RESERVED_FOR_DECISIONS, usage.everything, process.env.ISPAE_ORIGIN || '']);
     if (!claimed.rowCount) return undefined;
     const { id, maybeSent } = claimed.rows[0];
     // A restore waits for this, or this waits for the restore. Otherwise it could miss an email that is set aside below.
@@ -463,6 +474,12 @@ const MAX_ATTEMPTS = 6;
 const MAX_REFUSALS = 3;
 
 /**
+ * How long a run takes new emails. The last one can need 11 seconds more, and a standalone server stops within 40
+ * seconds (SHUTDOWN_LIMIT_MS in index.ts).
+ */
+export const runLimit = () => process.env.VERCEL ? 35000 : 25000;
+
+/**
  * Send the emails that are due, only one registration email, or only abstract emails. Returns how many were sent.
  * Abstract emails wait while the abstract portal is closed.
  * Nothing is given up on in one run: a refused email goes to the back and is tried again in later runs.
@@ -470,7 +487,7 @@ const MAX_REFUSALS = 3;
  * recognises the repeat (24 hours). After that it waits as 'check' for a person.
  */
 export async function deliver(pool: Pool, settings: EmailSettings, {
-  only = null as string | null, abstractsOnly = false, forMs = 35000, pauseMs = 1000,
+  only = null as string | null, abstractsOnly = false, forMs = runLimit(), pauseMs = 1000,
 } = {}) {
   const until = Date.now() + forMs;
   let sent = 0;

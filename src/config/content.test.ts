@@ -1,9 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Tba } from '../components/Tba';
 import { PetPage } from '../pages/PetPage';
-import { AbstractsPage } from '../pages/AbstractsPage';
 import { abstractCategories, abstractPortalOpen, authorError, indianDate, indianDay, presentBy, presenterDateOver, submissionSwitchOpen } from '../data/abstracts';
 import * as conference from '../data/conference';
 import * as landing from '../data/landing';
@@ -76,16 +75,86 @@ describe('gate driven public content', () => {
     }
   });
 
-  it('publishes the submission dates while the form stays closed', () => {
-    expect(ABSTRACTS_PER_AUTHOR).toBe(2);
-    const faq = conference.FAQ_ITEMS.find(item => item.id === 'registration-abstracts')!.answer;
-    expect(landing.ABSTRACT_GUIDELINES.draft).toBe(false);
-    expect(faq).not.toMatch(/pending|only registered delegates/i);
-    const page = renderToStaticMarkup(createElement(AbstractsPage, { onNavigate: () => undefined }));
-    expect(page).toContain('Submissions open on 1 March 2027 and close on 15 August 2027, 11:59 PM (IST).');
-    expect(page).toContain('Authors will be intimated of the decision via email by 31 August 2027.');
-    expect(page).toContain('href="tel:+918281811464"');
-    expect(page).not.toMatch(/Draft guidelines|has not confirmed/);
+  describe('abstract guidelines', () => {
+    afterEach(() => {
+      vi.doUnmock('./event');
+      vi.resetModules();
+    });
+
+    /** Everything public that follows the switch, loaded with the switch in that position. All other switches as they are. */
+    async function publicText(published: boolean, portal = false) {
+      vi.resetModules();
+      vi.doMock('./event', async original => {
+        const event = await original<typeof import('./event')>();
+        return { ...event, EVENT_GATES: { ...event.EVENT_GATES, abstractGuidelinesPublished: published, abstractPortalOpen: portal } };
+      });
+      const [page, faq, terms] = await Promise.all([import('../pages/AbstractsPage'), import('../data/conference'), import('../data/landing')]);
+      return {
+        page: renderToStaticMarkup(createElement(page.AbstractsPage, { onNavigate: () => undefined })),
+        faq: faq.FAQ_ITEMS.find(item => item.id === 'registration-abstracts')!.answer,
+        terms: terms.TERMS.sections.find(section => section.heading === 'Abstracts and presentations')!.items.join(' '),
+        draft: terms.ABSTRACT_GUIDELINES.draft,
+      };
+    }
+    const pdfLinks = (page: string) => page.match(/href="[^"]*\.pdf"/g) ?? [];
+    /** The dates as the page writes them, each with what follows it. */
+    const dates = (page: string) => [...page.matchAll(/\d{1,2} (?:March|August|September) 2027(?:, 11:59 PM \(IST\))?(.{0,14})/g)];
+
+    it('stay a draft until the Scientific Committee approves them in writing, as their record says', () => {
+      expect(ABSTRACTS_PER_AUTHOR).toBe(2);
+      expect(EVENT_GATES.abstractGuidelinesPublished).toBe(false);
+      expect(landing.ABSTRACT_GUIDELINES.draft).toBe(true);
+      expect(CONTENT_REGISTRY.ABSTRACT_GUIDELINES.approval).toBe('draft');
+    });
+
+    it('as a draft: say so on every layout, promise nothing, and label every date', async () => {
+      const closed = await publicText(false);
+      expect(closed.draft).toBe(true);
+      expect(closed.page).toContain('Submissions are currently closed. The Scientific Committee has not confirmed submission dates or eligibility requirements yet.');
+      expect(closed.page).toContain('Draft guidelines for planning only.');
+      expect(closed.page).toContain('Submissions are closed.');
+      expect(closed.page).not.toMatch(/Late submissions will not be accepted|You can already/);
+      const open = await publicText(false, true);
+      expect(open.page).toContain('These guidelines are a draft and will be confirmed by the Scientific Committee.');
+      for (const { page, faq, terms } of [closed, open]) {
+        expect(page.match(/role="note"/g)).toHaveLength(1);
+        expect(pdfLinks(page)).toHaveLength(2);
+        // Kept, not removed: the milestones table still has all four.
+        const table = page.slice(page.indexOf('id="important-dates"'), page.indexOf('</table>'));
+        expect(dates(table)).toHaveLength(4);
+        expect(dates(page).length).toBeGreaterThan(8);
+        for (const [text, after] of dates(page)) expect([text, after.startsWith(' (provisional)')]).toEqual([text, true]);
+        expect(faq).toContain('pending Scientific Committee confirmation');
+        expect(faq).not.toMatch(/anyone can submit/i);
+        expect(terms).toContain('pending Scientific Committee confirmation');
+        expect(terms).not.toMatch(/\d{4}|must be registered/);
+      }
+    });
+
+    it('as a draft: label the short form of the deadline too, once each', async () => {
+      vi.resetModules();
+      const { dated } = await import('../pages/AbstractsPage');
+      expect(dated('Abstract submission closed on 15 August 2027.')).toBe('Abstract submission closed on 15 August 2027 (provisional).');
+      expect(dated('From 1 March 2027 to 15 August 2027, 11:59 PM (IST).')).toBe('From 1 March 2027 (provisional) to 15 August 2027, 11:59 PM (IST) (provisional).');
+      expect(dated('The meeting is on 15 October 2027.')).toBe('The meeting is on 15 October 2027.');
+    });
+
+    it('once published: give the dates plainly, without a notice or the PDF that calls itself a draft', async () => {
+      const closed = await publicText(true);
+      expect(closed.draft).toBe(false);
+      expect(closed.page).toContain('Submissions open on 1 March 2027 and close on 15 August 2027, 11:59 PM (IST).');
+      expect(closed.page).toContain('Submissions open on 1 March 2027. You can already download a draft to your device.');
+      for (const { page, faq, terms } of [closed, await publicText(true, true)]) {
+        expect(page).toContain('Submit online by 15 August 2027, 11:59 PM (IST). Late submissions will not be accepted.');
+        expect(page).toContain('Authors will be intimated of the decision via email by 31 August 2027.');
+        expect(page).toContain('href="tel:+918281811464"');
+        expect(page).not.toMatch(/role="note"|has not confirmed|provisional|guidelines are a draft/i);
+        expect(pdfLinks(page)).toEqual([]);
+        expect(faq).toContain('Anyone can submit');
+        expect(faq).not.toMatch(/pending|only registered delegates/i);
+        expect(terms).toContain('registered and paid by 15 September 2027');
+      }
+    });
   });
 
   it('uses consistent non-invented GST language in tariff notes and terms', () => {

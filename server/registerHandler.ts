@@ -1,12 +1,11 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { waitUntil } from '@vercel/functions';
 import { database } from './payments.js';
-import { handleNodePayment } from './paymentHandler.js';
-import { checkPayments } from './paymentCheck.js';
-import { feesOpen, paymentPreview, paymentReference, registrationOpen } from './paymentPolicy.js';
+import { handleNodePayment, paymentState } from './paymentHandler.js';
+import { registrationQuote } from './registrationQuote.js';
+import { paymentPreview, paymentReference, registrationOpen } from './paymentPolicy.js';
 import { checkoutEnabled } from './razorpay.js';
-import { deliver, emailSettings, queueRegistrationEmail } from './email.js';
+import { deliver, emailSettings, inBackground, queueRegistrationEmail } from './email.js';
 import { categories, meals, type RegistrationSummary } from '../src/config/registration.js';
 
 export { database };
@@ -82,6 +81,7 @@ async function tooMany(req: IncomingMessage) {
 }
 
 class TooMany extends Error {}
+class FeeChanged extends Error {}
 
 /** Registrations allowed for one mailbox. Normalize only verified consumer Gmail aliases. */
 const MAILBOX_LIMIT = 5;
@@ -101,7 +101,7 @@ function lookupMailbox(email: string) {
 /** Plain addresses only, in lower case: 'x<someone@example.org>' would reach someone@example.org each time x changes. */
 export const PLAIN_EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
-async function save(req: IncomingMessage, body: Record<string, unknown>, email: string) {
+async function save(req: IncomingMessage, body: Record<string, unknown>, email: string, billing: boolean) {
   if (!PLAIN_EMAIL.test(email)) throw new InvalidRequest('Please enter a valid email.');
   const category = field(body.category);
   const dietary = field(body.dietary);
@@ -111,7 +111,6 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
     throw new InvalidRequest('Please check the registration category and meal preference.');
   }
   const member = category === 'ISPAE Member';
-  const billing = checkoutEnabled() && feesOpen();
   if (billing && member && !body.membershipNo) throw new InvalidRequest('Enter your ISPAE membership number.');
   if (billing && category === 'Non ISPAE Member' && (body.isMember === true || body.isMember === 'Yes')) {
     throw new InvalidRequest('Check your membership category.');
@@ -125,6 +124,14 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
     reference, field(body.name), email, contact, field(body.designation), field(body.institution),
     field(body.stateCity), category, member, member && body.membershipNo ? field(body.membershipNo, 80) : null, dietary,
   ];
+
+  if (billing) {
+    // Priced again now. A category that cannot be paid online yet has no fee, so the delegate sends none.
+    const quote = registrationQuote(category);
+    if (body.period !== (quote.available ? quote.period : undefined) || body.amountPaise !== (quote.available ? quote.amountPaise : undefined)) {
+      throw new FeeChanged('The fee has changed or was not reviewed. Please review the fee again. If you see this again, refresh this page.');
+    }
+  }
 
   if (await tooMany(req)) throw new TooMany('Too many registrations from this connection. Please try again in an hour.');
 
@@ -194,21 +201,24 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
       return sendJson(res, 200, { ok: true, payments: checkoutEnabled(), registration: rows.rows[0] });
     }
     if (body.action !== 'register') throw new InvalidRequest('Choose a valid registration action.');
-    // Do not silently save unpayable registrations when a hosted checkout is misconfigured.
-    if ((process.env.PAYMENT_MODE === 'live' || (process.env.VERCEL_ENV && process.env.PAYMENT_MODE)) &&
-        (!feesOpen() || !await checkPayments(true, false))) {
+    // Do not silently save registrations that cannot be paid.
+    const payments = await paymentState();
+    if (payments === 'unavailable') {
       return sendJson(res, 503, { error: 'Registration payments are temporarily unavailable. Please try again later.' });
     }
-    const saved = await save(req, body, email);
+    const saved = await save(req, body, email, payments === 'enabled');
     if (!saved) return sendJson(res, 409, {
       error: 'This email is already registered. Select Check registration and enter your saved reference.',
     });
     // The delegate gets the reference at once; the email goes out after the answer.
-    if (saved.emailId) waitUntil(sendNow(saved.emailId));
-    sendJson(res, 201, { ok: true, payments: checkoutEnabled() && feesOpen(), registration: { ...saved.registration, emailing: Boolean(saved.emailId && emailSettings()) } });
+    if (saved.emailId) inBackground(sendNow(saved.emailId));
+    sendJson(res, 201, { ok: true, payments: payments === 'enabled', registration: { ...saved.registration, emailing: Boolean(saved.emailId && emailSettings()) } });
   } catch (error) {
     if (error instanceof InvalidRequest || error instanceof SyntaxError) {
       return sendJson(res, 400, { error: error instanceof InvalidRequest ? error.message : 'Invalid request.' });
+    }
+    if (error instanceof FeeChanged) {
+      return sendJson(res, 409, { error: error.message, reviewFee: true });
     }
     if (error instanceof TooMany) {
       return sendJson(res, 429, { error: error.message });

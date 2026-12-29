@@ -8,7 +8,8 @@ import { Client, Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { abstractCategories, acceptsRevisions, daysToNotify, declarations, extendedDate, extensionDays, submissionWindow } from '../src/data/abstracts';
 import { draftsOf } from '../src/abstractClient';
-import type { EmailOverview, FacultyOverview } from '../src/data/abstracts';
+import { abstractColumns, toCsv } from '../src/data/exports';
+import type { CoordinatorRow, EmailOverview, FacultyOverview } from '../src/data/abstracts';
 import {
   ABSTRACT_DAILY_LIMIT, deliver, queueReminders, requeueDecision, RESERVED_FOR_DECISIONS, SHARED_DAILY_LIMIT, transaction, type EmailSettings,
 } from './email';
@@ -416,6 +417,23 @@ describe.skipIf(!url)('abstract workflow', () => {
       await submit();
     });
 
+    it('refuses submissions behind the closed switches, whether the guidelines are a draft or published', async () => {
+      const guidelines = gates as typeof gates & { abstractGuidelinesPublished: boolean };
+      const shipped = guidelines.abstractGuidelinesPublished;
+      try {
+        for (const published of [false, true]) {
+          guidelines.abstractGuidelinesPublished = published;
+          for (const [portal, submissions, status] of [[false, false, 503], [false, true, 503], [true, false, 403]] as const) {
+            Object.assign(gates, { abstractPortalOpen: portal, abstractSubmissionsOpen: submissions });
+            expect([published, portal, submissions, (await call('submit', { ...entry, code: randomUUID() })).status]).toEqual([published, portal, submissions, status]);
+          }
+        }
+      } finally {
+        guidelines.abstractGuidelinesPublished = shipped;
+      }
+      expect(await rows('SELECT 1 FROM ispae_2027.abstracts')).toEqual([]);
+    });
+
     it('closes new submissions without closing the portal, and the portal closes everything', async () => {
       const { c, a } = await people();
       const { code, id, version } = await submit();
@@ -677,6 +695,123 @@ describe.skipIf(!url)('abstract workflow', () => {
     });
   });
 
+  describe('the limit for each author, when a coordinator brings an abstract back', () => {
+    beforeEach(() => { limit.now = limit.real; });
+    const again = (email = entry.email) => call('submit', { ...entry, email, code: randomUUID() });
+    /** Everything that a refused change must leave as it was. */
+    const everything = () => Promise.all(['abstracts', 'abstract_history', 'email_outbox'].map(table =>
+      rows(`SELECT to_jsonb(t) AS row FROM ispae_2027.${table} t ORDER BY t.id`)));
+    const counted = async () => (await rows("SELECT count(*)::int AS n FROM ispae_2027.abstracts WHERE status<>'Withdrawn'"))[0].n;
+    async function withdrawn(token: string, email = entry.email) {
+      const { id, version } = await submit({ email });
+      expect((await call('withdraw', { id, version, reason: 'x' }, token)).status).toBe(200);
+      return { id, version: version + 1 };
+    }
+    /** Holds the lock of a mailbox until both requests wait for it, so that they really meet. */
+    async function together(first: () => Promise<Reply>, second: () => Promise<Reply>) {
+      const holder = await pool.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query("SELECT pg_advisory_xact_lock(2028, hashtext('asha@example.org'))");
+        const both = Promise.all([first(), second()]);
+        await waiting(2);
+        await holder.query('COMMIT');
+        return (await both).map(reply => reply.status).sort();
+      } finally {
+        holder.release();
+      }
+    }
+
+    it('refuses a restore once a replacement has taken the place, and changes nothing', async () => {
+      const { c } = await people();
+      const gone = await withdrawn(c.token);
+      const kept = await submit();
+      await submit();
+      const before = await everything();
+      const refused = await call('restore', gone, c.token);
+      expect([refused.status, refused.body.error]).toEqual([403,
+        'This author already has 2 abstracts, the limit for each author. Withdraw another one before you bring this one back.']);
+      expect(await everything()).toEqual(before);
+      // An outdated request is told so, also when the mailbox is full.
+      expect((await call('restore', { ...gone, version: gone.version - 1 }, c.token)).status).toBe(409);
+      expect((await call('restore', { id: kept.id, version: kept.version }, c.token)).status).toBe(409);
+      expect(await everything()).toEqual(before);
+      // With a free place it works again, and the author then has two.
+      expect((await call('withdraw', { id: kept.id, version: kept.version, reason: 'x' }, c.token)).status).toBe(200);
+      expect((await call('restore', gone, c.token)).status).toBe(200);
+      expect((await again()).status).toBe(403);
+    });
+
+    it('counts versions of one Gmail address together, and other addresses apart', async () => {
+      const { c } = await people();
+      const gone = await withdrawn(c.token, 'asha.nair@gmail.com');
+      const other = await withdrawn(c.token, 'binu@example.org');
+      await submit({ email: 'ashanair+one@gmail.com' });
+      await submit({ email: 'a.s.h.a.nair@googlemail.com' });
+      expect((await call('restore', gone, c.token)).status).toBe(403);
+      expect((await call('restore', other, c.token)).status).toBe(200);
+    });
+
+    it('lets only one of a restore and a new submission take the last place', async () => {
+      const { c } = await people();
+      const gone = await withdrawn(c.token);
+      await submit();
+      expect(await together(() => call('restore', gone, c.token), () => again())).toEqual([200, 403]);
+      expect(await counted()).toBe(2);
+    });
+
+    it('lets only one of two restores take the last place', async () => {
+      const { c } = await people();
+      const [one, two] = [await withdrawn(c.token), await withdrawn(c.token)];
+      await submit();
+      expect(await together(() => call('restore', one, c.token), () => call('restore', two, c.token))).toEqual([200, 403]);
+      expect(await counted()).toBe(2);
+    });
+
+    describe('and rejected ones', () => {
+      /** One rejected abstract and two others of the same author. */
+      async function full(c: { token: string }, a: { id: number; token: string }) {
+        limit.rejectedCount = false;
+        const { id, version } = await submit();
+        await call('assign', { id, version, faculty: a.id }, c.token);
+        expect((await call('decide', { id, version: 2, decision: 'Rejected', feedback: 'No results' }, a.token)).status).toBe(200);
+        return { rejected: { id, version: 3 }, others: [await submit(), await submit()] };
+      }
+
+      it('do not count: reopening one needs a free place', async () => {
+        const { c, a } = await people();
+        const { rejected, others } = await full(c, a);
+        const before = await everything();
+        expect((await call('reopen', { ...rejected, version: 2, reason: 'x' }, c.token)).status).toBe(409);
+        expect((await call('reopen', { ...rejected, reason: 'x' }, c.token)).status).toBe(403);
+        expect(await everything()).toEqual(before);
+        await call('withdraw', { ...others[0], reason: 'x' }, c.token);
+        expect((await call('reopen', { ...rejected, reason: 'x' }, c.token)).status).toBe(200);
+        expect((await again()).status).toBe(403);
+      });
+
+      it('do not count: one can go and come back as rejected without a place', async () => {
+        const { c, a } = await people();
+        const { rejected } = await full(c, a);
+        expect((await call('withdraw', { ...rejected, reason: 'x' }, c.token)).status).toBe(200);
+        expect((await call('restore', { id: rejected.id, version: 4 }, c.token)).status).toBe(200);
+        expect(await state(rejected.id)).toMatchObject({ status: 'Rejected', version: 5 });
+      });
+
+      it('count: reopening moves nothing into a place, also for an author who is above the limit already', async () => {
+        const { c, a } = await people();
+        const { rejected } = await full(c, a);
+        limit.rejectedCount = true;
+        expect(await counted()).toBe(3);
+        expect((await call('reopen', { ...rejected, reason: 'x' }, c.token)).status).toBe(200);
+        expect((await call('decide', { id: rejected.id, version: 4, decision: 'Accepted (oral)' }, a.token)).status).toBe(200);
+        // Withdrawn from there, it cannot come back while the other two are in.
+        expect((await call('withdraw', { id: rejected.id, version: 5, reason: 'x' }, c.token)).status).toBe(200);
+        expect((await call('restore', { id: rejected.id, version: 6 }, c.token)).status).toBe(403);
+      });
+    });
+  });
+
   describe('permissions', () => {
     const staffActions = ['list', 'open', 'decide', 'hand-back', 'assign', 'reassign', 'reopen', 'download', 'faculty', 'invite', 'deactivate', 'emails', 'resend',
       'withdraw', 'restore', 'extend'];
@@ -783,6 +918,29 @@ describe.skipIf(!url)('abstract workflow', () => {
         expect(reply.text).not.toMatch(/"(authors|institution|email|format|document|registration_id|code_hash|history)"/);
         expect(reply.text).not.toMatch(/registr|paid|payment|presenter|present_by|2027-09-20|updated_at/i);
       }
+    });
+
+    it('sends the coordinators’ list without the fields that no screen shows, and keeps people out of its file', async () => {
+      const { c, a } = await people();
+      const { code, id, version } = await submit({ title: 'SENTINELTITLE', authors: 'SENTINELAUTHOR', institution: 'SENTINELHOSPITAL' });
+      await call('assign', { id, version, faculty: a.id }, c.token);
+      await call('decide', { id, version: 2, decision: 'Accepted (oral)', feedback: 'SENTINELREMARK' }, a.token);
+      expect((await confirmWithLink({ code, version: 3 }, binu)).status).toBe(200);
+      const list = (await call('list', {}, c.token)).body as unknown as CoordinatorRow[];
+      expect(list).toHaveLength(1);
+      expect(Object.keys(list[0]).sort()).toEqual(['assigned_at', 'assignee_active', 'assignee_id', 'assignee_name', 'authors', 'category',
+        'format', 'id', 'institution', 'preferred_format', 'present_by', 'presenter_name', 'presenter_status', 'status', 'title',
+        'updated_at', 'version']);
+      const file = toCsv(abstractColumns, list);
+      expect(file).toContain('Accepted (oral)');
+      expect(file).not.toMatch(/sentinel|asha|binu|alex|cora|example\.org|kape/i);
+      // Opening one abstract still gives what the casework needs.
+      expect((await call('open', { id }, c.token)).body).toMatchObject({
+        email: 'asha@example.org', authors: 'SENTINELAUTHOR', presenter_name: 'Binu Das', presenter_category: 'ISPAE Member', assignee_name: 'Dr Alex',
+      });
+      // Faculty and authors get neither the list nor the file.
+      for (const action of ['list', 'open']) expect((await call(action, { id }, a.token)).text).not.toMatch(/SENTINEL(AUTHOR|HOSPITAL)|binu|example\.org/i);
+      expect((await call('list')).status).toBe(401);
     });
 
     it('ends access of a deactivated person on their next request', async () => {
@@ -1885,14 +2043,24 @@ describe.skipIf(!url)('abstract workflow', () => {
       expect(await rows("SELECT status FROM ispae_2027.email_outbox WHERE kind='account_enrolled' ORDER BY id DESC LIMIT 1")).toEqual([{ status: 'dropped' }]);
     });
 
-    it('drops a queued coordinator notice when the reviewer origin changes before delivery', async () => {
-      const { c } = await people();
+    it.each(['https://other.test', ''])('leaves the staff emails of another site address to its own server: this one is %j', async here => {
+      const { c, a } = await people();
+      const { id } = await submit();
+      await call('assign', { id, version: 1, faculty: a.id }, c.token);
       await submit();
-      await pool.query("UPDATE ispae_2027.reviewers SET origin='https://other.test' WHERE id=$1", [c.id]);
       sendingOn();
+      const staff = 'SELECT kind, status, attempts, first_attempt_at FROM ispae_2027.email_outbox WHERE reviewer_id IS NOT NULL ORDER BY id';
+      vi.stubEnv('ISPAE_ORIGIN', here);
       await deliver(pool, settings, fast);
-      expect(sent.map(mail => mail.to)).toEqual(['asha@example.org']);
-      expect(await rows("SELECT status FROM ispae_2027.email_outbox WHERE kind='abstract_coordinator'")).toEqual([{ status: 'dropped' }]);
+      // Authors have no site address of their own, so theirs go out from either server.
+      expect(sent.map(mail => mail.to)).toEqual(['asha@example.org', 'asha@example.org']);
+      const untouched = { status: 'queued', attempts: 0, first_attempt_at: null };
+      expect(await rows(staff)).toEqual(['abstract_coordinator', 'abstract_faculty', 'abstract_coordinator'].map(kind => ({ kind, ...untouched })));
+      vi.stubEnv('ISPAE_ORIGIN', origin);
+      await deliver(pool, settings, fast);
+      expect(sent.slice(2).map(mail => mail.to).sort()).toEqual(['alex@kape.test', 'cora@kape.test']);
+      // The first notice is out of date since the assignment, so its own server sets it aside.
+      expect((await rows(staff)).map(row => row.status)).toEqual(['dropped', 'sent', 'sent']);
     });
 
     it('drops a rate-limited staff notice when that reviewer is deactivated during delivery', async () => {

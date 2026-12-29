@@ -92,7 +92,7 @@ Each link is single-use and works only for the version of the accepted abstract 
 
 Presenter status is computed on each read. Live Razorpay settlement updates paid_registrations and removes automated access after a full refund. Manual entries remain independent. Only captures with a remaining balance count. A signed capture event can establish an earlier payment time than local verification. If the event is missing, check apparently late payments against the provider before withdrawal and extend the deadline for verified on-time payments.
 
-After the deadline nothing happens by itself. Under **Presenter payment review**, coordinators can see accepted abstracts with a late, missing or unpaid presenter registration. A coordinator can give an abstract a later date before the meeting or withdraw it with a reason. An extension that covers the payment timestamp changes the presenter status to **Paid**. Withdrawing works from any status and takes the abstract off the faculty list. The author is emailed without the reason. **Restore** gives back the earlier status and faculty member, and does not email the author about it. A decision email that had not gone out before the withdrawal still goes. Restoring ignores the limit of two abstracts. Faculty never see registration, payment or presenter status. The version number they get leaves out steps about the presenter, so it can be lower than the one in the history.
+After the deadline nothing happens by itself. Under **Presenter payment review**, coordinators can see accepted abstracts with a late, missing or unpaid presenter registration. A coordinator can give an abstract a later date before the meeting or withdraw it with a reason. An extension that covers the payment timestamp changes the presenter status to **Paid**. Withdrawing works from any status and takes the abstract off the faculty list. The author is emailed without the reason. **Restore** gives back the earlier status and faculty member, and does not email the author about it. A decision email that had not gone out before the withdrawal still goes. Restoring, and reopening while rejected abstracts do not count, need a free place within the limit of two abstracts. A coordinator who is refused can withdraw another abstract of that author first. Faculty never see registration, payment or presenter status. The version number they get leaves out steps about the presenter, so it can be lower than the one in the history.
 
 ## Limits
 
@@ -109,7 +109,7 @@ Keep request bodies, cookies and invitation command output out of logs. Invitati
 
 # Conference email
 
-Emails go out through Resend. A registration adds its "registration received" email to a queue in the same transaction, then the server tries to send it. Two daily runs (`vercel.json`, `/api/cron/emails`) send whatever is still waiting.
+Emails go out through Resend. A registration adds its "registration received" email to a queue in the same transaction, then the server tries to send it. Two daily runs (`vercel.json`, `/api/cron/emails`) send whatever is still waiting. A standalone server (`npm start`) does the same work itself: when it starts, and five minutes after each run ends.
 
 One connection can register 20 people in a clock hour, so up to 40 around the turn of the hour. One mailbox can register 5 times. Consumer Gmail dot and tag variants on `gmail.com` and `googlemail.com` share this quota and the per-mailbox lookup quota. Other domains retain dots and plus tags. Change the limits in `server/registerHandler.ts`. While registration is closed, delegates can still look up their own registration with its exact email and reference, with 20 lookups per connection and 10 per mailbox in a clock hour. Imported registrations with short or numbered references cannot be looked up until they get a new random reference. The same applies to a reference entered for an abstract or its presenter. Lookup, new abstracts, presenter links and confirmation, and reviewer sign-in need the `form_use` table.
 
@@ -163,7 +163,7 @@ npm run email -- retry failed
 
 `status` and `retry` use the database in `DATABASE_URL`, also when it comes from `.env`, and print its host first. Check that host. A registration made on a local preview that uses the live database is emailed by the next daily run.
 
-`status` lists emails that need attention. `failed` was refused six times, at least 30 minutes apart, for example because of a wrong address or setting. On a busy day that takes hours, on a quiet one about three days. `check` may or may not have arrived: look it up in Resend before using `retry`, which can send a second copy.
+`status` lists emails that need attention. `failed` was refused six times, at least 30 minutes apart, for example because of a wrong address or setting. With the two daily runs on Vercel that takes hours on a busy day and about three days on a quiet one; on a standalone server, which tries every few minutes, about three hours. `check` may or may not have arrived: look it up in Resend before using `retry`, which can send a second copy.
 
 Emails tried in an earlier run are sent after all others, so bad addresses do not hold up the rest.
 

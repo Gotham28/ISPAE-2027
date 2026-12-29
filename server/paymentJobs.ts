@@ -130,14 +130,24 @@ export async function runPaymentJobs(hosted = false) {
   }
 }
 
-export function startPaymentJobs() {
-  if (!checkoutEnabled() || !process.env.DATABASE_URL) return;
+/** Returns a stop, done when the current run has ended. */
+export function startPaymentJobs(): () => Promise<void> {
+  if (!checkoutEnabled() || !process.env.DATABASE_URL) return async () => {};
+  let timer: NodeJS.Timeout | undefined;
+  let stopped = false;
+  let current = Promise.resolve();
   async function tick() {
     try {
       await runPaymentJobs();
-    } finally {
-      setTimeout(tick, 60000).unref();
+    } catch {
+      console.error('Payment jobs could not run.');
     }
+    if (!stopped) timer = setTimeout(() => { current = tick(); }, 60000).unref();
   }
-  void tick();
+  current = tick();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    return current;
+  };
 }

@@ -9,6 +9,8 @@ import { handleRegistrationRequest } from './registerHandler';
 import { checkPayments } from './paymentCheck';
 import { database } from './payments';
 import { startPaymentJobs } from './paymentJobs';
+import { backgroundEmails } from './email';
+import { startEmailJobs } from './emailJobs';
 
 const root = resolve('dist');
 const types: Record<string, string> = {
@@ -72,6 +74,36 @@ const server = createServer(async (req, res) => {
   }
 });
 
+/** A run of the emails ends within about 36 seconds (runLimit in email.ts). A host that kills sooner loses nothing: what was cut off is due again later. */
+const SHUTDOWN_LIMIT_MS = 40_000;
+
+function stopOnSignal(stopJobs: (() => Promise<void>)[]) {
+  let stopping = false;
+  async function stop() {
+    if (stopping) return;
+    stopping = true;
+    setTimeout(() => {
+      console.error('ISPAE stopped before its work had ended.');
+      process.exit(1);
+    }, SHUTDOWN_LIMIT_MS).unref();
+    const closed = new Promise<void>(done => { server.close(() => done()); });
+    // Browsers keep connections open between requests. Those would hold the server up.
+    const idle = setInterval(() => server.closeIdleConnections(), 250);
+    await Promise.all([closed.then(backgroundEmails), ...stopJobs.map(stopJob => stopJob())]);
+    clearInterval(idle);
+    if (process.env.DATABASE_URL) await database().end();
+    process.exit(0);
+  }
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      void stop().catch(() => {
+        console.error('ISPAE could not stop cleanly.');
+        process.exit(1);
+      });
+    });
+  }
+}
+
 async function main() {
   const checkOnly = process.argv.includes('--check-payments');
   if (checkOnly || process.env.PAYMENT_MODE === 'live') {
@@ -83,7 +115,7 @@ async function main() {
     }
   }
   server.listen(Number(process.env.PORT ?? 4187), process.env.HOST || '127.0.0.1', () => {
-    startPaymentJobs();
+    stopOnSignal([startPaymentJobs(), startEmailJobs()]);
     const address = server.address();
     if (address && typeof address === 'object') console.log('ISPAE listening on port', address.port);
   });
