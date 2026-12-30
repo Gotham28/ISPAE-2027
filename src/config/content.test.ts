@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Tba } from '../components/Tba';
 import { PetPage } from '../pages/PetPage';
+import { TermsPage } from '../pages/TermsPage';
 import { abstractCategories, abstractPortalOpen, authorError, indianDate, indianDay, presentBy, presenterDateOver, submissionSwitchOpen } from '../data/abstracts';
 import * as conference from '../data/conference';
 import * as landing from '../data/landing';
@@ -25,10 +26,19 @@ describe('gate driven public content', () => {
   it('takes its public state from the canonical gates', () => {
     expect(landing.REGISTER_CTA_LABEL).toBe(EVENT_GATES.registrationOpen ? 'Register Now' : 'Registration updates');
     expect(landing.TARIFFS.published).toBe(EVENT_GATES.tariffsPublished);
-    // The fees are public before the form: no registration and no payment yet.
-    expect(EVENT_GATES).toMatchObject({ tariffsPublished: true, registrationOpen: false, termsPublished: false });
+    expect(EVENT_GATES).toMatchObject({ tariffsPublished: true, registrationOpen: true, termsPublished: true });
     expect(abstractPortalOpen()).toBe(EVENT_GATES.abstractPortalOpen);
     expect(submissionSwitchOpen()).toBe(EVENT_GATES.abstractPortalOpen && EVENT_GATES.abstractSubmissionsOpen);
+  });
+
+  it('publishes the registration link, fee information and cancellation contact together', () => {
+    expect(landing.REGISTER_CTA_LABEL).toBe('Register Now');
+    expect(landing.TERMS.draft).toBe(false);
+    const page = renderToStaticMarkup(createElement(TermsPage));
+    expect(page).toContain('Cancellation and refunds');
+    expect(page).toContain(conference.SECRETARIAT_CONTACT.phone);
+    expect(page).toContain('Early bird fees include GST.');
+    expect(page).not.toContain('The refund schedule will be published');
   });
 
   it('takes no abstracts while the portal is closed, whatever the other switch says', () => {

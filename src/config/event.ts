@@ -25,12 +25,12 @@ export interface EventGates {
 }
 
 export const EVENT_GATES: EventGates = {
-  registrationOpen: false,
+  registrationOpen: true,
   abstractPortalOpen: false,
   abstractSubmissionsOpen: false,
-  // The early bird fees only, from the client's table of 2026-12-29. Registration and payment stay closed.
+  // Early bird fees only. The server also checks payment readiness and the order pause.
   tariffsPublished: true,
-  termsPublished: false,
+  termsPublished: true,
   welcomePublished: false,
   abstractGuidelinesPublished: false,
 };
