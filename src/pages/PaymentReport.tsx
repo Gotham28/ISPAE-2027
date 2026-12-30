@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { download } from '../abstractClient';
+import { LIVE_TEST } from '../config/registration';
 import { paymentColumns, toCsv, type PaymentEntry } from '../data/exports';
 import { message, type Mode } from '../paymentClient';
 import { createPaymentReportSession } from './paymentReportSession';
@@ -64,7 +65,7 @@ export default function PaymentReport() {
     && [row.reference, row.category, row.orderId, row.paymentId, row.method, row.receiptStatus,
       row.extraCapture && 'extra capture']
       .join(' ').toLowerCase().includes(search.trim().toLowerCase()));
-  const count = new Set(rows.map(row => row.reference)).size;
+  const count = new Set(rows.filter(row => row.category !== LIVE_TEST).map(row => row.reference)).size;
   const captured = rows.reduce((sum, row) => sum + row.captured, 0);
   const refunds = rows.reduce((sum, row) => sum + row.refunded, 0);
 
@@ -85,6 +86,7 @@ export default function PaymentReport() {
       ) : (
         <>
           {report.mode === 'test' && <p className="payment-test">Test mode · Simulated payments only</p>}
+          {rows.some(row => row.category === LIVE_TEST) && <p>Live gateway tests count towards payment totals only. They grant no admission.</p>}
           <div className="reg-success-actions">
             <button className="btn-outline" disabled={busy} onClick={load}>{busy ? 'Refreshing…' : 'Refresh'}</button>
             <button className="btn-lime" disabled={!rows.length}

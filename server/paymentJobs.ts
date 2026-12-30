@@ -1,3 +1,4 @@
+import { LIVE_TEST } from '../src/config/registration.js';
 import { emailQuotaUse, lockEmailQuota, remainingDecisionReserve, SHARED_DAILY_LIMIT } from './email.js';
 import { checkPayments } from './paymentCheck.js';
 import { database, reconcileScheduledOrder, retryPaymentAccess, transaction } from './payments.js';
@@ -51,6 +52,7 @@ export async function deliverReceipt() {
       JOIN payment_orders o ON o.id=p.order_id
       JOIN registrations r ON r.id=o.registration_id
       WHERE o.mode='live' AND o.status='paid' AND p.status='captured' AND r.payment_status='paid'
+        AND o.category <> $2
         AND p.captured_at > now() - interval '23 hours'
         AND p.receipt_sent_at IS NULL AND p.receipt_attempts < 6
         AND (p.receipt_retry_at IS NULL OR p.receipt_retry_at <= now())
@@ -60,7 +62,7 @@ export async function deliverReceipt() {
           WHERE prior_order.registration_id=r.id AND prior_order.mode=o.mode
             AND (prior.captured_at, prior.razorpay_payment_id) < (p.captured_at, p.razorpay_payment_id))
       ORDER BY p.captured_at, p.razorpay_payment_id LIMIT 1 FOR UPDATE OF p SKIP LOCKED`,
-    [usage.everything + await remainingDecisionReserve(client) < SHARED_DAILY_LIMIT]);
+    [usage.everything + await remainingDecisionReserve(client) < SHARED_DAILY_LIMIT, LIVE_TEST]);
     const candidate = result.rows[0];
     if (!candidate) return undefined;
     const claimed = await client.query<{ receipt_attempts: number }>(`

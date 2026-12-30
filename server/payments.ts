@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { LIVE_TEST } from '../src/config/registration.js';
 import { Pool, type PoolClient } from 'pg';
 import { feesOpen, paymentReference } from './paymentPolicy.js';
 import { registrationQuote } from './registrationQuote.js';
@@ -101,7 +102,7 @@ async function refreshSettlement(client: PoolClient, order: Order) {
     UPDATE payment_orders SET status='paid', reconcile_after=now() + interval '10 hours'
     WHERE id=$1 AND status <> 'paid' AND EXISTS (
       SELECT 1 FROM payment_transactions WHERE order_id=$1 AND captured_at IS NOT NULL)`, [order.id]);
-  const result = await client.query<{ changed: boolean }>(`
+  const result = await client.query<{ changed: boolean; category: string }>(`
     WITH totals AS (
       SELECT min(p.captured_at) FILTER (WHERE p.refunded_minor < p.amount_minor) AS first_capture,
         CASE WHEN bool_and(p.refunded_minor=p.amount_minor) THEN 'refunded'
@@ -115,8 +116,8 @@ async function refreshSettlement(client: PoolClient, order: Order) {
       FROM registrations r CROSS JOIN totals WHERE r.id=$1
     )
     UPDATE registrations r SET paid_at=changed.first_capture, payment_status=changed.status
-    FROM changed WHERE r.id=$1 RETURNING changed.changed`, [order.registration_id, paymentMode()]);
-  if (!result.rowCount || paymentMode() !== 'live') return;
+    FROM changed WHERE r.id=$1 RETURNING changed.changed, r.category`, [order.registration_id, paymentMode()]);
+  if (!result.rowCount || paymentMode() !== 'live' || result.rows[0].category === LIVE_TEST) return;
 
   const queued = await client.query(`
     INSERT INTO payment_access_sync (registration_id) VALUES ($1)
@@ -136,9 +137,9 @@ async function syncAbstractAccess(client: PoolClient, registrationId: string) {
     await client.query("SELECT set_config('lock_timeout', '500ms', true)");
     await client.query(`
       INSERT INTO ispae_2027.paid_registrations (registration_id, paid_at, source)
-      SELECT id, paid_at, 'razorpay' FROM registrations WHERE id=$1 AND payment_status IN ('paid','partially_refunded')
+      SELECT id, paid_at, 'razorpay' FROM registrations WHERE id=$1 AND category <> $2 AND payment_status IN ('paid','partially_refunded')
       ON CONFLICT (registration_id) DO UPDATE SET paid_at=excluded.paid_at
-        WHERE paid_registrations.source='razorpay' AND paid_registrations.paid_at IS DISTINCT FROM excluded.paid_at`, [registrationId]);
+        WHERE paid_registrations.source='razorpay' AND paid_registrations.paid_at IS DISTINCT FROM excluded.paid_at`, [registrationId, LIVE_TEST]);
     await client.query(`
       DELETE FROM ispae_2027.paid_registrations p USING registrations r
       WHERE p.registration_id=r.id AND r.id=$1 AND p.source='razorpay'

@@ -3,10 +3,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { database } from './payments.js';
 import { handleNodePayment, paymentState } from './paymentHandler.js';
 import { registrationQuote } from './registrationQuote.js';
-import { paymentPreview, paymentReference, registrationOpen } from './paymentPolicy.js';
+import { paymentPreview, paymentReference, registrationOpen, validLiveTestCode } from './paymentPolicy.js';
 import { checkoutEnabled } from './razorpay.js';
 import { deliver, emailSettings, inBackground, queueRegistrationEmail } from './email.js';
-import { ACCOMPANYING, categories, meals, type RegistrationSummary } from '../src/config/registration.js';
+import { ACCOMPANYING, categories, LIVE_TEST, meals, type RegistrationSummary } from '../src/config/registration.js';
 
 export { database };
 
@@ -104,10 +104,14 @@ export const PLAIN_EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-
 async function save(req: IncomingMessage, body: Record<string, unknown>, email: string, billing: boolean) {
   if (!PLAIN_EMAIL.test(email)) throw new InvalidRequest('Please enter a valid email.');
   const category = field(body.category);
+  const liveTest = category === LIVE_TEST;
+  if (liveTest && (!billing || !validLiveTestCode(body.testCode))) {
+    throw new InvalidRequest('Check the organiser code or ask whether the test has closed.');
+  }
   const dietary = field(body.dietary);
   const contact = field(body.contactNo, 32);
   if (contact.replace(/\D/g, '').length < 7) throw new InvalidRequest('Please enter a valid phone number.');
-  if (!categories.includes(category) || !meals.includes(dietary)) {
+  if ((!liveTest && !categories.includes(category)) || !meals.includes(dietary)) {
     throw new InvalidRequest('Please check the registration category and meal preference.');
   }
   const member = category === 'ISPAE Member';
@@ -119,7 +123,8 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
   const token = typeof body.requestId === 'string' && /^[a-f0-9-]{36}$/i.test(body.requestId)
     ? createHmac('sha256', String(process.env.DATABASE_URL)).update(email + '|' + body.requestId).digest('hex').slice(0, 24)
     : randomBytes(12).toString('hex');
-  const reference = 'ISPAE27-' + token.toUpperCase();
+  // Test receipts must never match the delegate reference used by the abstract workflow.
+  const reference = (liveTest ? 'ISPAE27-TEST-' : 'ISPAE27-') + token.toUpperCase();
   // Guests have no designation or institution. Those columns say who they are and whom they come with.
   const guest = category === ACCOMPANYING;
   const values = [
@@ -131,6 +136,7 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
   if (billing) {
     // Priced again now. A category that cannot be paid online yet has no fee, so the delegate sends none.
     const quote = registrationQuote(category);
+    if (liveTest && !quote.available) throw new InvalidRequest('The live test is closed.');
     if (body.period !== (quote.available ? quote.period : undefined) || body.amountPaise !== (quote.available ? quote.amountPaise : undefined)) {
       throw new FeeChanged('The fee has changed or was not reviewed. Please review the fee again. If you see this again, refresh this page.');
     }
@@ -143,6 +149,13 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
   const client = await database().connect();
   try {
     await client.query('BEGIN');
+    if (liveTest) {
+      // Serialise the one test slot across all mailboxes. Allow an identical submission to retry.
+      await client.query('SELECT pg_advisory_xact_lock(2027, 10)');
+      const used = await client.query(
+        'SELECT 1 FROM registrations WHERE category=$1 AND reference_code <> $2 LIMIT 1', [LIVE_TEST, reference]);
+      if (used.rowCount) throw new InvalidRequest('Test already reserved. Use Check registration with the saved email and reference.');
+    }
     await client.query('SELECT pg_advisory_xact_lock(hashtext(' + mailbox('$1::text') + '))', [email]);
     const result = await client.query<RegistrationSummary & { id: string }>(`
       INSERT INTO registrations (reference_code, name, email, contact_no, designation, institution,
@@ -161,7 +174,7 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
     if (uses > MAILBOX_LIMIT) throw new TooMany('Too many registrations with versions of this email address. Please use each delegate’s own address.');
     const { id, ...registration } = result.rows[0];
     if (billing) await client.query("UPDATE registrations SET payment_status='pending' WHERE id=$1", [id]);
-    const emailId = paymentPreview() ? null : await queueRegistrationEmail(client, id);
+    const emailId = liveTest || paymentPreview() ? null : await queueRegistrationEmail(client, id);
     await client.query('COMMIT');
     return { registration, emailId };
   } catch (error) {

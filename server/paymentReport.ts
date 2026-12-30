@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { LIVE_TEST } from '../src/config/registration.js';
 import { database } from './payments.js';
 import type { PaymentEntry } from '../src/data/exports.js';
 import { organiserConfigured, paymentMode, PaymentError } from './razorpay.js';
@@ -15,6 +16,7 @@ export async function paymentReport(authorization?: string) {
   // Local test databases may predate the optional live email migration.
   const emailEnabled = mode === 'live' && process.env.PAYMENT_EMAILS_ENABLED === 'true';
   const receiptStatus = emailEnabled ? `CASE
+    WHEN r.category = $2 THEN NULL
     WHEN p.receipt_sent_at IS NOT NULL THEN 'accepted'
     WHEN p.status IS DISTINCT FROM 'captured' OR r.payment_status <> 'paid' OR extra.capture THEN NULL
     WHEN p.receipt_attempts >= 6 OR p.captured_at <= now() - interval '23 hours' THEN 'needs review'
@@ -54,6 +56,6 @@ export async function paymentReport(authorization?: string) {
     WHERE o.id IS NOT NULL OR NOT EXISTS (
       SELECT 1 FROM payment_orders other WHERE other.registration_id=r.id
     )
-    ORDER BY r.created_at DESC, p.created_at DESC`, [mode]);
+    ORDER BY r.created_at DESC, p.created_at DESC`, emailEnabled ? [mode, LIVE_TEST] : [mode]);
   return { mode, emailEnabled, rows: result.rows };
 }

@@ -1,5 +1,13 @@
 # ISPAE 2027 payments
 
+## One live ₹10 gateway check
+
+Keep the normal live settings. In Vercel Production only, set `PAYMENT_LIVE_TEST_CODE` to a new random 32-character lowercase hex value and deploy. Generate it in PowerShell with `node -e "process.stdout.write(require('node:crypto').randomBytes(16).toString('hex'))" | Set-Clipboard`. Keep the code out of Git, logs and URLs.
+
+Open the normal `/register` page. Select **Test** under **Registration category** and paste the organiser code in the form. Anyone can see the option while enabled, but only the code holder can reserve it. Use a separate mailbox. Save the reference immediately. The option disappears once saved. Use **Check registration** with the same email and reference to resume. This is a real ₹10 payment. It grants no admission or presenter access and sends no conference emails.
+
+Check the payment ID, amount and captured status in the live dashboard and match the site receipt. Remove the variable and redeploy to close new test checkouts. Existing orders can still settle. Keep the labelled registration with its linked financial records. There is no database migration or automatic refund.
+
 ## Local checkout
 
 Use Node 22.13 or later. Install dependencies with `npm ci`. Keep credentials in the ignored project-root `.env` or the host's secret settings. The template is `.env.example`. Keep `PAYMENT_MODE=test` on a separate development database.
