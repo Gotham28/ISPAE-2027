@@ -93,13 +93,13 @@ describe('Razorpay environments', () => {
     vi.stubEnv('PAYMENT_MODE', undefined);
     expect(await config()).toEqual([200, { state: 'disabled', preview: false, mode: 'test' }]);
   });
-  it('tells a hosted site whose payment check fails from one without payments', async () => {
+  it('cannot fall back to free registration on a misconfigured production deployment', async () => {
     production();
     gates.registrationOpen = gates.tariffsPublished = gates.termsPublished = true;
     // Everything is set but the database.
     expect(await config()).toEqual([200, { state: 'unavailable', preview: false, mode: 'live' }]);
     vi.stubEnv('PAYMENT_MODE', undefined);
-    expect(await config()).toEqual([200, { state: 'disabled', preview: false, mode: 'test' }]);
+    expect(await config()).toEqual([200, { state: 'unavailable', preview: false, mode: 'test' }]);
   });
   it('blocks simulated checkout on production', async () => {
     vi.stubEnv('VERCEL_ENV', 'production');

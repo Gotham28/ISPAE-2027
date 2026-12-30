@@ -194,9 +194,28 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
   assert.equal((await status(manual)).status, 'refunded');
   assert.equal((await access(manual)).source, 'manual');
 
+  // A reconciled registration predates the gateway. Do not create a
+  // payment ID or add it to the amount captured through Razorpay.
+  const legacyLookup = { ref: 'ISPAE27-' + 'A'.repeat(24), email: 'earlier@example.org' };
+  await db.query(`
+    INSERT INTO registrations (reference_code,name,email,contact_no,designation,institution,state_city,
+      category,dietary,payment_status,manual_payment_confirmed_at)
+    VALUES ($1,'Earlier delegate',$2,'1234567890','Doctor','Fixture','Kochi','ISPAE Member','Veg','paid',now())`,
+    [legacyLookup.ref, legacyLookup.email]);
+  assert.deepEqual((await post('status', legacyLookup)).payment, { status: 'manually_paid', enabled: false, mode: 'live' });
+  const { paymentAction } = await app.ssrLoadModule('/server/payments.ts');
+  const attempt = await paymentAction('create-order', legacyLookup);
+  assert.equal(attempt.payment.status, 'manually_paid');
+  assert.equal(attempt.checkout, undefined);
+
   process.env.PAYMENT_ADMIN_TOKEN = reportKey;
   await apply('db/payments.sql');
   const { rows } = await post('report', {}, { Authorization: 'Bearer ' + reportKey });
+  const prior = rows.find(row => row.reference === legacyLookup.ref);
+  assert.equal(prior.status, 'manually_paid');
+  assert.equal(prior.captured, 0);
+  assert.equal(prior.paymentId, null);
+  assert.equal(prior.orderId, null);
   const reportExtra = rows.find(row => row.paymentId === extraPayment.id);
   assert.equal(reportExtra.extraCapture, true);
   assert.equal(reportExtra.refunded, amount);

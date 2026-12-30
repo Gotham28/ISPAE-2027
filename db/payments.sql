@@ -1,10 +1,11 @@
--- Apply after db/schema.sql. Existing registration receipts carry no payment evidence.
+-- Apply after db/schema.sql. Never infer settlement from a registration alone.
 BEGIN;
 
 ALTER TABLE public.registrations
   ADD COLUMN IF NOT EXISTS payment_status text NOT NULL DEFAULT 'unverified'
     CHECK (payment_status IN ('unverified', 'pending', 'paid', 'partially_refunded', 'refunded')),
-  ADD COLUMN IF NOT EXISTS paid_at timestamptz;
+  ADD COLUMN IF NOT EXISTS paid_at timestamptz,
+  ADD COLUMN IF NOT EXISTS manual_payment_confirmed_at timestamptz;
 
 -- Reserve an order locally before contacting Razorpay. Retain the quoted price
 -- even if the published tariff changes before the payment is confirmed.

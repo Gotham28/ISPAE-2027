@@ -32,11 +32,11 @@ const hosted = () => paymentMode() === 'live' || Boolean(process.env.VERCEL_ENV)
 
 /**
  * Whether new registrations are paid online. The settings answer and the registration itself both ask here.
- * Disabled: no payment mode is set at all, so people register without paying. Unavailable: one is set, but it is
+ * Disabled: local registration without a payment mode. Unavailable: hosted settings are missing or the mode is
  * not known, paused, incomplete or fails its check, so nobody new can register.
  */
 export async function paymentState(): Promise<'disabled' | 'enabled' | 'unavailable'> {
-  if (!process.env.PAYMENT_MODE) return 'disabled';
+  if (!process.env.PAYMENT_MODE) return process.env.VERCEL || process.env.VERCEL_ENV ? 'unavailable' : 'disabled';
   if (!checkoutEnabled() || !feesOpen()) return 'unavailable';
   return !hosted() || await checkPayments(true, false) ? 'enabled' : 'unavailable';
 }

@@ -82,7 +82,7 @@ export default async function voice(req: IncomingMessage & { body?: unknown }, r
       if (!allowed('text:' + ip, 12)) return fail(429);
       const messages = data.messages;
       if (!Array.isArray(messages) || !messages.length || messages.length > 9 ||
-        messages.at(-1)?.role !== 'user' || messages.some(m =>
+        messages[messages.length - 1]?.role !== 'user' || messages.some(m =>
           !['user', 'assistant'].includes(m?.role) || typeof m.content !== 'string' ||
           !m.content.trim() || m.content.length > (m.role === 'user' ? 500 : 2400))) return fail(400);
       try {

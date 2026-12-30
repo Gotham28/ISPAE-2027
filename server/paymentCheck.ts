@@ -32,7 +32,7 @@ export async function checkPayments(hosted: boolean, verbose = true, launch = fa
     try {
       const db = database();
       await db.query(`
-        SELECT reference_code, email, paid_at, payment_status FROM registrations LIMIT 0;
+        SELECT reference_code, email, paid_at, payment_status, manual_payment_confirmed_at FROM registrations LIMIT 0;
         SELECT id, mode, registration_id, razorpay_order_id, tariff_period, amount_minor, currency, status, reconcile_after FROM payment_orders LIMIT 0;
         SELECT razorpay_payment_id, order_id, amount_minor, captured_at, status, refunded_minor FROM payment_transactions LIMIT 0;
         SELECT mode, event_id, event_type, processed_at FROM payment_webhook_events LIMIT 0;

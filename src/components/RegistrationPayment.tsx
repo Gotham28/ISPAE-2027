@@ -49,6 +49,7 @@ const titles = {
   unverified: 'Payment requires verification',
   pending: 'Payment pending',
   paid: 'Payment received',
+  manually_paid: 'Payment confirmed by the Secretariat',
   refunded: 'Payment refunded',
   partially_refunded: 'Partial refund recorded',
 };
@@ -104,7 +105,7 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
     <div className="reg-success-panel payment-panel" aria-busy={busy}>
       {payment?.mode === 'test' && <p className="payment-test">Test mode · Simulated payments only</p>}
       <div className="reg-success-head" role="status">
-        {receipt ? <CheckCircle2 size={24} /> : <Clock size={24} />}
+        {receipt || payment?.status === 'manually_paid' ? <CheckCircle2 size={24} /> : <Clock size={24} />}
         <div>
           <h3>{payment ? titles[payment.status] : 'Registration saved'}</h3>
           <p>Reference ID <strong className="tabular payment-reference">{registration.referenceCode}</strong></p>
@@ -120,6 +121,7 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
       <DelegateSummary delegate={registration} />
       {registration.emailing && <p>We will email your registration reference to {registration.email}.</p>}
       {payment?.status === 'unverified' && <p>Contact the Secretariat to reconcile your earlier registration before paying.</p>}
+      {payment?.status === 'manually_paid' && <p>Your earlier payment is confirmed. No further payment is needed.</p>}
       {receipt && (
         <>
         <div className="payment-quote">
