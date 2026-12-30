@@ -122,6 +122,20 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
     FROM ispae_2027.paid_registrations p JOIN registrations r ON r.id=p.registration_id WHERE p.registration_id=$1`,
   [account.id])).rows[0];
 
+  // Use fixture keys and a disposable database. Neither call creates a real order.
+  assert.deepEqual(await post('config', {}), { mode: 'live', preview: false, state: 'unavailable' });
+  await post('create-order', {}, {}, 503);
+  process.env.PAYMENT_ORDERS_PAUSED = 'false';
+  try {
+    assert.deepEqual(await post('config', {}), { mode: 'live', preview: false, state: 'enabled' });
+    const fee = await post('quote', { category: 'ISPAE Member' });
+    assert.equal(fee.enabled, true);
+    assert.equal(fee.amountPaise, amount);
+    assert.equal((await db.query('SELECT 1 FROM payment_orders')).rowCount, 0);
+  } finally {
+    process.env.PAYMENT_ORDERS_PAUSED = 'true';
+  }
+
   const unavailable = await delegate('unavailable');
   const unavailablePayment = capture(unavailable, 'Unavailable', 1000);
   const verified = await post('verify', {

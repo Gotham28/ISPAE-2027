@@ -4,7 +4,7 @@
 
 import { ABSTRACT_OPENS_ISO, ABSTRACT_DEADLINE_ISO, ABSTRACT_NOTIFY_BY_ISO, EVENT_FACTS, EVENT_GATES, PRESENTER_DEADLINE_ISO } from '../config/event.js';
 import { ACCOMPANYING } from '../config/registration.js';
-import { UDS_LANDMARK_DISTANCES } from './conference.js';
+import { SECRETARIAT_CONTACT, UDS_LANDMARK_DISTANCES } from './conference.js';
 
 /** Opening of the main meeting, in IST. */
 export const MEETING_START_ISO: string = EVENT_FACTS.meetingStartIso;
@@ -342,7 +342,6 @@ export function currentTariffWindow(now: Date) {
 }
 
 export const TERMS = {
-  // DRAFT for the Organising Committee to approve before publishing.
   draft: !EVENT_GATES.termsPublished,
   sections: [
     {
@@ -358,7 +357,7 @@ export const TERMS = {
       heading: 'Fees and payment',
       items: [
         'Early bird fees include GST.',
-        'Bank and transaction charges are paid by the delegate.',
+        'The website sends the registration fee shown at review to Razorpay. Check the final amount in Checkout before authorising payment.',
         'The fee in force on the date the payment is received applies.',
       ],
     },
@@ -366,7 +365,7 @@ export const TERMS = {
       heading: 'Cancellation and refunds',
       items: [
         'Cancellation requests must be made in writing to the Secretariat.',
-        'The refund schedule will be published with the 2027 tariffs.',
+        `Before you pay, contact the Organising Secretary on ${SECRETARIAT_CONTACT.phone} for cancellation deadlines and refund eligibility.`,
       ],
     },
     {

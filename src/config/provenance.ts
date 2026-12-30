@@ -56,7 +56,7 @@ export const CONTENT_REGISTRY = {
   ABOUT_CITY: { edition: '2027', approval: 'unconfirmed', source: 'src/data/landing.ts; ISPAE Brochure 2.png "Explore Thiruvananthapuram"' },
   ABSTRACT_GUIDELINES: { edition: '2027', approval: 'draft', source: 'src/data/landing.ts; awaiting written approval by the Scientific Committee. The client brief of 2026-12-27 asked for the notice to go, which does not settle the dates or the rules' },
   TARIFFS: { edition: '2027', approval: 'draft', source: 'src/data/landing.ts; early bird fees from the client\'s table of 2026-12-29, who asked for them on the site and expects small changes at most; the other fees are not final' },
-  TERMS: { edition: '2027', approval: 'draft', source: 'src/data/landing.ts; awaiting the Organising Committee' },
+  TERMS: { edition: '2027', approval: 'unconfirmed', source: 'Launch approved by KAPE per project owner. Exact refund schedule and allocation of bank charges were not supplied. See src/data/landing.ts.' },
   EVENT_MESSAGING: { edition: '2027', approval: 'approved', source: 'Client brief, 2026-12-27' },
   COMMITTEE_ROLES: { edition: '2027', approval: 'approved', source: 'Client list of 2026-12-29' },
   COMMITTEES: { edition: '2027', approval: 'approved', source: 'Client list of 2026-12-29; portraits from the committee page of ispae2026.com, as the client asked' },

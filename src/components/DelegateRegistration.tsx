@@ -217,7 +217,8 @@ export function DelegateRegistration() {
               <button type="button" className="btn-outline" disabled={busy} onClick={() => void load()}>Try again</button>
             </div>}
             <button className="btn-lime reg-submit-btn" disabled={busy || (!lookup && next === 'wait')}>
-              {busy ? 'Please wait…' : lookup ? 'Find registration' : next === 'review' ? 'Review fee' : 'Submit registration'} <ArrowRight size={17} />
+              {busy ? 'Please wait…' : lookup ? 'Find registration' : next === 'review' ? 'Review fee'
+                : review?.available ? 'Save and continue to payment' : 'Submit registration'} <ArrowRight size={17} />
             </button>
           </form>
         </div>

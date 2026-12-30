@@ -21,7 +21,7 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
               </div>
             </div>
             <p>{EVENT_GATES.registrationOpen
-              ? 'Submit your delegate details and save your reference to check your registration and payment status.'
+              ? 'Enter your details, review your fee and save your reference. For eligible categories, choose Pay to open Razorpay. Already registered? Select Check registration to resume.'
               : EVENT_2027.registrationStatus}</p>
           </div>
 

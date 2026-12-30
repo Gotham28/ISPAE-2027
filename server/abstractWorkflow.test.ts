@@ -18,7 +18,8 @@ import {
 const background = vi.hoisted(() => [] as Promise<unknown>[]);
 vi.mock('@vercel/functions', () => ({ waitUntil: (work: Promise<unknown>) => { background.push(work); } }));
 
-const gates = vi.hoisted(() => ({ abstractPortalOpen: true, abstractSubmissionsOpen: true }));
+// Exercise the abstract portal independently of the public registration launch.
+const gates = vi.hoisted(() => ({ registrationOpen: false, abstractPortalOpen: true, abstractSubmissionsOpen: true }));
 /** Most tests need more abstracts than one author may send. */
 const limit = vi.hoisted(() => ({ real: 0, now: 1000, rejectedCount: true }));
 /** The real dates, and the ones in use. Most tests run without dates. */

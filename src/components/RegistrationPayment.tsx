@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, CreditCard, Printer, RefreshCw } from 'lucide-react';
 import { TARIFFS } from '../data/landing';
+import { EVENT_GATES } from '../config/event';
 import { message, pay, statusFor, type Payment, type Quote, type Registration } from '../paymentClient';
 
 function money(amount: number, currency = 'INR') {
@@ -32,6 +33,9 @@ export function FeeSummary({ quote }: { quote: Quote }) {
       </div>
     </div>
     {!quote.available && <p role="status">{unavailable[quote.reason]}</p>}
+    {quote.available && EVENT_GATES.termsPublished && (
+      <p>Before paying, review the <a className="terms-link" href="/terms" target="_blank" rel="noopener noreferrer">registration and cancellation terms (opens in a new tab)</a>.</p>
+    )}
     </>
   );
 }
