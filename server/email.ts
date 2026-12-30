@@ -148,7 +148,7 @@ export const requeueDecision = (client: PoolClient, abstractId: number) => queue
  */
 export async function queueReminders(pool: Pool) {
   const today = indianDay(Date.now());
-  const date = PRESENTER_REMINDER_DATES.filter(day => day <= today).sort().at(-1);
+  const date = PRESENTER_REMINDER_DATES.filter(day => day <= today).sort().pop();
   if (!abstractPortalOpen() || !date) return 0;
   const result = await pool.query(`
     INSERT INTO ispae_2027.email_outbox AS o (kind, abstract_id, remind_on)
@@ -456,7 +456,8 @@ async function next(pool: Pool, settings: EmailSettings, { only, abstractsOnly, 
   }
   while (abstracts) {
     const due = await claimAbstract(pool, pauseMs);
-    if (!due || due === 'busy') return due;
+    if (due === undefined) return undefined;
+    if (due === 'busy') return 'busy';
     if (due.upToDate && currentStaffRecipient(due.kind, due.recipientActive, due.recipientRole, due.origin, process.env.ISPAE_ORIGIN || '')) { // If not, it has been set aside, and the next one is taken.
       return {
         ...due, to: due.email, staffNotice: isStaffNotice(due.kind),

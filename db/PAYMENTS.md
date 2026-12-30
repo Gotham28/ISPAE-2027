@@ -48,8 +48,23 @@ Keep production and preview secrets separate. Scope Preview credentials to a tru
 4. Before production, verify the exact payment website in the Axis Razorpay dashboard, confirm automatic capture and approve fees, terms, refund rules and eligibility with KAPE. The current early-bird checkout supports only the INR rates inclusive of GST: member, non-member, trainee, one day and accompanying person. Resolve the draft GST and fee language and the missing refund schedule before publishing. The public tariff table also shows the USD rate for international delegates, so review all visible rows.
 5. Back up production and check which migrations are already installed. Follow database/README.md for the registration, email, and abstract workflow tables. Apply db/payments.sql to the production database. Never run payments:setup against production. Check that ispae_2027.form_use, email_outbox and paid_registrations exist. Do not import simulated payments. Keep the abstract portal switches independent.
 6. Set the Production values, configure the separate live webhook and redeploy. Keep public registration closed until approved. After approval publish the agreed content and switches, redeploy, then check that /api/payments/config reports live mode, preview false and state "enabled". Verify one authorised real payment, receipt, webhook delivery and settlement with KAPE.
-7. The state is "disabled" while PAYMENT_MODE is not set: people register without paying. It is "unavailable" when a mode is set but unknown, paused, incomplete or failing its check, on a local site too: nobody new can register, while finding an earlier registration still works. Every new registration carries the reviewed fee, and the server asks for another review when that fee is missing or old.
+7. Vercel returns "unavailable" when PAYMENT_MODE is missing. Local development without a mode retains the "disabled" flow. A paused, unknown, incomplete or failing configuration blocks new registration while allowing lookup. The server asks for another fee review when the submitted fee is missing or old.
 8. To pause new paid registrations and orders, set PAYMENT_ORDERS_PAUSED=true and redeploy. Leave live keys and the webhook active for verification, status and refunds. The twice-daily email cron also reconciles due orders, retries deferred abstract access updates and sends eligible payment receipts. Keep its CRON_SECRET configured. Successful status, verification and webhook requests also attempt receipt delivery.
+
+### First production installation with the 15 reconciled registrations
+
+For step 5 above, use this one-time procedure while orders are closed. It includes the current payments.sql. Never paste the generated script into the backup or a test project.
+
+1. Verify that the backup branch contains the original records. Expect 15 registrations, 135000 recorded rupees and 14 nonblank transaction IDs.
+2. Run the following from the repository root in PowerShell. It generates SQL offline and only replaces the clipboard.
+
+   ```powershell
+   node .\db\prepareProductionPayments.mjs | Set-Clipboard
+   ```
+
+3. In Neon SQL Editor verify the project, production branch, database name and endpoint against Vercel Production. A backup can have exactly the same records. Paste and run the entire transaction together. If a check fails, investigate the difference before proceeding.
+4. Expect 15 manually paid registrations and zero gateway orders. The original amounts, dates and transaction IDs are preserved. The manual timestamp records confirmation entry. The gateway capture timestamp remains empty. Manual confirmations also populate the presenter eligibility table without opening abstracts.
+5. Check lookup_ready. Any legacy reference outside the current format requires private assistance from the Secretariat. Keep the existing reference checks in place. Future upgrades use payments.sql alone.
 
 ## Standalone Node hosting
 

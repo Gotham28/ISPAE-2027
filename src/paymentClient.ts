@@ -9,7 +9,7 @@ export type { RegistrationSummary as Registration } from './config/registration'
 export interface Payment {
   mode: Mode;
   enabled: boolean;
-  status: 'unverified' | 'pending' | 'paid' | 'partially_refunded' | 'refunded';
+  status: 'unverified' | 'pending' | 'paid' | 'manually_paid' | 'partially_refunded' | 'refunded';
   attempt?: string;
   quote?: Quote;
   receipt?: {

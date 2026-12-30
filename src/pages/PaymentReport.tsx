@@ -98,7 +98,7 @@ export default function PaymentReport() {
             <label className="form-field">Status or attempt
               <select value={filter} onChange={e => setFilter(e.target.value)}>
                 <option value="">All</option>
-                {['pending', 'paid', 'failed', 'authorized', 'partially_refunded', 'refunded', 'unverified'].map(value =>
+                {['pending', 'paid', 'manually_paid', 'failed', 'authorized', 'partially_refunded', 'refunded', 'unverified'].map(value =>
                   <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
               </select>
             </label>
@@ -114,6 +114,7 @@ export default function PaymentReport() {
           </div>
           <p>Each row shows one payment attempt or a registration awaiting payment. Verify settlement in the merchant dashboard. To find the person behind a
             payment, look up its payment ID there.</p>
+          {rows.some(row => row.status === 'manually_paid') && <p>Manually confirmed payments are excluded from Razorpay totals.</p>}
           {report.emailEnabled && <p>Accepted emails have reached the mail provider. Check its delivery log for bounces.
             Search for “needs review” to find receipts that ran out of retries.</p>}
           <div className="rg-table-wrap">

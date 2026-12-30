@@ -24,7 +24,9 @@ export async function paymentReport(authorization?: string) {
   // The type lists every field that may be answered. Tests compare the exact list.
   const result = await database().query<PaymentEntry>(`
     SELECT r.reference_code AS "reference", r.category, r.created_at AS "registeredAt",
-      CASE WHEN o.id IS NULL AND r.payment_status NOT IN ('pending','unverified')
+      CASE WHEN o.id IS NULL AND $1='live' AND r.payment_status='paid' AND r.manual_payment_confirmed_at IS NOT NULL
+        THEN 'manually_paid'
+        WHEN o.id IS NULL AND r.payment_status NOT IN ('pending','unverified')
         THEN 'unverified' ELSE r.payment_status END AS status,
       o.razorpay_order_id AS "orderId", o.currency, o.amount_minor::int AS "orderAmount",
       p.razorpay_payment_id AS "paymentId", p.method, p.status AS attempt,

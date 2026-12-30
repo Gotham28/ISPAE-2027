@@ -189,7 +189,7 @@ export async function reconcileScheduledOrder(orderId: string) {
 // Return only the local receipt for the configured environment.
 async function snapshot(client: PoolClient, registration: Registration) {
   const { rows } = await client.query(`
-    SELECT r.payment_status, p.captured_at AS paid_at, p.razorpay_payment_id, p.method, p.status AS attempt,
+    SELECT r.payment_status, r.manual_payment_confirmed_at, p.captured_at AS paid_at, p.razorpay_payment_id, p.method, p.status AS attempt,
       p.amount_minor, p.currency, o.status AS order_status, p.refunded_minor,
       totals.captures, totals.captured_minor, totals.refunded_minor AS total_refunded_minor
     FROM registrations r
@@ -207,13 +207,17 @@ async function snapshot(client: PoolClient, registration: Registration) {
              (p.status='authorized') DESC NULLS LAST,
              p.updated_at DESC NULLS LAST, o.created_at DESC LIMIT 1`, [registration.id, paymentMode()]);
   const row = rows[0];
+  // Manual confirmation is separate from a gateway capture. Never offer a
+  // new quote or manufacture a Razorpay receipt for a reconciled delegate.
+  const manual = paymentMode() === 'live' && row.payment_status === 'paid'
+    && !!row.manual_payment_confirmed_at && !row.order_status;
   const verified = row.order_status === 'paid' && ['captured','refunded'].includes(row.attempt);
-  const pending = row.payment_status === 'pending';
+  const pending = row.payment_status === 'pending' && !row.manual_payment_confirmed_at;
   return {
     mode: paymentMode(),
-    enabled: checkoutEnabled() && feesOpen(),
-    status: verified ? row.payment_status : pending ? 'pending' : 'unverified',
-    attempt: row.attempt,
+    enabled: !row.manual_payment_confirmed_at && checkoutEnabled() && feesOpen(),
+    status: verified ? row.payment_status : manual ? 'manually_paid' : pending ? 'pending' : 'unverified',
+    attempt: row.attempt ?? undefined,
     quote: pending ? registrationQuote(registration.category) : undefined,
     receipt: verified ? {
       id: row.razorpay_payment_id, method: row.method, paidAt: row.paid_at,
