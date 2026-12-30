@@ -34,6 +34,16 @@ The check reads the configured database and tests settings without sending reque
 
 Before opening public registration, get KAPE's decision on the transaction fee language, post-March rates, online payment in USD for international delegates, allied healthcare fees, eligibility checks, cancellation policy and 2027 support contact. The five current early-bird INR prices include GST. Never add a second GST charge to these prices.
 
+## Trainee certificates
+
+Trainees and postgraduates upload a certificate from their Head of Department (HOD) when they register: PDF, JPG or PNG up to 2 MB. `db/payments.sql` adds the `registration_certificates` table for it.
+
+- **Apply `db/payments.sql` before deploying this version.** Until then a trainee cannot register: the form says so, nothing is saved and nothing is charged. Every other category keeps working.
+- Purpose: confirm that the trainee fee applies. The table holds the file, its format, the date and the registration it belongs to.
+- Access: open the payment report with the organiser access key and select **Certificate** beside the registration. The file is not in the report, the CSV or any email. Anyone with the key can open every certificate, so share it only with the people who check them.
+- The website does not check what the certificate says. An organiser has to. Registrations made before this version have none.
+- Retention: not decided. KAPE has to say when to delete them. `DELETE FROM public.registration_certificates;` removes the files and keeps the registrations.
+
 ## Vercel deployment
 
 Keep production and preview secrets separate. Scope Preview credentials to a trusted payment branch. Do not share a production database, keys, or organiser tokens with a preview or an untrusted pull request. Use server-side variables only, without a VITE_ prefix. Redeploy after changing settings.

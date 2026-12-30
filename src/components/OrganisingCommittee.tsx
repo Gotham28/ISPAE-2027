@@ -5,7 +5,7 @@ import { COMMITTEE_ROLES, type CommitteeMember } from '../data/landing';
 export function MemberPortrait({ member: { name, photo } }: { member: CommitteeMember }) {
   return photo
     ? <img className="member-portrait" src={photo} alt="" width={112} height={112} loading="lazy" />
-    : <span className="member-portrait" aria-hidden="true">{name.split(' ').map(word => word[0]).slice(0, 2).join('')}</span>;
+    : <span className="member-portrait" aria-hidden="true">{name.replace(/^Dr /, '').split(' ').map(word => word[0]).slice(0, 2).join('')}</span>;
 }
 
 /** The main organisers, with the way to every committee. */

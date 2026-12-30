@@ -56,7 +56,7 @@ export const PAGES: Record<string, PageText> = {
   },
   '/contact': {
     title: 'Contact | ISPAE 2027',
-    description: `Phone number and address of the Organising Secretary of the ${MEETING}, hosted by ${hosts}.`,
+    description: `Phone numbers and address of the Conference Secretariat of the ${MEETING}, hosted by ${hosts}.`,
   },
   '/terms': {
     title: 'Terms and Conditions | ISPAE 2027',

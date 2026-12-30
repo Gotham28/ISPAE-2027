@@ -101,6 +101,16 @@ CREATE TABLE IF NOT EXISTS public.payment_access_sync (
   retry_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- The certificate from the Head of Department, uploaded by a trainee with the registration. It names a person:
+-- only holders of the organiser key can open it. Deleted together with its registration.
+CREATE TABLE IF NOT EXISTS public.registration_certificates (
+  registration_id bigint PRIMARY KEY REFERENCES public.registrations(id) ON DELETE CASCADE,
+  document bytea NOT NULL CHECK (octet_length(document) BETWEEN 1 AND 2097152),
+  format text NOT NULL CHECK (format IN ('pdf', 'jpg', 'png')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+REVOKE ALL ON public.registration_certificates FROM PUBLIC;
+
 REVOKE ALL ON public.payment_orders, public.payment_transactions,
   public.payment_webhook_events, public.payment_refunds, public.payment_access_sync FROM PUBLIC;
 

@@ -65,12 +65,13 @@ describe('early bird fees', () => {
         { available: true, period: 'early', amountPaise: rupees * 100, currency: 'INR', gstIncluded: true })]);
     }
   });
-  it('names the dollar fee but takes no online payment for it, nor without a fee', () => {
+  it('names the dollar fee but takes no online payment for it, nor for a category it does not know', () => {
     expect(at('International Delegates', now)).toEqual({
       available: false, reason: 'currency_pending', category: 'International Delegates', period: 'early',
       amountMinor: 20000, currency: 'USD', gstIncluded: true,
     });
-    expect(at('Allied HCPs', now)).toEqual({ available: false, reason: 'fee_pending' });
+    // Removed at the client's request.
+    expect(at('Allied HCPs', now)).toEqual({ available: false, reason: 'unknown_category' });
   });
   it('knows every category of the form', () => {
     for (const category of categories) expect([category, at(category, now)]).not.toEqual([category, { available: false, reason: 'unknown_category' }]);

@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { certificateFile } from './certificate.js';
 import { checkPayments } from './paymentCheck.js';
 import { feesOpen, liveTestEnabled, paymentPreview, validLiveTestCode } from './paymentPolicy.js';
 import { paymentReport } from './paymentReport.js';
@@ -61,6 +62,11 @@ export async function handlePayment(request: Request): Promise<Response> {
       if (!deploymentMatchesMode()) throw new PaymentError('Report unavailable in this environment.', 503);
       return json(await paymentReport(headers.get('authorization') ?? undefined));
     }
+    if (action === 'certificate') {
+      if (!deploymentMatchesMode()) throw new PaymentError('Certificates unavailable in this environment.', 503);
+      const { ref } = JSON.parse((await readBytes(request, 1024)).toString()) ?? {};
+      return await certificateFile(headers.get('authorization') ?? undefined, ref);
+    }
     if (!['quote', 'webhook', 'create-order', 'verify', 'status'].includes(action)) {
       throw new PaymentError('Unknown endpoint.', 404);
     }
@@ -107,5 +113,5 @@ export async function handleNodePayment(req: IncomingMessage, res: ServerRespons
   });
   const response = await handlePayment(request);
   res.writeHead(response.status, Object.fromEntries(response.headers));
-  res.end(await response.text());
+  res.end(Buffer.from(await response.arrayBuffer()));
 }

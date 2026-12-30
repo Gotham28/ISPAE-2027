@@ -55,7 +55,7 @@ const hints: Record<PageView, string> = {
   abstracts: 'Check the guidelines before preparing your abstract.',
   presenter: 'Enter your own registration details on the form. Keep them out of chat.',
   contact: 'Keep your registration reference handy for your next visit.',
-  secretariat: 'Call the Organising Secretary, or find registration, abstracts and travel here.',
+  secretariat: 'Find the right number for registration, abstracts or any other question.',
   pet: `PET School is on ${EVENT_FACTS.petDates} at ${EVENT_FACTS.petVenue}.`,
   workshops: 'Workshop details will be announced shortly.',
   terms: 'Find the meeting details and registration information here.',

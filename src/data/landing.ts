@@ -25,48 +25,52 @@ export type CommitteeMember = { role: string; name: string; photo?: string };
 
 /** The main organisers, also shown on the home page. From the client's list of 2026-12-29. */
 export const COMMITTEE_ROLES: CommitteeMember[] = [
-  { role: 'Organising Chairperson', name: 'M Vijayakumar', photo: '/images/committee/dr-vijaykumar.jpg' },
-  { role: 'Organising Co-Chairperson', name: 'Riaz I', photo: '/images/committee/riyaz.jpg' },
-  { role: 'Organising Secretary', name: 'Veena V Nair', photo: '/images/committee/dr-veena.jpg' },
-  { role: 'Organising Joint Secretary', name: 'Sheeja M' },
-  { role: 'Organising Joint Secretary, IAP TVM', name: 'Sreejith Kumar K C' },
+  { role: 'Organising Chairperson', name: 'Dr M Vijayakumar', photo: '/images/committee/dr-vijaykumar.jpg' },
+  { role: 'Organising Co-Chairperson', name: 'Dr Riaz I', photo: '/images/committee/riyaz.jpg' },
+  { role: 'Organising Secretary', name: 'Dr Veena V Nair', photo: '/images/committee/dr-veena.jpg' },
+  { role: 'Organising Joint Secretary', name: 'Dr Sheeja M' },
+  { role: 'Organising Joint Secretary', name: 'Dr Sreejith Kumar K C' },
 ];
 
 /** Portraits by name, for people on several committees. Without one, the page shows initials. */
 const PORTRAITS: Record<string, string> = {
   ...Object.fromEntries(COMMITTEE_ROLES.flatMap(({ name, photo }) => photo ? [[name, photo]] : [])),
-  'P Raghupathy': '/images/committee/p-raghupathy.webp',
-  'PSN Menon': '/images/committee/psn-menon.webp',
-  'Vaman Khadilkar': '/images/committee/vaman-khadilkar.webp',
-  'Anju Virmani': '/images/committee/anju-virmani.webp',
-  'Anurag Bajpai': '/images/committee/anurag-bajpai.webp',
-  'Ahila Ayyavoo': '/images/committee/ahila-ayyavoo.webp',
-  'Hemchand Prasad': '/images/committee/hemchand-prasad.webp',
+  'Dr P Raghupathy': '/images/committee/p-raghupathy.webp',
+  'Dr PSN Menon': '/images/committee/psn-menon.webp',
+  'Dr Vaman Khadilkar': '/images/committee/vaman-khadilkar.webp',
+  'Dr Anju Virmani': '/images/committee/anju-virmani.webp',
+  'Dr Anurag Bajpai': '/images/committee/anurag-bajpai.webp',
+  'Dr Ahila Ayyavoo': '/images/committee/ahila-ayyavoo.webp',
+  'Dr Hemchand Prasad': '/images/committee/hemchand-prasad.webp',
+  'Dr Reetha G': '/images/committee/reetha-g.webp',
+  'Dr Deepa Anirudhan': '/images/committee/deepa-anirudhan.webp',
+  'Dr Parvathy L': '/images/committee/parvathy-l.webp',
 };
 const inRole = (role: string, ...names: string[]): CommitteeMember[] =>
   names.map(name => ({ role, name, photo: PORTRAITS[name] }));
 
 /** Every committee, in the client's order. OPEN QUESTION: the client's picture cut off the scientific members after Veena V Nair. */
 export const COMMITTEES: { title: string; members: CommitteeMember[] }[] = [
-  { title: 'Patrons', members: inRole('Patron', 'P Raghupathy', 'PSN Menon', 'Vijayalekshmi Bhatia') },
-  { title: 'Advisors', members: inRole('Advisor', 'Vaman Khadilkar', 'Anju Virmani') },
+  { title: 'Patrons', members: inRole('Patron', 'Dr PSN Menon', 'Dr P Raghupathy', 'Dr Vijayalekshmi Bhatia') },
+  { title: 'Advisors', members: inRole('Advisor', 'Dr Vaman Khadilkar', 'Dr Anju Virmani') },
   { title: 'Organising Committee', members: COMMITTEE_ROLES },
   {
     title: 'Scientific Committee',
     members: [
-      ...inRole('Advisor', 'PSN Menon'), ...inRole('Chairperson', 'Anurag Bajpai'),
-      ...inRole('Member', 'Ahila Ayyavoo', 'Hemchand Prasad', 'Riaz I', 'Veena V Nair'),
+      ...inRole('Advisor', 'Dr PSN Menon'), ...inRole('Chairperson', 'Dr Anurag Bajpai'),
+      ...inRole('Member', 'Dr Ahila Ayyavoo', 'Dr Hemchand Prasad', 'Dr Riaz I', 'Dr Veena V Nair'),
     ],
   },
-  { title: 'Workshops', members: inRole('Workshops', 'Rajesh T V', 'Dhanya S M') },
-  { title: 'Abstracts and Posters', members: inRole('Abstracts and Posters', 'Deepa Anirudhan') },
+  { title: 'Workshops', members: inRole('Workshops', 'Dr Rajesh T V', 'Dr Dhanya S M') },
+  { title: 'Abstracts and Posters', members: inRole('Abstracts and Posters', 'Dr Deepa Anirudhan') },
   {
     title: 'Website and Promotion',
-    members: [...inRole('Website and Promotion', 'Reetha G'), ...inRole('Technical Advisor', 'Praveen K S')],
+    members: [...inRole('Website and Promotion', 'Dr Reetha G'), ...inRole('Technical Advisor', 'Dr Praveen K S')],
   },
   {
     title: 'PET Programme',
-    members: [...inRole('National Convenor', 'Anurag Bajpai'), ...inRole('Co-Convenor', 'M Vijayakumar')],
+    members: [...inRole('National Convenor', 'Dr Anurag Bajpai'), ...inRole('Co-Convenor', 'Dr M Vijayakumar'),
+      ...inRole('Local Coordinator', 'Dr Parvathy L')],
   },
 ];
 
@@ -323,12 +327,11 @@ export const TARIFFS = {
     { registrationCategory: 'Pediatricians and Physicians (1-day)', category: 'Pediatricians and physicians, one day (Sunday)', currency: 'INR', fees: { early: inr(3000, 'incl') } },
     { registrationCategory: 'International Delegates', category: 'International delegates', currency: 'USD', fees: { early: inr(200, 'incl') } },
     { registrationCategory: ACCOMPANYING, category: 'Accompanying person', currency: 'INR', fees: { early: inr(7500, 'incl') } },
-    // Not in the client's table. OPEN QUESTION: their fee, or whether they register as another category.
-    { registrationCategory: 'Allied HCPs', category: 'Allied healthcare professionals', currency: 'INR', fees: { early: inr(null, 'none') } },
   ] as TariffRow[],
   notes: [
     'All early bird fees include GST.',
-    'Fees after 31 March 2027, and fees marked “to be announced”, will be published by the Organising Committee.',
+    'Trainees and postgraduates must upload a certificate from their Head of Department (HOD) when they register.',
+    'Fees after 31 March 2027 will be published by the Organising Committee.',
   ],
 };
 
@@ -390,6 +393,7 @@ export const TERMS = {
       heading: 'Personal information',
       items: [
         'Your details are used to manage your registration and the meeting, and are not sold.',
+        'A trainee’s certificate from the Head of Department is used only to confirm the trainee fee.',
         'Photographs and recordings may be taken during the meeting for ISPAE and KAPE communications.',
       ],
     },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { download } from '../abstractClient';
-import { LIVE_TEST } from '../config/registration';
+import { LIVE_TEST, TRAINEE } from '../config/registration';
 import { paymentColumns, toCsv, type PaymentEntry } from '../data/exports';
 import { message, type Mode } from '../paymentClient';
 import { createPaymentReportSession } from './paymentReportSession';
@@ -56,6 +56,24 @@ export default function PaymentReport() {
       if (session.isCurrent(request)) setError(message(err));
     } finally {
       if (session.isCurrent(request)) setBusy(false);
+    }
+  }
+
+  async function openCertificate(reference: string) {
+    const request = session.begin();
+    setError('');
+    try {
+      const response = await fetch('/api/payments/certificate', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ref: reference }), signal: AbortSignal.timeout(30000),
+      });
+      const problem = response.ok ? '' : (await response.json()).error;
+      const file = response.ok ? await response.blob() : undefined;
+      if (!session.isCurrent(request)) return;
+      if (file) download(`${reference}.${file.type.split('/')[1].replace('jpeg', 'jpg')}`, file);
+      else setError(`${reference}: ${problem || 'Certificate unavailable.'}`);
+    } catch (err) {
+      if (session.isCurrent(request)) setError(message(err));
     }
   }
 
@@ -125,7 +143,9 @@ export default function PaymentReport() {
               <tbody>
                 {rows.map(row => (
                   <tr key={row.paymentId ?? row.orderId ?? row.reference}>
-                    <th scope="row">{row.reference}<small>{row.category}</small></th>
+                    <th scope="row">{row.reference}<small>{row.category}</small>
+                      {row.category === TRAINEE && <button type="button" className="terms-link"
+                        aria-label={'Certificate of ' + row.reference} onClick={() => void openCertificate(row.reference)}>Certificate</button>}</th>
                     <td>{row.status.replaceAll('_', ' ')}<small>{rowDay(row)}</small></td>
                     <td>{row.attempt ?? '—'} {row.method}<small>{row.paymentId}</small><small>{row.orderId}</small><small>{row.errorCode}</small></td>
                     <td>{money(row.captured)}{row.extraCapture && <small>Extra capture</small>}

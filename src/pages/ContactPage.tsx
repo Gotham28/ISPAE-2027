@@ -1,4 +1,4 @@
-import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
+import { CONTACTS, EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
 import { RegistrationTariffs } from '../components/RegistrationTariffs';
 import { EVENT_GATES } from '../config/event';
 import { DelegateRegistration } from '../components/DelegateRegistration';
@@ -54,11 +54,13 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
           </div>
 
           <div className="portrait-card" style={{ padding: '20px 24px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Organising Secretary</h3>
-            <span className="meta-subline">{SECRETARIAT_CONTACT.secretary}</span>
+            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>{CONTACTS.secretariat.title}</h3>
+            <span className="meta-subline">Help with registration</span>
             <p style={{ marginTop: '8px', fontSize: '15px', color: 'var(--muted)' }}>
               {SECRETARIAT_CONTACT.address}<br />
-              Phone: <a href={SECRETARIAT_CONTACT.phoneHref} style={{ textDecoration: 'underline' }}>{SECRETARIAT_CONTACT.phone}</a>
+              Phone: {CONTACTS.registration.phones.map(({ number }, i) => (
+                <span key={number}>{i > 0 && ', '}<a href={'tel:' + number.replaceAll(' ', '')} style={{ textDecoration: 'underline', whiteSpace: 'nowrap' }}>{number}</a></span>
+              ))}
             </p>
           </div>
         </div>
