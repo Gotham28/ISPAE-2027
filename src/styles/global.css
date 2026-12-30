@@ -298,12 +298,13 @@ main { background: radial-gradient(ellipse 55% 480px at 0 27%,#f6cd741f,transpar
 .tana-faq-answer { padding: 0 18px 18px; font-size: 16px; color: var(--muted); }
 .tana-footer { padding-top: 64px; }
 .tana-footer-columns { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 32px; font-size: 15px; }
-.tana-footer-wordmark { width: min(245px, 100%); min-width: 0; }
+.tana-footer-wordmark { display: block; width: min(245px, 100%); min-width: 0; }
 .tana-footer-brand-top { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
 .tana-footer-brand-mascot { width: 72px; }
 .tana-footer ul { list-style: none; padding: 0; }
 .tana-footer li { margin: 6px 0; overflow-wrap: anywhere; }
 .tana-footer li button { text-align: left; }
+.tana-footer li > a { display: inline-block; }
 .tana-footer-base {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px 40px;
   margin-top: 36px; padding-block: 22px 10px; border-top: 1px solid var(--border); font-size: 15px;
@@ -376,7 +377,8 @@ html:has(dialog[open]) { overflow: hidden; }
   border-bottom: 1px solid var(--border);
 }
 
-.drawer-list button {
+.drawer-list a {
+  display: block;
   width: 100%;
   background: none;
   border: none;
@@ -389,7 +391,15 @@ html:has(dialog[open]) { overflow: hidden; }
   cursor: pointer;
 }
 
-.drawer-list button.is-active {
+@media (hover: hover) {
+  .drawer-list a:hover {
+    color: var(--coral);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.drawer-list a.is-active {
   color: var(--coral);
 }
 
