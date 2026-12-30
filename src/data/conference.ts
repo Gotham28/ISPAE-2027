@@ -191,6 +191,8 @@ export const SECRETARIAT_CONTACT = {
   secretary: 'Veena V Nair',
   phone: '+91 82818 11464',
   phoneHref: 'tel:+918281811464',
+  /** The official conference address, from the organisers. Empty: no email line shows on the site. */
+  email: '' as string,
   address: 'IRIS Hospital, Malayil Centre, Chenthi, Pongummoodu, Thiruvananthapuram, Keralam 695011',
   host2027: {
     heading: '2027 Host Organizations',

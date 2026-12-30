@@ -12,6 +12,7 @@ import { FacultyPage } from './pages/FacultyPage';
 import { VenuePage } from './pages/VenuePage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
+import { SecretariatPage } from './pages/SecretariatPage';
 import { TermsPage } from './pages/TermsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { applyHead } from './config/seo';
@@ -34,6 +35,7 @@ const PATH_TO_VIEW: Record<string, PageView> = {
   '/abstracts/presenter': 'presenter',
   '/about': 'about',
   '/register': 'contact',
+  '/contact': 'secretariat',
   '/terms': 'terms',
 };
 
@@ -48,6 +50,7 @@ const VIEW_TO_PATH: Record<PageView, string> = {
   presenter: '/abstracts/presenter',
   about: '/about',
   contact: '/register',
+  secretariat: '/contact',
   terms: '/terms',
 };
 
@@ -56,11 +59,8 @@ const HotelPage = hotelPageVisible(HOTEL_PAGE_PUBLISHED, import.meta.env.DEV) ? 
 
 const currentPath = () => window.location.pathname.replace(/\/+$/, '') || '/';
 const isHotelPath = () => currentPath() === HOTEL_PATH;
-// Keep links shared before the registration portal opened working.
-const viewAt = (path: string): PageView | undefined => {
-  const known = path === '/contact' ? '/register' : path;
-  return Object.hasOwn(PATH_TO_VIEW, known) ? PATH_TO_VIEW[known] : undefined;
-};
+const viewAt = (path: string): PageView | undefined =>
+  Object.hasOwn(PATH_TO_VIEW, path) ? PATH_TO_VIEW[path] : undefined;
 const isMissing = () => !isHotelPath() && !viewAt(currentPath());
 
 function getInitialView(): PageView {
@@ -113,6 +113,7 @@ function PageContent({ view, routeFilter, navigate, openPoster, openHotel }: Pag
     case 'venue': return <VenuePage section={routeFilter} onOpenHotel={openHotel} />;
     case 'about': return <AboutPage onOpenPoster={openPoster} />;
     case 'contact': return <ContactPage onNavigate={navigate} />;
+    case 'secretariat': return <SecretariatPage onNavigate={navigate} />;
     case 'terms': return <TermsPage />;
   }
 }

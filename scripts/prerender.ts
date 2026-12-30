@@ -35,7 +35,7 @@ function write(file: string, text: string) {
   writeFileSync(target, text);
 }
 
-const withText = [...Object.keys(PAGES), '/contact'];
+const withText = Object.keys(PAGES);
 for (const path of withText) {
   write(join(path, 'index.html'), pageHtml(template, path, await pageText(path)));
 }

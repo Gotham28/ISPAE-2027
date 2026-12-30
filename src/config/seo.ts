@@ -54,6 +54,10 @@ export const PAGES: Record<string, PageText> = {
     title: 'Registration | ISPAE 2027',
     description: `Delegate registration for the ${MEETING}, ${meetingDates} at ${venueShort}.`,
   },
+  '/contact': {
+    title: 'Contact | ISPAE 2027',
+    description: `Phone number and address of the Organising Secretary of the ${MEETING}, hosted by ${hosts}.`,
+  },
   '/terms': {
     title: 'Terms and Conditions | ISPAE 2027',
     description: `Terms and conditions for registering for the ${MEETING} in Kovalam, Keralam.`,
@@ -66,8 +70,7 @@ const HIDDEN_TITLES: Record<string, string> = {
 };
 
 export function headFor(address: string): PageText & { canonical: string | null; index: boolean } {
-  let path = address.replace(/\/+$/, '') || '/';
-  if (path === '/contact') path = '/register'; // The old address of the same page.
+  const path = address.replace(/\/+$/, '') || '/';
   if (Object.hasOwn(PAGES, path)) return { ...PAGES[path], canonical: SITE_ORIGIN + path, index: true };
   const title = Object.hasOwn(HIDDEN_TITLES, path) ? HIDDEN_TITLES[path] : 'Page not found | ISPAE 2027';
   return { title, description: PAGES['/'].description, canonical: null, index: false };

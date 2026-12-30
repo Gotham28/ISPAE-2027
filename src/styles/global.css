@@ -1169,3 +1169,14 @@ html:has(dialog[open]) { overflow: hidden; }
     box-shadow: none !important;
   }
 }
+
+/* Contact page */
+.contact-cards, .contact-help ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.contact-cards address { display: grid; justify-items: start; gap: 8px; font-style: normal; line-height: 1.6; color: var(--muted); }
+.contact-cards strong, .contact-help strong { color: var(--foreground); font-size: 18px; }
+.contact-cards a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--coral); text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.contact-help { padding-top: 0; }
+.contact-help ul { list-style: none; margin: 20px 0 0; padding: 0; }
+.contact-help a { display: grid; align-content: start; gap: 6px; height: 100%; padding: 20px 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--muted); }
+.contact-help strong { display: inline-flex; align-items: center; gap: 8px; }
+@media (hover: hover) { .contact-help a:hover { border-color: var(--coral); } }
