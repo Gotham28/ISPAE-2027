@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
+import { CONTACTS, EVENT_2027 } from '../data/conference';
+import { ContactLines } from './ContactLines';
 import { PageLink, type PageView } from './Header';
 import { REGISTER_CTA_LABEL } from '../data/landing';
 import { MotionPreference } from './MotionToggle';
@@ -84,17 +85,20 @@ export function Footer({ onNavigate, onOpenPoster, paths }: FooterProps) {
             <li>
               <span>Kovalam, Keralam</span>
             </li>
-            <li>
-              <address style={{ fontStyle: 'normal' }}>
-                <strong>Organising Secretary</strong><br />
-                {SECRETARIAT_CONTACT.secretary}<br />
-                {SECRETARIAT_CONTACT.address}<br />
-                <a href={SECRETARIAT_CONTACT.phoneHref} style={{ textDecoration: 'underline' }}>{SECRETARIAT_CONTACT.phone}</a>
-                {SECRETARIAT_CONTACT.email && <><br /><a href={`mailto:${SECRETARIAT_CONTACT.email}`} style={{ textDecoration: 'underline' }}>{SECRETARIAT_CONTACT.email}</a></>}
-              </address>
-            </li>
           </ul>
         </div>
+      </div>
+
+      <div className="tana-shell tana-footer-contacts">
+        {Object.values(CONTACTS).map(contact => (
+          <div key={contact.title}>
+            <h3>{contact.title}</h3>
+            <address>
+              <span>{contact.text}</span>
+              <ContactLines contact={contact} />
+            </address>
+          </div>
+        ))}
       </div>
 
       <div className="tana-shell tana-footer-base">

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
 import { earnStamp } from './UnniGuide';
-import { ACCOMPANYING, categories, LIVE_TEST, meals, type RegistrationSummary } from '../config/registration';
+import { readBase64 } from '../abstractClient';
+import { CERTIFICATE_RULE, certificateFormat } from '../config/certificate';
+import { ACCOMPANYING, categories, LIVE_TEST, meals, TRAINEE, type RegistrationSummary } from '../config/registration';
 import { EVENT_GATES } from '../config/event';
 import { EVENT_2027 } from '../data/conference';
 
@@ -16,6 +18,12 @@ const fields = [
   ['institution', 'Institution', 'organization'],
   ['stateCity', 'City and state', 'address-level2'],
 ] as const;
+
+async function certificateProblem(file: FormDataEntryValue) {
+  if (!(file instanceof File)) return '';
+  const accepted = await file.arrayBuffer().then(bytes => certificateFormat(new Uint8Array(bytes)), () => undefined);
+  return accepted ? '' : `Choose your certificate again as ${CERTIFICATE_RULE}.`;
+}
 
 /** While registration is closed, only the check of an existing registration is offered. */
 export function DelegateRegistration() {
@@ -54,6 +62,7 @@ export function DelegateRegistration() {
   const [category, setCategory] = useState('');
   const member = category === 'ISPAE Member';
   const guest = category === ACCOMPANYING;
+  const trainee = category === TRAINEE;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState<RegistrationSummary>();
@@ -77,6 +86,14 @@ export function DelegateRegistration() {
     setBusy(true);
     setError('');
     try {
+      const certificate = fields.certificate;
+      const problem = certificate && await certificateProblem(certificate);
+      if (problem) {
+        // The file field is hidden while the fee is reviewed.
+        edited();
+        setError(problem);
+        return;
+      }
       if (!lookup && next === 'review') {
         const request = edited();
         dispatch({ type: 'quote', request, quote: await post<Quote>('payments/quote', {
@@ -89,7 +106,7 @@ export function DelegateRegistration() {
       const response = await fetch('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...fields, ...(!lookup && reviewedFee(state)), requestId: requestId.current, action: lookup ? 'lookup' : 'register' }),
+        body: JSON.stringify({ ...fields, ...(certificate instanceof File && { certificate: await readBase64(certificate) }), ...(!lookup && reviewedFee(state)), requestId: requestId.current, action: lookup ? 'lookup' : 'register' }),
       });
       const result = await response.json();
       if (!response.ok || !result.registration?.referenceCode) {
@@ -214,6 +231,12 @@ export function DelegateRegistration() {
                   {guest && <div className="form-field">
                     <label htmlFor="reg-accompanying">Name of the delegate you are accompanying</label>
                     <input id="reg-accompanying" name="accompanying" required maxLength={150} disabled={busy} />
+                  </div>}
+                  {trainee && <div className="form-field">
+                    <label htmlFor="reg-certificate">Certificate from your Head of Department (HOD)</label>
+                    <input id="reg-certificate" name="certificate" type="file" required disabled={busy}
+                      accept=".pdf,.jpg,.jpeg,.png" aria-describedby="reg-certificate-help" />
+                    <p id="reg-certificate-help">Upload {CERTIFICATE_RULE}. Only the organisers can open it.</p>
                   </div>}
                   {member && <div className="form-field">
                     <label htmlFor="reg-member">ISPAE membership number{payments !== 'enabled' && ' (optional)'}</label>

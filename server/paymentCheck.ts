@@ -58,6 +58,8 @@ export async function checkPayments(hosted: boolean, verbose = true, launch = fa
         if (live || env.VERCEL_ENV === 'preview') {
           await checkTable('SELECT client, hour, uses FROM ispae_2027.form_use LIMIT 0',
             'Registration and lookup rate limits available.', launch);
+          await checkTable('SELECT registration_id, document, format FROM registration_certificates LIMIT 0',
+            'Trainee certificates can be saved.', launch);
         }
         if (live) {
           await checkTable('SELECT registration_id, paid_at, source FROM ispae_2027.paid_registrations LIMIT 0',

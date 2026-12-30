@@ -6,7 +6,9 @@ import { registrationQuote } from './registrationQuote.js';
 import { paymentPreview, paymentReference, registrationOpen, validLiveTestCode } from './paymentPolicy.js';
 import { checkoutEnabled } from './razorpay.js';
 import { deliver, emailSettings, inBackground, queueRegistrationEmail } from './email.js';
-import { ACCOMPANYING, categories, LIVE_TEST, meals, type RegistrationSummary } from '../src/config/registration.js';
+import { CERTIFICATE_MISSING, CERTIFICATE_TEXT, CertificatesUnavailable, readCertificate, saveCertificate } from './certificate.js';
+import { CONTACTS } from '../src/data/conference.js';
+import { ACCOMPANYING, categories, LIVE_TEST, meals, TRAINEE, type RegistrationSummary } from '../src/config/registration.js';
 
 export { database };
 
@@ -19,6 +21,9 @@ function sendJson(res: ServerResponse, status: number, payload: unknown) {
   res.end(JSON.stringify(payload));
 }
 
+/** Everything except the certificate. */
+const FIELDS_LIMIT = 16384;
+
 async function readBody(req: IncomingMessage & { body?: unknown }) {
   if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
     throw new InvalidRequest('Expected a JSON request.');
@@ -29,14 +34,16 @@ async function readBody(req: IncomingMessage & { body?: unknown }) {
     let length = 0;
     for await (const chunk of req) {
       length += chunk.length;
-      if (length > 16384) throw new InvalidRequest('Registration request too large.');
+      if (length > FIELDS_LIMIT + CERTIFICATE_TEXT) throw new InvalidRequest('Registration request too large.');
       chunks.push(chunk);
     }
     data = Buffer.concat(chunks).toString('utf8');
   }
   if (typeof data === 'string') data = JSON.parse(data);
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new InvalidRequest('Invalid request.');
-  return data as Record<string, unknown>;
+  const { certificate, ...fields } = data as Record<string, unknown>;
+  if (JSON.stringify(fields).length > FIELDS_LIMIT) throw new InvalidRequest('Registration request too large.');
+  return { ...fields, certificate } as Record<string, unknown>;
 }
 
 function field(value: unknown, max = 160) {
@@ -119,6 +126,8 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
   if (billing && category === 'Non ISPAE Member' && (body.isMember === true || body.isMember === 'Yes')) {
     throw new InvalidRequest('Check your membership category.');
   }
+  const certificate = category === TRAINEE ? readCertificate(body.certificate) : undefined;
+  if (category === TRAINEE && !certificate) throw new InvalidRequest(CERTIFICATE_MISSING);
   // The client can retry a lost submission without creating a second registration or email.
   const token = typeof body.requestId === 'string' && /^[a-f0-9-]{36}$/i.test(body.requestId)
     ? createHmac('sha256', String(process.env.DATABASE_URL)).update(email + '|' + body.requestId).digest('hex').slice(0, 24)
@@ -173,6 +182,7 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
       `SELECT count(*)::int AS uses FROM registrations WHERE ${mailbox('email')} = ${mailbox('$1::text')}`, [email]);
     if (uses > MAILBOX_LIMIT) throw new TooMany('Too many registrations with versions of this email address. Please use each delegate’s own address.');
     const { id, ...registration } = result.rows[0];
+    if (certificate) await saveCertificate(client, id, certificate);
     if (billing) await client.query("UPDATE registrations SET payment_status='pending' WHERE id=$1", [id]);
     const emailId = liveTest || paymentPreview() ? null : await queueRegistrationEmail(client, id);
     await client.query('COMMIT');
@@ -235,6 +245,10 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
     }
     if (error instanceof FeeChanged) {
       return sendJson(res, 409, { error: error.message, reviewFee: true });
+    }
+    if (error instanceof CertificatesUnavailable) {
+      console.error('A trainee could not register: apply db/payments.sql, which adds registration_certificates.');
+      return sendJson(res, 503, { error: `Certificates cannot be saved right now, so nothing was registered or charged. Please try again later or call ${CONTACTS.registration.phones[0].number}.` });
     }
     if (error instanceof TooMany) {
       return sendJson(res, 429, { error: error.message });

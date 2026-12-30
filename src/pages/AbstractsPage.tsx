@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import {
   ArrowDown, ArrowUpRight, CalendarClock, CalendarDays, Download, FileText, HandHeart, Mic, Presentation, Scale, Send, ShieldCheck,
 } from 'lucide-react';
-import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
+import { ContactLines } from '../components/ContactLines';
+import { CONTACTS, EVENT_2027 } from '../data/conference';
 import { ABSTRACT_GUIDELINES } from '../data/landing';
 import {
   abstractCategories, abstractPortalOpen, authorError, closedMessage, countWords, declarations, indianDate, isAccepted, presentationFormats, presentBy, presenterDateOver, WORD_LIMIT,
@@ -201,9 +202,9 @@ function AbstractGuidelines({ onSubmit, open, onNavigate }: { onSubmit: () => vo
           <p>To withdraw an abstract, notify the conference secretariat in writing. Include the abstract title and presenting author’s name.</p>
           <Rules items={g.changes} />
           <address className="abs-secretary">
-            <strong>Organising Secretary · {SECRETARIAT_CONTACT.secretary}</strong>
-            {SECRETARIAT_CONTACT.address}
-            <a className="abs-withdraw" href={SECRETARIAT_CONTACT.phoneHref}>{SECRETARIAT_CONTACT.phone}</a>
+            <strong>{CONTACTS.secretariat.title}</strong>
+            {CONTACTS.secretariat.text}
+            <ContactLines contact={CONTACTS.abstracts} />
             <PageLink className="abs-withdraw" href="/contact" onGo={() => onNavigate('secretariat')}>Conference contact details</PageLink>
           </address>
         </section>

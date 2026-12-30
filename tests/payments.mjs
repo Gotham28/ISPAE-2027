@@ -108,7 +108,7 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   assert.equal(registrationQuote('ISPAE Member', new Date('2027-03-31T18:29:59Z')).amountPaise, 950000);
   assert.equal(registrationQuote('ISPAE Member', new Date('2027-03-31T18:30:00Z')).reason, 'fee_pending');
   assert.equal(registrationQuote('International Delegates').reason, 'currency_pending');
-  assert.equal(registrationQuote('Allied HCPs').reason, 'fee_pending');
+  assert.equal(registrationQuote('Allied HCPs').reason, 'unknown_category');
   assert.equal(registrationQuote('Pediatricians and Physicians (1-day)').amountPaise, 300000);
   assert.equal(registrationQuote('Accompanying Person').amountPaise, 750000);
   assert.equal(registrationQuote('Non ISPAE Member').amountPaise, 1050000);
@@ -122,8 +122,8 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
     assert.match(refused.error, /review the fee again/);
     assert.match(refused.error, /refresh this page/, 'A page from before this rule never sends the fee');
   }
-  // This category has no fee yet, so there is none to send. An old one must be reviewed again.
-  const unpriced = { ...delegate, email: 'unpriced@example.org', category: 'Allied HCPs' };
+  // This category cannot be paid online yet, so there is no fee to send. An old one must be reviewed again.
+  const unpriced = { ...delegate, email: 'unpriced@example.org', category: 'International Delegates' };
   await post('register', { ...unpriced, ...reviewed }, 409);
   assert.equal((await db.query('SELECT 1 FROM registrations')).rowCount, 0);
   await post('register', unpriced, 201);
@@ -133,7 +133,25 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   await post('register', { ...guest, accompanying: 'Sample Delegate' }, 201);
   assert.deepEqual((await db.query("SELECT designation, institution FROM registrations WHERE email='guest@example.org'")).rows,
     [{ designation: 'Accompanying person', institution: 'With Sample Delegate' }]);
+  // A trainee's certificate is saved with the registration. Only the organiser key opens it.
+  const trainee = { ...delegate, email: 'trainee@example.org', category: 'Trainees / PGs', period: quote.period, amountPaise: 750000 };
+  await post('register', trainee, 400);
+  await post('register', { ...trainee, certificate: Buffer.from('GIF89a').toString('base64') }, 400);
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(2 * 1024 * 1024 - 9, 1)]);
+  const { registration: { referenceCode: ref } } = await post('register', { ...trainee, certificate: pdf.toString('base64') }, 201);
+  await post('payments/certificate', { ref }, 401);
+  const file = await fetch(origin + '/api/payments/certificate', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + adminKey }, body: JSON.stringify({ ref }),
+  });
+  assert.equal(file.headers.get('content-type'), 'application/pdf');
+  assert.ok(pdf.equals(Buffer.from(await file.arrayBuffer())));
+  // Without the table nothing of the registration stays.
+  await db.query('ALTER TABLE registration_certificates RENAME TO held_certificates');
+  await post('register', { ...trainee, email: 'later@example.org', certificate: pdf.toString('base64') }, 503);
+  assert.equal((await db.query("SELECT 1 FROM registrations WHERE email='later@example.org'")).rowCount, 0);
+  await db.query('ALTER TABLE held_certificates RENAME TO registration_certificates');
   await db.query('DELETE FROM registrations');
+  assert.equal((await db.query('SELECT 1 FROM registration_certificates')).rowCount, 0);
   Object.assign(delegate, reviewed);
   const [one,two] = await Promise.all([post('register', delegate, 201), post('register', delegate, 201)]);
   const credentials = { ref: one.registration.referenceCode, email: delegate.email };

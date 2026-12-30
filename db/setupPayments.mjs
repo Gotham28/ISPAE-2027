@@ -42,6 +42,7 @@ async function setup(client) {
       SELECT id, registration_id, mode, razorpay_order_id, amount_minor, currency, status FROM payment_orders LIMIT 0;
       SELECT razorpay_payment_id, order_id, amount_minor, status FROM payment_transactions LIMIT 0;
       SELECT mode, event_id, event_type FROM payment_webhook_events LIMIT 0;
+      SELECT registration_id, document, format FROM registration_certificates LIMIT 0;
       SELECT razorpay_refund_id, razorpay_payment_id, status FROM payment_refunds LIMIT 0;
     `);
     await client.query('COMMIT');

@@ -95,11 +95,14 @@ export async function readAttachment(file: File) {
   if (!file.size || file.size > maxDocumentBytes || !['pdf', 'docx'].includes(format ?? '')) {
     throw new Error('Choose a PDF or DOCX file up to 2 MB.');
   }
-  const document = await new Promise<string>((resolve, reject) => {
+  return { format, document: await readBase64(file) };
+}
+
+export function readBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1]);
     reader.onerror = () => reject(new Error('Unable to read this attachment.'));
     reader.readAsDataURL(file);
   });
-  return { format, document };
 }

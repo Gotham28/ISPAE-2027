@@ -1,9 +1,8 @@
-import { ArrowRight, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { PageLink, type PageView } from '../components/Header';
+import { ContactLines } from '../components/ContactLines';
 import { PageMascot } from '../components/PageMascot';
-import { EVENT_FACTS } from '../config/event';
-import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
-import { HOTEL_DIRECTIONS } from '../data/hotel';
+import { CONTACTS, EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
 
 const HELP: { view: PageView; href: string; title: string; text: string }[] = [
   { view: 'contact', href: '/register', title: 'Registration', text: 'See the fees, register, or check a registration you already made.' },
@@ -13,14 +12,14 @@ const HELP: { view: PageView; href: string; title: string; text: string }[] = [
 
 /** The contact page at /contact. The view named `contact` is registration, at /register. */
 export function SecretariatPage({ onNavigate }: { onNavigate: (view: PageView) => void }) {
-  const { secretary, address, phone, phoneHref, email } = SECRETARIAT_CONTACT;
+  const { secretary } = SECRETARIAT_CONTACT;
   return (
     <div className="tana-shell">
       <section className="subpage-hero">
         <div className="subpage-hero-grid">
           <PageMascot pose="namaste" />
           <h1>Contact us</h1>
-          <p>Questions about the {EVENT_2027.title}? Call the Organising Secretary, or write to the address below.</p>
+          <p>Questions about the {EVENT_2027.title}? Choose the right number below.</p>
         </div>
       </section>
 
@@ -29,20 +28,18 @@ export function SecretariatPage({ onNavigate }: { onNavigate: (view: PageView) =
           <h2 className="guide-heading">Organising Secretary</h2>
           <address>
             <strong>{secretary}</strong>
-            <span>{address}</span>
-            <a href={phoneHref}><Phone size={18} aria-hidden="true" /> {phone}</a>
-            {email && <a href={`mailto:${email}`}><Mail size={18} aria-hidden="true" /> {email}</a>}
+            <ContactLines contact={CONTACTS.general} />
           </address>
         </div>
-        <div className="guide-block">
-          <h2 className="guide-heading">Meeting venue</h2>
-          <address>
-            <strong>{EVENT_FACTS.venueFull}</strong>
-            <span>{EVENT_FACTS.meetingDates}</span>
-            <span>Hosted by {EVENT_FACTS.hosts}</span>
-            <a href={HOTEL_DIRECTIONS} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden="true" /> Get directions</a>
-          </address>
-        </div>
+        {[CONTACTS.secretariat, CONTACTS.general, CONTACTS.registration, CONTACTS.abstracts].map(contact => (
+          <div className="guide-block" key={contact.title}>
+            <h2 className="guide-heading">{contact.title}</h2>
+            <address>
+              <span>{contact.text}</span>
+              <ContactLines contact={contact} />
+            </address>
+          </div>
+        ))}
       </section>
 
       <section className="tana-section contact-help" aria-labelledby="contact-help-title">

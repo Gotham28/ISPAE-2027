@@ -159,7 +159,7 @@ describe('gate driven public content', () => {
       for (const { page, faq, terms } of [closed, await publicText(true, true)]) {
         expect(page).toContain('Submit online by 15 August 2027, 11:59 PM (IST). Late submissions will not be accepted.');
         expect(page).toContain('Authors will be intimated of the decision via email by 31 August 2027.');
-        expect(page).toContain('href="tel:+918281811464"');
+        expect(page).toContain('href="tel:+917012540665"');
         expect(page).not.toMatch(/role="note"|has not confirmed|provisional|guidelines are a draft/i);
         expect(pdfLinks(page)).toEqual([]);
         expect(faq).toContain('Anyone can submit');

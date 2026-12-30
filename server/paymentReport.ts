@@ -6,12 +6,16 @@ import { organiserConfigured, paymentMode, PaymentError } from './razorpay.js';
 
 const hash = (value: string) => createHash('sha256').update(value).digest();
 
-export async function paymentReport(authorization?: string) {
+export function requireOrganiser(authorization?: string) {
   const token = process.env.PAYMENT_ADMIN_TOKEN;
   if (!organiserConfigured()) throw new PaymentError('Organiser access has not been configured.', 503);
   if (!authorization || !timingSafeEqual(hash(authorization), hash('Bearer ' + token))) {
     throw new PaymentError('Invalid organiser access key.', 401);
   }
+}
+
+export async function paymentReport(authorization?: string) {
+  requireOrganiser(authorization);
   const mode = paymentMode();
   // Local test databases may predate the optional live email migration.
   const emailEnabled = mode === 'live' && process.env.PAYMENT_EMAILS_ENABLED === 'true';
