@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type AnchorHTMLAttributes } from 'react';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import { ConferenceLogo } from './ConferenceLogo';
 import { EVENT_FACTS } from '../config/event';
@@ -10,6 +10,16 @@ export type PageView = 'home' | 'programme' | 'pet' | 'workshops' | 'faculty' | 
 interface HeaderProps {
   currentView: PageView;
   onNavigate: (view: PageView) => void;
+  paths: Record<PageView, string>;
+}
+
+/** A real link, so search engines can follow it and it opens in a new tab. A plain click changes page without a reload. */
+export function PageLink({ onGo, ...link }: { href: string; onGo: () => void } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'onClick'>) {
+  return <a {...link} onClick={(event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onGo();
+  }} />;
 }
 
 const NAV_ITEMS: { view: PageView; label: string }[] = [
@@ -23,7 +33,7 @@ const NAV_ITEMS: { view: PageView; label: string }[] = [
   { view: 'venue', label: 'Venue & Travel' },
 ];
 
-export function Header({ currentView, onNavigate }: HeaderProps) {
+export function Header({ currentView, onNavigate, paths }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -136,26 +146,26 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
         }}
       >
         <div className="tana-header-inner">
-          <button className="brand" onClick={() => go('home')} aria-label="ISPAE 2027 home">
+          <PageLink className="brand" href={paths.home} onGo={() => go('home')} aria-label="ISPAE 2027 home">
             <ConferenceLogo />
-          </button>
+          </PageLink>
           <nav className="tana-nav" aria-label="Primary navigation">
             {NAV_ITEMS.map((item) => (
-              <button
+              <PageLink
                 key={item.view}
-                type="button"
+                href={paths[item.view]}
                 className={`tana-nav-link ${currentView === item.view ? 'is-active' : ''}`}
                 aria-current={currentView === item.view ? 'page' : undefined}
-                onClick={() => go(item.view)}
+                onGo={() => go(item.view)}
               >
                 {item.label}
-              </button>
+              </PageLink>
             ))}
           </nav>
 
-          <button className="gold-button" onClick={() => go('contact')}>
+          <PageLink className="gold-button" href={paths.contact} onGo={() => go('contact')}>
             {REGISTER_CTA_LABEL} <ArrowRight size={16} />
-          </button>
+          </PageLink>
           <div className="tana-mobile-bar">
             <button
               type="button"
@@ -196,16 +206,16 @@ export function Header({ currentView, onNavigate }: HeaderProps) {
           <ul className="drawer-list">
             {NAV_ITEMS.map((item) => (
               <li key={item.view}>
-                <button
-                  type="button"
+                <PageLink
+                  href={paths[item.view]}
                   className={currentView === item.view ? 'is-active' : ''}
-                  onClick={() => go(item.view)}
+                  onGo={() => go(item.view)}
                 >
                   {item.label}
-                </button>
+                </PageLink>
               </li>
             ))}
-            <li><button type="button" onClick={() => go('contact')}>{REGISTER_CTA_LABEL}</button></li>
+            <li><PageLink href={paths.contact} onGo={() => go('contact')}>{REGISTER_CTA_LABEL}</PageLink></li>
           </ul>
 
           <p className="drawer-footer-meta">

@@ -98,7 +98,7 @@ function markSeen() {
 /** May this element's big picture load? Once the film is in, over or not wanted, or the visitor gets here first. */
 export function useAfterFilm(target: RefObject<HTMLElement | null>) {
   const still = useMotionPaused();
-  const free = useSyncExternalStore(subscribeToFilm, () => filmSettled || unniFilmSeen());
+  const free = useSyncExternalStore(subscribeToFilm, filmIsIn, () => true);
   const [reached, setReached] = useState(false);
   const ready = still || free || reached;
   useEffect(() => {

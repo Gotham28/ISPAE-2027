@@ -15,7 +15,7 @@ function motionPaused() {
 }
 
 export function useMotionPaused() {
-  return useSyncExternalStore(subscribeToMotion, motionPaused);
+  return useSyncExternalStore(subscribeToMotion, motionPaused, () => true);
 }
 
 export function MotionPreference() {
