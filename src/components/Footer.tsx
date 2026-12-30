@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { EVENT_2027, SECRETARIAT_CONTACT } from '../data/conference';
-import type { PageView } from './Header';
+import { PageLink, type PageView } from './Header';
 import { REGISTER_CTA_LABEL } from '../data/landing';
 import { MotionPreference } from './MotionToggle';
 import { ConferenceLogo } from './ConferenceLogo';
@@ -8,23 +8,24 @@ import { ConferenceLogo } from './ConferenceLogo';
 interface FooterProps {
   onNavigate: (view: PageView) => void;
   onOpenPoster: () => void;
+  paths: Record<PageView, string>;
 }
 
-export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
+export function Footer({ onNavigate, onOpenPoster, paths }: FooterProps) {
   return (
     <footer className="tana-footer" data-reveal="footer">
       <MotionPreference />
       <div className="tana-shell tana-footer-columns">
         <div className="tana-footer-brand-col">
           <div className="tana-footer-brand-top">
-            <button
-              type="button"
+            <PageLink
+              href={paths.home}
               className="tana-footer-wordmark"
               aria-label="ISPAE 2027 home"
-              onClick={() => onNavigate('home')}
+              onGo={() => onNavigate('home')}
             >
               <ConferenceLogo />
-            </button>
+            </PageLink>
             <button type="button" className="footer-guide" aria-label="Ask Unnikkuttan in the footer"
               aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('unni-open'))}>
               <img src="/images/mascot/mascot-namaste.png" loading="lazy" alt="" className="tana-footer-brand-mascot" />
@@ -41,14 +42,14 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
           <h3>Explore</h3>
           <ul>
             <li>
-              <button type="button" onClick={() => onNavigate('home')}>
+              <PageLink href={paths.home} onGo={() => onNavigate('home')}>
                 Home
-              </button>
+              </PageLink>
             </li>
-            <li><button type="button" onClick={() => onNavigate('about')}>About ISPAE</button></li>
-            <li><button type="button" onClick={() => onNavigate('venue')}>Venue &amp; Travel</button></li>
+            <li><PageLink href={paths.about} onGo={() => onNavigate('about')}>About ISPAE</PageLink></li>
+            <li><PageLink href={paths.venue} onGo={() => onNavigate('venue')}>Venue &amp; Travel</PageLink></li>
             <li><button type="button" onClick={onOpenPoster}>2027 Official Poster</button></li>
-            <li><button type="button" onClick={() => onNavigate('terms')}>Terms and conditions</button></li>
+            <li><PageLink href={paths.terms} onGo={() => onNavigate('terms')}>Terms and conditions</PageLink></li>
           </ul>
         </div>
 
@@ -56,17 +57,17 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
           <h3>Academic</h3>
           <ul>
             <li>
-              <button type="button" onClick={() => onNavigate('programme')}>
+              <PageLink href={paths.programme} onGo={() => onNavigate('programme')}>
                 Scientific Programme
-              </button>
+              </PageLink>
             </li>
-            <li><button type="button" onClick={() => onNavigate('pet')}>PET programme</button></li>
-            <li><button type="button" onClick={() => onNavigate('workshops')}>Workshops</button></li>
-            <li><button type="button" onClick={() => onNavigate('abstracts')}>Abstracts</button></li>
+            <li><PageLink href={paths.pet} onGo={() => onNavigate('pet')}>PET programme</PageLink></li>
+            <li><PageLink href={paths.workshops} onGo={() => onNavigate('workshops')}>Workshops</PageLink></li>
+            <li><PageLink href={paths.abstracts} onGo={() => onNavigate('abstracts')}>Abstracts</PageLink></li>
             <li>
-              <button type="button" onClick={() => onNavigate('faculty')}>
+              <PageLink href={paths.faculty} onGo={() => onNavigate('faculty')}>
                 Faculty &amp; Committee
-              </button>
+              </PageLink>
             </li>
           </ul>
         </div>
@@ -75,9 +76,9 @@ export function Footer({ onNavigate, onOpenPoster }: FooterProps) {
           <h3>Connect</h3>
           <ul>
             <li>
-              <button type="button" onClick={() => onNavigate('contact')}>
+              <PageLink href={paths.contact} onGo={() => onNavigate('contact')}>
                 {REGISTER_CTA_LABEL}
-              </button>
+              </PageLink>
             </li>
             <li>
               <span>Kovalam, Keralam</span>

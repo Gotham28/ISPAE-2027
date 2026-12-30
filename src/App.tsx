@@ -13,6 +13,8 @@ import { VenuePage } from './pages/VenuePage';
 import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { TermsPage } from './pages/TermsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { applyHead } from './config/seo';
 import { EVENT_2027 } from './data/conference';
 import { HOTEL_PAGE_PUBLISHED, HOTEL_PATH, hotelPageVisible } from './data/hotel';
 import { useSectionReveal } from './hooks/useSectionReveal';
@@ -54,6 +56,12 @@ const HotelPage = hotelPageVisible(HOTEL_PAGE_PUBLISHED, import.meta.env.DEV) ? 
 
 const currentPath = () => window.location.pathname.replace(/\/+$/, '') || '/';
 const isHotelPath = () => currentPath() === HOTEL_PATH;
+// Keep links shared before the registration portal opened working.
+const viewAt = (path: string): PageView | undefined => {
+  const known = path === '/contact' ? '/register' : path;
+  return Object.hasOwn(PATH_TO_VIEW, known) ? PATH_TO_VIEW[known] : undefined;
+};
+const isMissing = () => !isHotelPath() && !viewAt(currentPath());
 
 function getInitialView(): PageView {
   const path = currentPath();
@@ -61,18 +69,65 @@ function getInitialView(): PageView {
     if (!HotelPage) window.history.replaceState(window.history.state, '', VIEW_TO_PATH.venue);
     return 'venue';
   }
-  // Keep links shared before the registration portal opened working.
-  return PATH_TO_VIEW[path === '/contact' ? '/register' : path] ?? 'home';
+  // An unknown address shows the not-found page. The guide then says what it says on the terms page.
+  return viewAt(path) ?? 'terms';
+}
+
+const nothing = () => {};
+
+/** One page as plain HTML, written after the build for search engines and readers without JavaScript. */
+export function StaticPage({ path }: { path: string }) {
+  const hotel = path === HOTEL_PATH && HotelPage;
+  const view = hotel ? 'venue' : viewAt(path);
+  return (
+    <>
+      <Header currentView={view ?? 'terms'} onNavigate={nothing} paths={VIEW_TO_PATH} />
+      <main>
+        {hotel ? <HotelPage />
+          : view ? <PageContent view={view} routeFilter="" navigate={nothing} openPoster={nothing}
+            openHotel={HOTEL_PAGE_PUBLISHED ? nothing : undefined} />
+            : <NotFoundPage onHome={nothing} />}
+      </main>
+      <Footer onNavigate={nothing} onOpenPoster={nothing} paths={VIEW_TO_PATH} />
+    </>
+  );
+}
+
+interface PageContentProps {
+  view: PageView;
+  routeFilter: string;
+  navigate: (view: PageView, filterQuery?: string) => void;
+  openPoster: () => void;
+  openHotel?: () => void;
+}
+
+function PageContent({ view, routeFilter, navigate, openPoster, openHotel }: PageContentProps) {
+  switch (view) {
+    case 'home': return <HomePage onNavigate={navigate} onOpenPoster={openPoster} onOpenHotel={openHotel} />;
+    case 'programme': return <ProgrammePage onNavigate={navigate} initialQuery={routeFilter} />;
+    case 'workshops': return <WorkshopsPage initialTrackId={routeFilter} />;
+    case 'pet': return <PetPage />;
+    case 'faculty': return <FacultyPage initialQuery={routeFilter} />;
+    case 'abstracts': return <AbstractsPage onNavigate={navigate} />;
+    case 'presenter': return <PresenterConfirmationPage />;
+    case 'venue': return <VenuePage section={routeFilter} onOpenHotel={openHotel} />;
+    case 'about': return <AboutPage onOpenPoster={openPoster} />;
+    case 'contact': return <ContactPage onNavigate={navigate} />;
+    case 'terms': return <TermsPage />;
+  }
 }
 
 export function App() {
   const [view, setView] = useState<PageView>(getInitialView);
   const [routeFilter, setRouteFilter] = useState('');
   const [hotelOpen, setHotelOpen] = useState(isHotelPath);
+  const [missing, setMissing] = useState(isMissing);
   const plan = useRef<(() => void) | null>(null);
   const poster = useRef<HTMLDialogElement>(null);
   const hotel = HotelPage !== null && view === 'venue' && hotelOpen;
-  useSectionReveal(hotel ? 'hotel' : view);
+  const page = missing ? 'missing' : hotel ? 'hotel' : view;
+  useSectionReveal(page);
+  useEffect(() => applyHead(window.location.pathname), [page]);
 
   useEffect(() => {
     const fine = matchMedia('(hover: hover) and (pointer: fine)');
@@ -96,6 +151,7 @@ export function App() {
       transitionView(() => {
         setView(nextView);
         setHotelOpen(isHotelPath());
+        setMissing(isMissing());
         setRouteFilter(event.state?.filterQuery ?? '');
       });
     };
@@ -121,6 +177,7 @@ export function App() {
     transitionView(() => {
       setView(nextView);
       setHotelOpen(false);
+      setMissing(false);
       setRouteFilter(filterQuery);
       scrollWindowTo(0, false);
     });
@@ -131,6 +188,7 @@ export function App() {
     transitionView(() => {
       setView('venue');
       setHotelOpen(true);
+      setMissing(false);
       setRouteFilter('');
       scrollWindowTo(0, false);
     });
@@ -143,30 +201,16 @@ export function App() {
       <UnniGuide view={view} navigate={navigate} showPlan={() => plan.current?.()} />
       <Planner controls={plan} />
       <div className="reading-line" aria-hidden="true" />
-      <Header currentView={view} onNavigate={navigate} />
+      <Header currentView={view} onNavigate={navigate} paths={VIEW_TO_PATH} />
 
-      <main key={hotel ? 'hotel' : view} className={view === 'home' || hotel ? undefined : 'view-enter'}>
-        {view === 'home' && (
-          <HomePage onNavigate={navigate} onOpenPoster={openPoster} onOpenHotel={HotelPage ? openHotel : undefined} />
-        )}
-        {view === 'programme' && (
-          <ProgrammePage onNavigate={navigate} initialQuery={routeFilter} />
-        )}
-        {view === 'workshops' && <WorkshopsPage initialTrackId={routeFilter} />}
-        {view === 'pet' && <PetPage />}
-        {view === 'faculty' && <FacultyPage initialQuery={routeFilter} />}
-        {view === 'abstracts' && <AbstractsPage onNavigate={navigate} />}
-        {view === 'presenter' && <PresenterConfirmationPage />}
-        {view === 'venue' && !hotel && <VenuePage section={routeFilter} onOpenHotel={HotelPage ? openHotel : undefined} />}
-        {hotel && HotelPage && (
-          <Suspense fallback={<div style={{ minHeight: '100svh', background: '#1c0306' }} />}><HotelPage /></Suspense>
-        )}
-        {view === 'about' && <AboutPage onOpenPoster={openPoster} />}
-        {view === 'contact' && <ContactPage onNavigate={navigate} />}
-        {view === 'terms' && <TermsPage />}
+      <main key={page} className={page === 'home' || page === 'hotel' ? undefined : 'view-enter'}>
+        {missing ? <NotFoundPage onHome={() => navigate('home')} />
+          : hotel ? <Suspense fallback={<div style={{ minHeight: '100svh', background: '#1c0306' }} />}><HotelPage /></Suspense>
+            : <PageContent view={view} routeFilter={routeFilter} navigate={navigate} openPoster={openPoster}
+              openHotel={HotelPage ? openHotel : undefined} />}
       </main>
 
-      <Footer onNavigate={navigate} onOpenPoster={openPoster} />
+      <Footer onNavigate={navigate} onOpenPoster={openPoster} paths={VIEW_TO_PATH} />
 
       <dialog
         ref={poster}

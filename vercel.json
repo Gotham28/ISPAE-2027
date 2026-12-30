@@ -14,6 +14,5 @@
   ],
   "headers": [
     { "source": "/(assets|images|video|fonts)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
-  ],
-  "rewrites": [{ "source": "/((?!api/|assets/|images/|video/|fonts/).*)", "destination": "/index.html" }]
+  ]
 }

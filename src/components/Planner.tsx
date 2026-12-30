@@ -31,7 +31,7 @@ function toggle(id: string) {
 }
 
 export function SaveButton({ id }: { id: string }) {
-  const items = useSyncExternalStore(subscribe, snapshot);
+  const items = useSyncExternalStore(subscribe, snapshot, snapshot);
   const item = catalogue.find(entry => entry.id === id);
   if (!item) return null;
   const active = items.includes(item);
@@ -98,7 +98,7 @@ function byTime(a: PlanItem, b: PlanItem) {
 
 export function Planner({ controls }: { controls: RefObject<(() => void) | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const items = useSyncExternalStore(subscribe, snapshot);
+  const items = useSyncExternalStore(subscribe, snapshot, snapshot);
 
   const [open, setOpen] = useState(false);
   const openPlan = () => {

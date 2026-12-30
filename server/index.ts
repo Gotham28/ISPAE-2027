@@ -17,7 +17,7 @@ const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.txt': 'text/plain; charset=utf-8',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
 };
 
 function missing(res: ServerResponse) {
@@ -29,10 +29,16 @@ async function serveWebsite(req: IncomingMessage, res: ServerResponse, path: str
   if (!path.startsWith('/') || path.includes('\\') || path.split('/').some(part => part.startsWith('.'))) {
     return missing(res);
   }
-  const file = resolve(root, extname(path) ? '.' + path : 'index.html');
+  let file = resolve(root, '.' + path, extname(path) ? '' : 'index.html');
   const contentType = types[extname(file)];
   if (!file.startsWith(root + sep) || !contentType) return missing(res);
-  const info = await stat(file).catch(() => null);
+  let info = await stat(file).catch(() => null);
+  if (!info?.isFile() && !extname(path)) {
+    // Every page has its own file (scripts/prerender.ts), so this address does not exist.
+    file = resolve(root, '404.html');
+    info = await stat(file).catch(() => null);
+    res.statusCode = 404;
+  }
   if (!info?.isFile()) return missing(res);
 
   res.setHeader('Content-Type', contentType);
