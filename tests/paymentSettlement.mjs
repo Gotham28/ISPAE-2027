@@ -50,6 +50,7 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
     PAYMENT_ADMIN_TOKEN: 'invalid', PAYMENT_EMAILS_ENABLED: 'true', CRON_SECRET: cronKey,
   });
   delete process.env.PAYMENT_RECEIPTS_FROM;
+  delete process.env.PAYMENT_LIVE_TEST_CODE;
   delete process.env.EMAIL_FROM;
 
   const payments = new Map();
@@ -62,6 +63,12 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
     }
     assert.equal(url.origin, 'https://api.razorpay.com');
     const [, , resource, id, child] = url.pathname.split('/');
+    if (resource === 'orders' && !id && options.method === 'POST') {
+      const order = JSON.parse(options.body);
+      assert.equal(order.amount, 1000);
+      assert.equal(order.currency, 'INR');
+      return Response.json({ ...order, id: 'order_LiveTest10' });
+    }
     if (resource === 'orders' && child === 'payments') {
       return Response.json({ items: [...payments.values()].filter(payment => payment.order_id === id) });
     }
@@ -298,4 +305,65 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
   assert.equal(await access(locked), undefined);
   assert.equal((await eligibility(manual)).paid, true);
   assert.equal((await eligibility(after)).paid, true);
+
+  // Exercise the actual form API, order and signed capture with no external calls.
+  const { register } = await app.ssrLoadModule('/server/registerHandler.ts');
+  const { LIVE_TEST: category } = await app.ssrLoadModule('/src/config/registration.ts');
+  const testCode = randomUUID().replaceAll('-', '');
+  process.env.PAYMENT_ORDERS_PAUSED = 'false';
+  await post('quote', { category, testCode }, {}, 403);
+  process.env.PAYMENT_LIVE_TEST_CODE = testCode;
+  assert.equal((await post('config', {})).liveTest, true);
+  await post('quote', { category }, {}, 403);
+  const quote = await post('quote', { category, testCode });
+  assert.equal(quote.amountPaise, 1000);
+  assert.equal(quote.currency, 'INR');
+  const details = {
+    action: 'register', requestId: randomUUID(), email: 'organiser@example.org', name: 'Organiser',
+    contactNo: '1234567890', designation: 'Tester', institution: 'Fixture', stateCity: 'Kochi', dietary: 'Veg',
+    category, testCode, period: quote.period, amountPaise: quote.amountPaise,
+  };
+  async function submitTest(overrides) {
+    const res = { setHeader() {}, end(value) { this.data = JSON.parse(value); } };
+    await register({ method: 'POST', headers: { 'content-type': 'application/json' }, body: { ...details, ...overrides } }, res);
+    return res;
+  }
+  async function saveTest(overrides, expected) {
+    const res = await submitTest(overrides);
+    assert.equal(res.statusCode, expected, JSON.stringify(res.data));
+    return res.data.registration;
+  }
+  await saveTest({ testCode: 'wrong' }, 400);
+  await saveTest({ amountPaise: 1 }, 409);
+  await saveTest({ category: 'Non ISPAE Member' }, 409);
+  const attempts = await Promise.all([submitTest({}), submitTest({ email: 'second@example.org' })]);
+  assert.deepEqual(attempts.map(res => res.statusCode).sort(), [201, 400]);
+  const saved = attempts.find(res => res.statusCode === 201).data.registration;
+  assert.match(saved.referenceCode, /^ISPAE27-TEST-[A-F0-9]{24}$/);
+  assert.equal(saved.emailing, false);
+  assert.equal((await saveTest({ email: saved.email }, 201)).referenceCode, saved.referenceCode);
+  await saveTest({ email: 'third@example.org' }, 400);
+  assert.equal((await post('config', {})).liveTest, undefined);
+  const lookup = { ref: saved.referenceCode, email: saved.email };
+  const params = { ...lookup, amountPaise: 1000, period: quote.period };
+  await post('create-order', { ...params, amountPaise: 1 }, {}, 409);
+  const { checkout } = await post('create-order', params);
+  assert.equal(checkout.amount, 1000);
+  assert.equal((await post('create-order', params)).checkout.orderId, checkout.orderId);
+  delete process.env.PAYMENT_LIVE_TEST_CODE;
+  await post('create-order', params, {}, 409);
+  const paidTest = capture(checkout, 'LiveTest10');
+  paidTest.amount = 1000;
+  await captureEvent(paidTest);
+  const { rows: [{ id }] } = await db.query('SELECT id FROM registrations WHERE category=$1', [category]);
+  const result = await status({ lookup });
+  assert.equal(result.status, 'paid');
+  assert.equal(result.receipt.amountMinor, 1000);
+  const report = await post('report', {}, { Authorization: 'Bearer ' + reportKey });
+  const testRow = report.rows.find(row => row.reference === saved.referenceCode);
+  assert.equal(testRow.captured, 1000);
+  assert.equal(testRow.receiptStatus, null);
+  assert.equal(await access({ id }), undefined);
+  assert.equal((await db.query('SELECT 1 FROM ispae_2027.email_outbox WHERE registration_id=$1', [id])).rowCount, 0);
+  await assert.rejects(submit({ lookup }), /No registration matches/);
 });

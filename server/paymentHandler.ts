@@ -1,8 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { checkPayments } from './paymentCheck.js';
-import { feesOpen, paymentPreview } from './paymentPolicy.js';
+import { feesOpen, liveTestEnabled, paymentPreview, validLiveTestCode } from './paymentPolicy.js';
 import { paymentReport } from './paymentReport.js';
-import { paymentAction, webhook } from './payments.js';
+import { database, paymentAction, webhook } from './payments.js';
+import { LIVE_TEST } from '../src/config/registration.js';
 import { checkoutEnabled, deploymentMatchesMode, PaymentError, paymentMode } from './razorpay.js';
 import { registrationQuote } from './registrationQuote.js';
 
@@ -49,7 +50,12 @@ export async function handlePayment(request: Request): Promise<Response> {
     const enabled = checkoutEnabled() && feesOpen();
     if (action === 'config') {
       const state = await paymentState();
-      return json({ state, preview: state === 'enabled' && paymentPreview(), mode: paymentMode() });
+      const config = { state, preview: state === 'enabled' && paymentPreview(), mode: paymentMode() };
+      if (state === 'enabled' && liveTestEnabled()) {
+        const used = await database().query('SELECT 1 FROM registrations WHERE category=$1 LIMIT 1', [LIVE_TEST]);
+        if (!used.rowCount) return json({ ...config, liveTest: true });
+      }
+      return json(config);
     }
     if (action === 'report') {
       if (!deploymentMatchesMode()) throw new PaymentError('Report unavailable in this environment.', 503);
@@ -74,7 +80,11 @@ export async function handlePayment(request: Request): Promise<Response> {
     const fields = JSON.parse((await readBytes(request, 64 * 1024)).toString());
     if (!fields || typeof fields !== 'object' || Array.isArray(fields)) throw new PaymentError('Invalid request.');
     if (action === 'quote') {
-      const quote = registrationQuote(String(fields.category ?? '').trim());
+      const category = String(fields.category ?? '').trim();
+      if (category === LIVE_TEST && !validLiveTestCode(fields.testCode)) {
+        throw new PaymentError('Check the organiser code or ask whether the test has closed.', 403);
+      }
+      const quote = registrationQuote(category);
       return json({ ...quote, mode: paymentMode(), enabled }, quote.reason === 'unknown_category' ? 400 : 200);
     }
     return json({ ok: true, ...await paymentAction(action, fields) });

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkoutEnabled } from './razorpay.js';
-import { feesOpen, paymentPreview, registrationOpen } from './paymentPolicy.js';
+import { feesOpen, paymentPreview, registrationOpen, validLiveTestCode } from './paymentPolicy.js';
 import { registrationQuote } from './registrationQuote.js';
 import { handlePayment } from './paymentHandler.js';
-import { categories } from '../src/config/registration.js';
+import { categories, LIVE_TEST } from '../src/config/registration.js';
 
 const gates = vi.hoisted(() => ({ registrationOpen: false, tariffsPublished: false, termsPublished: false }));
 vi.mock('../src/config/event.js', async original => ({
@@ -36,6 +36,24 @@ function production() {
   vi.stubEnv('PAYMENT_TEST_PREVIEW', 'false');
   vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_fixture');
 }
+
+it('isolates the organiser check from previews, pauses and normal tariffs', () => {
+  const code = 'a'.repeat(32);
+  vi.stubEnv('PAYMENT_LIVE_TEST_CODE', code);
+  expect(validLiveTestCode(code)).toBe(false);
+  production();
+  expect(validLiveTestCode(code)).toBe(false);
+  Object.assign(gates, { registrationOpen: true, tariffsPublished: true, termsPublished: true });
+  expect(categories).not.toContain(LIVE_TEST);
+  expect(validLiveTestCode(code)).toBe(true);
+  expect(validLiveTestCode('b'.repeat(32))).toBe(false);
+  expect(registrationQuote(LIVE_TEST)).toMatchObject({ available: true, amountPaise: 1000, currency: 'INR' });
+  vi.stubEnv('PAYMENT_ORDERS_PAUSED', 'true');
+  expect(registrationQuote(LIVE_TEST).available).toBe(false);
+  vi.stubEnv('PAYMENT_ORDERS_PAUSED', 'false');
+  vi.stubEnv('PAYMENT_LIVE_TEST_CODE', undefined);
+  expect(registrationQuote(LIVE_TEST).available).toBe(false);
+});
 
 describe('early bird fees', () => {
   const at = (category: string, time: string) => registrationQuote(category, new Date(time));

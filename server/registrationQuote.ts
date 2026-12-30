@@ -1,8 +1,16 @@
 import { currentTariffWindow, TARIFFS } from '../src/data/landing.js';
-import { feesOpen } from './paymentPolicy.js';
+import { LIVE_TEST, LIVE_TEST_PAISE } from '../src/config/registration.js';
+import { feesOpen, liveTestEnabled } from './paymentPolicy.js';
 
 /** Preview the published fee. Order creation must reprice using server time. */
 export function registrationQuote(category: string, now = new Date()) {
+  if (category === LIVE_TEST) {
+    if (!liveTestEnabled()) return { available: false, reason: 'test_closed' } as const;
+    return {
+      available: true, category, period: 'gateway-test', amountPaise: LIVE_TEST_PAISE,
+      currency: 'INR', gstIncluded: false,
+    } as const;
+  }
   const row = TARIFFS.rows.find(item => item.registrationCategory === category);
   if (!row) return { available: false, reason: 'unknown_category' } as const;
 

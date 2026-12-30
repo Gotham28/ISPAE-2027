@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, CreditCard, Printer, RefreshCw } from 'lucide-react';
 import { TARIFFS } from '../data/landing';
 import { EVENT_GATES } from '../config/event';
+import { LIVE_TEST } from '../config/registration';
 import { message, pay, statusFor, type Payment, type Quote, type Registration } from '../paymentClient';
 
 function money(amount: number, currency = 'INR') {
@@ -9,6 +10,7 @@ function money(amount: number, currency = 'INR') {
 }
 
 const unavailable = {
+  test_closed: 'The temporary live test is closed.',
   fee_pending: 'The committee will announce this fee later.',
   tax_policy_pending: 'Online payment opens once the committee confirms the tax treatment for this fee.',
   currency_pending: 'Online payment in US dollars is not open yet.',
@@ -25,7 +27,8 @@ export function FeeSummary({ quote }: { quote: Quote }) {
     <div className="payment-quote">
       <div>
         <strong>{quote.category}</strong>
-        <span>{period?.label} · {period?.when} (IST)</span>
+        {quote.category === LIVE_TEST ? <span>Real payment for organisers only, no conference admission</span>
+          : <span>{period?.label} · {period?.when} (IST)</span>}
       </div>
       <div>
         <strong>{quote.available ? money(quote.amountPaise) : `USD ${quote.amountMinor / 100}`}</strong>
@@ -33,7 +36,7 @@ export function FeeSummary({ quote }: { quote: Quote }) {
       </div>
     </div>
     {!quote.available && <p role="status">{unavailable[quote.reason]}</p>}
-    {quote.available && EVENT_GATES.termsPublished && (
+    {quote.available && quote.category !== LIVE_TEST && EVENT_GATES.termsPublished && (
       <p>Before paying, review the <a className="terms-link" href="/terms" target="_blank" rel="noopener noreferrer">registration and cancellation terms (opens in a new tab)</a>.</p>
     )}
     </>
@@ -43,7 +46,7 @@ export function FeeSummary({ quote }: { quote: Quote }) {
 function DelegateSummary({ delegate }: { delegate: Registration }) {
   return (
     <div className="reg-summary-grid">
-      <div><small>Delegate</small><strong>{delegate.name}</strong><span>{delegate.email}</span></div>
+      <div><small>{delegate.category === LIVE_TEST ? 'Tester' : 'Delegate'}</small><strong>{delegate.name}</strong><span>{delegate.email}</span></div>
       <div><small>Category</small><strong>{delegate.category}</strong></div>
     </div>
   );
@@ -107,6 +110,7 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
 
   return (
     <div className="reg-success-panel payment-panel" aria-busy={busy}>
+      {registration.category === LIVE_TEST && <p className="payment-test">Live ₹10 gateway test. This receipt does not grant conference admission.</p>}
       {payment?.mode === 'test' && <p className="payment-test">Test mode · Simulated payments only</p>}
       <div className="reg-success-head" role="status">
         {receipt || payment?.status === 'manually_paid' ? <CheckCircle2 size={24} /> : <Clock size={24} />}

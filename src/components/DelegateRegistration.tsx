@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
 import { earnStamp } from './UnniGuide';
-import { ACCOMPANYING, categories, meals, type RegistrationSummary } from '../config/registration';
+import { ACCOMPANYING, categories, LIVE_TEST, meals, type RegistrationSummary } from '../config/registration';
 import { EVENT_GATES } from '../config/event';
 import { EVENT_2027 } from '../data/conference';
 
-import { post, type Quote } from '../paymentClient';
+import { message, post, type Quote } from '../paymentClient';
 import { firstState, nextStep, registrationState, reviewedFee } from '../registrationState';
 import { FeeSummary, RegistrationPayment } from './RegistrationPayment';
 
@@ -27,12 +27,14 @@ export function DelegateRegistration() {
   const requests = useRef(0);
   const open = EVENT_GATES.registrationOpen || preview;
   const next = nextStep(state);
+  const [offerTest, setOfferTest] = useState(false);
   const load = useCallback(async () => {
     const attempt = ++attempts.current;
     dispatch({ type: 'load', attempt });
     // Without a clear answer nobody new registers. Finding an earlier registration never waits for this.
-    const answer = await post<{ preview?: unknown }>('payments/config', {}).catch(() => undefined);
+    const answer = await post<{ preview?: unknown; liveTest?: boolean }>('payments/config', {}).catch(() => undefined);
     if (attempt !== attempts.current) return;
+    setOfferTest(answer?.liveTest === true);
     dispatch({ type: 'settings', attempt, answer });
     if (answer?.preview === true) setChecking(false);
   }, []);
@@ -77,7 +79,9 @@ export function DelegateRegistration() {
     try {
       if (!lookup && next === 'review') {
         const request = edited();
-        dispatch({ type: 'quote', request, quote: await post<Quote>('payments/quote', { category: fields.category }) });
+        dispatch({ type: 'quote', request, quote: await post<Quote>('payments/quote', {
+          category: fields.category, testCode: fields.testCode,
+        }) });
         requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
         return;
       }
@@ -96,10 +100,12 @@ export function DelegateRegistration() {
       }
       setShowPayment(result.payments === true);
       setReceipt(result.registration);
-      earnStamp('delegate');
+      if (result.registration.category === LIVE_TEST) setOfferTest(false);
+      else earnStamp('delegate');
       requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
-    } catch {
-      setError('Could not reach the registration service. Please check your connection and try again.');
+    } catch (err) {
+      setError(category === LIVE_TEST && next === 'review' ? message(err)
+        : 'Could not reach the registration service. Please check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -119,7 +125,7 @@ export function DelegateRegistration() {
           <div className="reg-success-head">
             <CheckCircle2 aria-hidden="true" />
             <div>
-              <h2>Registration received</h2>
+              <h2>{receipt.category === LIVE_TEST ? 'Gateway test' : 'Registration received'}</h2>
               <p>{EVENT_2027.title} · {EVENT_2027.mainDates}</p>
               <p>Save this private reference. Use it with your email to retrieve this record.</p>
             </div>
@@ -189,6 +195,7 @@ export function DelegateRegistration() {
                       onChange={e => setCategory(e.target.value)}>
                       <option disabled value="">Choose a category</option>
                       {categories.map(c => <option key={c}>{c}</option>)}
+                      {offerTest && <option value={LIVE_TEST}>{LIVE_TEST}</option>}
                     </select>
                   </div>
                   <div className="form-field">
@@ -198,6 +205,12 @@ export function DelegateRegistration() {
                       {meals.map(m => <option key={m}>{m}</option>)}
                     </select>
                   </div>
+                  {category === LIVE_TEST && <div className="form-field">
+                    <label htmlFor="reg-test-code">Organiser test code</label>
+                    <input id="reg-test-code" name="testCode" type="password" required autoComplete="off"
+                      pattern="[0-9a-f]{32}" maxLength={32} disabled={busy} aria-describedby="reg-test-help" />
+                    <p id="reg-test-help">This charges ₹10 for a live gateway check. It gives no conference admission. Use a separate email and save your reference.</p>
+                  </div>}
                   {guest && <div className="form-field">
                     <label htmlFor="reg-accompanying">Name of the delegate you are accompanying</label>
                     <input id="reg-accompanying" name="accompanying" required maxLength={150} disabled={busy} />
@@ -218,6 +231,7 @@ export function DelegateRegistration() {
             </div>}
             <button className="btn-lime reg-submit-btn" disabled={busy || (!lookup && next === 'wait')}>
               {busy ? 'Please wait…' : lookup ? 'Find registration' : next === 'review' ? 'Review fee'
+                : category === LIVE_TEST ? 'Save test and continue to payment'
                 : review?.available ? 'Save and continue to payment' : 'Submit registration'} <ArrowRight size={17} />
             </button>
           </form>

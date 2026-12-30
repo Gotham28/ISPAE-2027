@@ -1,6 +1,10 @@
 /** Pays for a guest, not a delegate: no designation or institution, and never the presenter of an abstract. */
 export const ACCOMPANYING = 'Accompanying Person';
 
+// Kept out of delegate categories and the published tariff table.
+export const LIVE_TEST = 'Test';
+export const LIVE_TEST_PAISE = 1000;
+
 export const categories = [
   'ISPAE Member',
   'Non ISPAE Member',
