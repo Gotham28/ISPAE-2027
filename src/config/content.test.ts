@@ -122,7 +122,7 @@ describe('gate driven public content', () => {
     it('as a draft: say so on every layout, promise nothing, and label every date', async () => {
       const closed = await publicText(false);
       expect(closed.draft).toBe(true);
-      expect(closed.page).toContain('Submissions are currently closed. The Scientific Committee has not confirmed submission dates or eligibility requirements yet.');
+      expect(closed.page).toContain('Submissions are currently closed. The dates and requirements on this page are provisional until the Scientific Committee confirms them.');
       expect(closed.page).toContain('Draft guidelines for planning only.');
       expect(closed.page).toContain('Submissions are closed.');
       expect(closed.page).not.toMatch(/Late submissions will not be accepted|You can already/);

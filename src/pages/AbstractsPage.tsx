@@ -13,7 +13,7 @@ import { ReviewQueue } from '../components/ReviewQueue';
 import { Kasavu } from '../components/KeralaScenes';
 import { PageMascot } from '../components/PageMascot';
 import { useFlyIn } from '../components/useFlyIn';
-import type { PageView } from '../components/Header';
+import { PageLink, type PageView } from '../components/Header';
 
 const { VITE_ABSTRACT_PORTAL_URL, VITE_ABSTRACT_REVIEW_URL } = import.meta.env;
 const tabs = ['Submit abstract', 'Check status', 'Reviewer sign-in'] as const;
@@ -204,7 +204,7 @@ function AbstractGuidelines({ onSubmit, open, onNavigate }: { onSubmit: () => vo
             <strong>Organising Secretary · {SECRETARIAT_CONTACT.secretary}</strong>
             {SECRETARIAT_CONTACT.address}
             <a className="abs-withdraw" href={SECRETARIAT_CONTACT.phoneHref}>{SECRETARIAT_CONTACT.phone}</a>
-            <button type="button" className="abs-withdraw" onClick={() => onNavigate('contact')}>Conference contact details</button>
+            <PageLink className="abs-withdraw" href="/contact" onGo={() => onNavigate('secretariat')}>Conference contact details</PageLink>
           </address>
         </section>
 
@@ -621,7 +621,7 @@ export function AbstractsPage({ onNavigate }: { onNavigate: (view: PageView) => 
             <PageMascot pose="laptop" />
             <h1>Abstract Guidelines</h1>
             <p role="status">{ABSTRACT_GUIDELINES.draft
-              ? 'Submissions are currently closed. The Scientific Committee has not confirmed submission dates or eligibility requirements yet.'
+              ? 'Submissions are currently closed. The dates and requirements on this page are provisional until the Scientific Committee confirms them.'
               : `Submissions open on ${ABSTRACT_GUIDELINES.opens} and close on ${ABSTRACT_GUIDELINES.deadline}.`}</p>
             <button type="button" className="btn-outline" style={{ marginTop: 18 }}
               onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: smooth() })}>

@@ -80,6 +80,7 @@ export function Footer({ onNavigate, onOpenPoster, paths }: FooterProps) {
                 {REGISTER_CTA_LABEL}
               </PageLink>
             </li>
+            <li><PageLink href={paths.secretariat} onGo={() => onNavigate('secretariat')}>Contact us</PageLink></li>
             <li>
               <span>Kovalam, Keralam</span>
             </li>
@@ -89,6 +90,7 @@ export function Footer({ onNavigate, onOpenPoster, paths }: FooterProps) {
                 {SECRETARIAT_CONTACT.secretary}<br />
                 {SECRETARIAT_CONTACT.address}<br />
                 <a href={SECRETARIAT_CONTACT.phoneHref} style={{ textDecoration: 'underline' }}>{SECRETARIAT_CONTACT.phone}</a>
+                {SECRETARIAT_CONTACT.email && <><br /><a href={`mailto:${SECRETARIAT_CONTACT.email}`} style={{ textDecoration: 'underline' }}>{SECRETARIAT_CONTACT.email}</a></>}
               </address>
             </li>
           </ul>

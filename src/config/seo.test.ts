@@ -4,7 +4,7 @@ import { EVENT_FACTS } from './event';
 import { eventData, headFor, PAGES, pageHtml, robotsTxt, sitemapXml, staticText } from './seo';
 
 const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-const PUBLIC = ['/', '/programme', '/workshops', '/pet', '/faculty', '/venue', '/venue/udayasamudra', '/abstracts', '/about', '/register', '/terms'];
+const PUBLIC = ['/', '/programme', '/workshops', '/pet', '/faculty', '/venue', '/venue/udayasamudra', '/abstracts', '/about', '/register', '/contact', '/terms'];
 
 describe('page table', () => {
   it('lists exactly the public pages, each with its own title and description', () => {
@@ -23,7 +23,7 @@ describe('page table', () => {
     for (const path of ['/payments-admin', '/abstracts/presenter', '/made-up', '/constructor']) {
       expect(headFor(path)).toMatchObject({ canonical: null, index: false });
     }
-    expect(headFor('/contact')).toMatchObject({ canonical: 'https://ispae2027.com/register', index: true });
+    expect(headFor('/contact')).toMatchObject({ canonical: 'https://ispae2027.com/contact', index: true });
     expect(headFor('/venue/').canonical).toBe('https://ispae2027.com/venue');
     expect(headFor('/').canonical).toBe('https://ispae2027.com/');
   });
