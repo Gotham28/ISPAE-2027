@@ -46,21 +46,20 @@ export function ContactPage({ onNavigate }: { onNavigate: (view: PageView) => vo
           }}
         >
           <div className="portrait-card" style={{ padding: '20px 24px', background: 'var(--surface-subtle)' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>{SECRETARIAT_CONTACT.host2027.line1}</h3>
-            <span className="meta-subline">{SECRETARIAT_CONTACT.host2027.heading}</span>
-            <p style={{ marginTop: '8px', fontSize: '15px', color: 'var(--muted)' }}>
-              {SECRETARIAT_CONTACT.host2027.line2} · {SECRETARIAT_CONTACT.host2027.line3}
-            </p>
+            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>{SECRETARIAT_CONTACT.host2027.heading}</h3>
+            {SECRETARIAT_CONTACT.host2027.names.map(name => (
+              <p key={name} style={{ marginTop: '8px', fontSize: '15px', color: 'var(--muted)' }}>{name}</p>
+            ))}
           </div>
 
           <div className="portrait-card" style={{ padding: '20px 24px' }}>
             <h3 style={{ fontSize: '18px', fontWeight: 700 }}>{CONTACTS.secretariat.title}</h3>
-            <span className="meta-subline">Help with registration</span>
             <p style={{ marginTop: '8px', fontSize: '15px', color: 'var(--muted)' }}>
               {SECRETARIAT_CONTACT.address}<br />
               Phone: {CONTACTS.registration.phones.map(({ number }, i) => (
                 <span key={number}>{i > 0 && ', '}<a href={'tel:' + number.replaceAll(' ', '')} style={{ textDecoration: 'underline', whiteSpace: 'nowrap' }}>{number}</a></span>
-              ))}
+              ))}<br />
+              Email: <a href={'mailto:' + CONTACTS.secretariat.email} style={{ textDecoration: 'underline', overflowWrap: 'anywhere' }}>{CONTACTS.secretariat.email}</a>
             </p>
           </div>
         </div>

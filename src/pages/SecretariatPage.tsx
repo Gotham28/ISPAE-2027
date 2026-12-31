@@ -28,7 +28,7 @@ export function SecretariatPage({ onNavigate }: { onNavigate: (view: PageView) =
           <h2 className="guide-heading">Organising Secretary</h2>
           <address>
             <strong>{secretary}</strong>
-            <ContactLines contact={CONTACTS.general} />
+            <ContactLines contact={{ ...CONTACTS.general, email: '' }} />
           </address>
         </div>
         {[CONTACTS.secretariat, CONTACTS.general, CONTACTS.registration, CONTACTS.abstracts].map(contact => (

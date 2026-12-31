@@ -6,7 +6,6 @@ export const withoutYear = (dates: string) => dates.replace(/ \d{4}$/, '');
 /** "15–17 October 2027" → "15–17 Oct 2027" */
 export const abbreviated = (dates: string) => dates.replace('October', 'Oct');
 // The main meeting only. PET School has its own dates and venue in EVENT_FACTS.
-const WHOLE_EVENT_DATES = EVENT_FACTS.meetingDates;
 
 export interface FaqItem {
   id: string;
@@ -194,19 +193,17 @@ export const SECRETARIAT_CONTACT = {
   phone: '+91 82818 11464',
   phoneHref: 'tel:+918281811464',
   /** The official conference address, from the organisers. Empty: no email line shows on the site. */
-  email: '' as string,
+  email: 'secretariat@ispae2027.com' as string,
   /** Email of the website team for help with the forms. Empty: no email line shows. */
-  supportEmail: '' as string,
+  supportEmail: 'gothoslabs@gmail.com' as string,
   address: 'KAPE Office, Malayil Centre, Chenthi, Pongummoodu, Thiruvananthapuram, Keralam 695011',
   host2027: {
-    heading: '2027 Host Organizations',
-    line1: 'KAPE & IAP TVM (Thiruvananthapuram, Keralam)',
-    line2: 'Hotel Udayasamudra, Kovalam',
-    line3: WHOLE_EVENT_DATES,
+    heading: 'Host organisations',
+    names: ['Kairali Association of Pediatric Endocrinology (KAPE)', 'Indian Academy of Pediatrics, Thiruvananthapuram (IAP TVM)'],
   },
 };
 
-export type Contact = { title: string; text: string; phones: { number: string; label?: string }[]; email: string };
+export type Contact = { title: string; text: string; phones: { number: string; label?: string }[]; email: string; emailLabel?: string };
 
 /** Who answers what, from the client on 2026-12-30: numbers without names. */
 export const CONTACTS = {
@@ -224,7 +221,7 @@ export const CONTACTS = {
       ...SUPPORT_PHONES.map(number => ({ number, label: 'Technical help' })),
       { number: '+91 70125 40665', label: 'Questions about content' },
     ],
-    email: SECRETARIAT_CONTACT.supportEmail,
+    email: SECRETARIAT_CONTACT.supportEmail, emailLabel: 'Technical help by email',
   },
   secretariat: {
     title: 'Conference Secretariat', text: SECRETARIAT_CONTACT.address,
