@@ -5,7 +5,7 @@ import { EVENT_MESSAGING, REGISTER_CTA_LABEL } from '../data/landing';
 import { HeroLogos } from './Associations';
 import { LandingIntro } from './LandingIntro';
 import { useMotionPaused } from './MotionToggle';
-import { MascotReveal, unniFilmSeen } from './MascotSwing';
+import { letFilmPass, MascotReveal, unniFilmSeen } from './MascotSwing';
 import type { PageView } from './Header';
 
 const BEACH_VIDEO = '/video/hero-kovalam-noon-steady.mp4';
@@ -18,7 +18,8 @@ const BEACH_POSTER = '/video/hero-kovalam-noon-poster.jpg';
  *
  * On a fresh visit the landing screen (LandingIntro) sits over the hero; the first scroll flies through its
  * letters into this beach, whose lines rise in one after another. The next scroll down plays the Meet Unni
- * film (MascotReveal), which grows out of this same beach and ends in the countdown below.
+ * film (MascotReveal), which grows out of this same beach and ends in the countdown below. Until the film
+ * has arrived the page scrolls as usual, and the film waits for the next scroll down from here.
  */
 const INTRO_KEY = 'ispae-intro-seen';
 /** The landing screen shows once per visit: remembered for the tab, across page changes and reloads. */
@@ -33,8 +34,11 @@ const SETTLE_MS = 700; // after the landing screen, so its own scroll gesture do
 const GESTURE_GAP_MS = 200;
 const DOWN_KEYS = ['ArrowDown', 'PageDown', ' ', 'End'];
 
-/** Calls onLeave when the visitor scrolls down with the hero's buttons already in view, and holds the page there. */
-function useLeavingHero(hero: RefObject<HTMLElement | null>, active: boolean, onLeave: () => void) {
+/**
+ * Once the film is ready, calls onLeave when the visitor scrolls down with the hero's buttons already in view, and
+ * holds the page there. Before that it never holds the page.
+ */
+function useLeavingHero(hero: RefObject<HTMLElement | null>, active: boolean, ready: RefObject<boolean>, onLeave: () => void) {
   useEffect(() => {
     if (!active) return;
     const since = performance.now();
@@ -43,6 +47,7 @@ function useLeavingHero(hero: RefObject<HTMLElement | null>, active: boolean, on
     let lastY = window.scrollY;
     let touchY = 0;
     const atEnd = () => {
+      if (!ready.current || document.documentElement.classList.contains('unni-is-out')) return false; // or he is giving his tour
       const buttons = hero.current?.querySelector('.hero-actions')?.getBoundingClientRect();
       return !!buttons && buttons.bottom <= window.innerHeight && hero.current!.getBoundingClientRect().bottom > window.innerHeight * 0.35;
     };
@@ -78,6 +83,7 @@ function useLeavingHero(hero: RefObject<HTMLElement | null>, active: boolean, on
       const y = window.scrollY;
       const down = y > lastY + 1;
       lastY = y;
+      if (!ready.current && hero.current && hero.current.getBoundingClientRect().bottom <= window.innerHeight * 0.35) letFilmPass();
       if (down && settled() && atEnd() && performance.now() - lastTab > 800) onLeave();
     };
     const held = { capture: true, passive: false };
@@ -93,7 +99,7 @@ function useLeavingHero(hero: RefObject<HTMLElement | null>, active: boolean, on
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('scroll', scroll);
     };
-  }, [hero, active, onLeave]);
+  }, [hero, active, ready, onLeave]);
 }
 
 export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
@@ -108,12 +114,13 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const fly = useCallback(() => setEntering(true), []);
   const landed = useCallback(() => setIntro(false), []);
 
-  // 'waiting' only loads the film, once the hero's own video is up.
+  // 'waiting' only loads the film, from the start and beside the hero's own video.
   const [film, setFilm] = useState<'waiting' | 'playing' | 'done'>(() => (unniFilmSeen() ? 'done' : 'waiting'));
-  const [warm, setWarm] = useState(false);
+  const filmReady = useRef(false);
+  const filmArrived = useCallback(() => { filmReady.current = true; }, []);
   const playFilm = useCallback(() => setFilm('playing'), []);
   const filmDone = useCallback(() => setFilm('done'), []);
-  useLeavingHero(section, !introOn && !reduced && film === 'waiting', playFilm);
+  useLeavingHero(section, !introOn && !reduced && film === 'waiting', filmReady, playFilm);
 
   useEffect(() => {
     const el = video.current;
@@ -132,8 +139,8 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   return (
     <section ref={section} className={`tana-hero beach-hero ${reduced ? 'is-still' : 'is-arriving'} ${introOn ? 'has-intro' : ''} ${entering ? 'is-entering' : ''}`} aria-labelledby="meeting-title">
       {introOn && <LandingIntro onFly={fly} onDone={landed} />}
-      {!reduced && (film === 'playing' || (film === 'waiting' && (warm || !introOn))) && (
-        <MascotReveal fromHero open={film === 'playing'} onDone={filmDone} />
+      {!reduced && film !== 'done' && (
+        <MascotReveal fromHero open={film === 'playing'} onReady={filmArrived} onDone={filmDone} />
       )}
       <div className="beach-stage" aria-hidden="true">
         {failed || reduced ? <img className="beach-video" src={BEACH_POSTER} alt="" /> : <video
@@ -146,7 +153,6 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
           loop
           playsInline
           preload="auto"
-          onPlaying={() => setWarm(true)}
         />}
       </div>
       <div className="tana-shell">
