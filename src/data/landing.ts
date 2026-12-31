@@ -28,8 +28,8 @@ export const COMMITTEE_ROLES: CommitteeMember[] = [
   { role: 'Organising Chairperson', name: 'Dr M Vijayakumar', photo: '/images/committee/dr-vijaykumar.jpg' },
   { role: 'Organising Co-Chairperson', name: 'Dr Riaz I', photo: '/images/committee/riyaz.jpg' },
   { role: 'Organising Secretary', name: 'Dr Veena V Nair', photo: '/images/committee/dr-veena.jpg' },
-  { role: 'Organising Joint Secretary', name: 'Dr Sheeja M' },
-  { role: 'Organising Joint Secretary', name: 'Dr Sreejith Kumar K C' },
+  { role: 'Organising Joint Secretary', name: 'Dr Sheeja M', photo: '/images/committee/sheeja-m.webp' },
+  { role: 'Organising Joint Secretary', name: 'Dr Sreejith Kumar K C', photo: '/images/committee/sreejith-kumar-k-c.webp' },
 ];
 
 /** Portraits by name, for people on several committees. Without one, the page shows initials. */
@@ -45,11 +45,17 @@ const PORTRAITS: Record<string, string> = {
   'Dr Reetha G': '/images/committee/reetha-g.webp',
   'Dr Deepa Anirudhan': '/images/committee/deepa-anirudhan.webp',
   'Dr Parvathy L': '/images/committee/parvathy-l.webp',
+  'Dr Vijayalekshmi Bhatia': '/images/committee/vijayalekshmi-bhatia.webp',
+  'Dr Rajesh T V': '/images/committee/rajesh-t-v.webp',
+  'Dr Dhanya S M': '/images/committee/dhanya-s-m.webp',
+  'Dr Aashima Dabas': '/images/committee/aashima-dabas.webp',
+  'Dr Archana Dayal Arya': '/images/committee/archana-dayal-arya.webp',
+  'Dr Mahesh Maheshwari': '/images/committee/mahesh-maheshwari.webp',
 };
 const inRole = (role: string, ...names: string[]): CommitteeMember[] =>
   names.map(name => ({ role, name, photo: PORTRAITS[name] }));
 
-/** Every committee, in the client's order. OPEN QUESTION: the client's picture cut off the scientific members after Veena V Nair. */
+/** Every committee, in the client's order. The Scientific Committee is from the client's list of 2026-12-31. */
 export const COMMITTEES: { title: string; members: CommitteeMember[] }[] = [
   { title: 'Patrons', members: inRole('Patron', 'Dr PSN Menon', 'Dr P Raghupathy', 'Dr Vijayalekshmi Bhatia') },
   { title: 'Advisors', members: inRole('Advisor', 'Dr Vaman Khadilkar', 'Dr Anju Virmani') },
@@ -57,8 +63,9 @@ export const COMMITTEES: { title: string; members: CommitteeMember[] }[] = [
   {
     title: 'Scientific Committee',
     members: [
-      ...inRole('Advisor', 'Dr PSN Menon'), ...inRole('Chairperson', 'Dr Anurag Bajpai'),
-      ...inRole('Member', 'Dr Ahila Ayyavoo', 'Dr Hemchand Prasad', 'Dr Riaz I', 'Dr Veena V Nair'),
+      ...inRole('Chairperson', 'Dr Anurag Bajpai'), ...inRole('Advisor', 'Dr PSN Menon'),
+      ...inRole('Member', 'Dr Ahila Ayyavoo', 'Dr Riaz I', 'Dr Hemchand Prasad'), ...inRole('Abstracts', 'Dr Deepa Anirudhan'),
+      ...inRole('Member', 'Dr Aashima Dabas', 'Dr Archana Dayal Arya', 'Dr Mahesh Maheshwari', 'Dr Veena V Nair'),
     ],
   },
   { title: 'Workshops', members: inRole('Workshops', 'Dr Rajesh T V', 'Dr Dhanya S M') },

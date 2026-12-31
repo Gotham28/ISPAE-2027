@@ -49,7 +49,7 @@ export const CONTENT_REGISTRY = {
   FAQ_ITEMS: { edition: '2027', approval: 'unconfirmed', source: 'src/data/conference.ts' },
   KERALA_DESTINATIONS: { edition: '2027', approval: 'unconfirmed', source: 'src/data/conference.ts' },
   DOWNLOADS_LIST: { edition: '2027', approval: 'unconfirmed', source: 'src/data/conference.ts; 2027 poster' },
-  SECRETARIAT_CONTACT: { edition: '2027', approval: 'approved', source: 'src/data/conference.ts; phone number from the client brief, 2026-12-27' },
+  SECRETARIAT_CONTACT: { edition: '2027', approval: 'approved', source: 'src/data/conference.ts; phone number from the client brief, 2026-12-27; emails and full host names, 2026-12-31' },
   CONTACTS: { edition: '2027', approval: 'approved', source: 'src/data/conference.ts; client voice notes of 2026-12-30, technical support number from the website team' },
 
   WELCOME_2027: { edition: '2027', approval: 'draft', source: 'src/data/landing.ts; draft copy for the Organising Committee' },
@@ -61,7 +61,7 @@ export const CONTENT_REGISTRY = {
   TERMS: { edition: '2027', approval: 'unconfirmed', source: 'Launch approved by KAPE per project owner. Exact refund schedule and allocation of bank charges were not supplied. See src/data/landing.ts.' },
   EVENT_MESSAGING: { edition: '2027', approval: 'approved', source: 'Client brief, 2026-12-27' },
   COMMITTEE_ROLES: { edition: '2027', approval: 'approved', source: 'Client list of 2026-12-29' },
-  COMMITTEES: { edition: '2027', approval: 'approved', source: 'Client list of 2026-12-29 and changes of 2026-12-30; portraits from the committee page of ispae2026.com, as the client asked' },
+  COMMITTEES: { edition: '2027', approval: 'approved', source: 'Client list of 2026-12-29 and changes of 2026-12-30 and 2026-12-31; portraits from the committee page of ispae2026.com, as the client asked' },
   BOAT_STOPS: { edition: '2027', approval: 'unconfirmed', source: 'Coordinator supplied approximate distances; Poovar road estimate in project travel data; Kerala Tourism resort boat crossing information' },
   UDS_LANDMARK_DISTANCES: { edition: '2027', approval: 'unconfirmed', source: 'Project travel estimates, Mapcarta UDS N304832055 and India Travel Directory Uday Samudra listing' },
   REGISTER_CTA_LABEL: { edition: '2027', approval: 'approved', source: 'src/data/landing.ts; public label derived from the approved registration gate' },
