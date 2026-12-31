@@ -56,7 +56,6 @@ export function DelegateRegistration() {
     dispatch({ type: 'edit', request });
     return request;
   }
-  const [completion, setCompletion] = useState(0);
   const [checking, setChecking] = useState(!open);
   const lookup = checking || !open;
   const [category, setCategory] = useState('');
@@ -72,7 +71,6 @@ export function DelegateRegistration() {
     requestId.current = '';
     edited();
     setShowPayment(false);
-    setCompletion(0);
     setChecking(check);
     setCategory('');
     setReceipt(undefined);
@@ -171,10 +169,8 @@ export function DelegateRegistration() {
             ))}
           </div>}
           <form key={String(lookup)} className="reg-form-body selection-content" onSubmit={submit} aria-busy={busy}
-            onInput={e => {
-              const fields = Array.from(e.currentTarget.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[required]'));
+            onInput={() => {
               if (!lookup) edited();
-              setCompletion(fields.filter(field => field.validity.valid).length / fields.length);
             }}>
             {review && <>
               <h2>Review your registration fee</h2>
@@ -183,8 +179,6 @@ export function DelegateRegistration() {
               <button type="button" className="btn-outline" disabled={busy} onClick={edited}>Edit details</button>
             </>}
             <div hidden={!!review}>
-            {!lookup && <div className="form-progress" role="progressbar" aria-label="Registration fields completed"
-              aria-valuenow={Math.round(100 * completion)}><i style={{ transform: 'scaleX(' + completion + ')' }} /></div>}
             <h2>{lookup ? 'Find your registration' : 'Delegate details'}</h2>
             {!open && <p className="reg-lookup-lead">Already registered? Enter your email and reference to see your record.</p>}
             <div className="form-grid-2">

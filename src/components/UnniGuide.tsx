@@ -1,8 +1,8 @@
 import { VoiceChat } from './VoiceChat';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, BedDouble, BookOpen, Bookmark, CalendarDays, Compass, Download, FileText,
-  GraduationCap, Heart, Link, MapPin, MessageCircle, Microscope, Palmtree, Sailboat, Stamp as StampIcon, Ticket, Waves, X,
+  ArrowLeft, ArrowRight, BedDouble, BookOpen, CalendarDays, Compass, Download, FileText,
+  GraduationCap, Heart, MapPin, MessageCircle, Microscope, Palmtree, RotateCcw, Sailboat, Ticket, Waves, X,
 } from 'lucide-react';
 import type { PageView } from './Header';
 import { Unni } from './Unni';
@@ -129,7 +129,7 @@ interface GuideProps {
   showPlan: () => void;
 }
 
-export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
+export function UnniGuide({ view, navigate }: GuideProps) {
   const panel = useRef<HTMLDialogElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -166,6 +166,16 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
   function leaveTo(action: () => void) {
     panel.current?.close();
     action();
+  }
+  function replayDemo() {
+    panel.current?.close();
+    try {
+      sessionStorage.removeItem('ispae-unni-film-seen');
+      sessionStorage.removeItem('ispae-unni-show-seen');
+    } catch { /* storage blocked: navigating home still replays the demo */ }
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
+    window.location.assign('/');
   }
   const [earned, setEarned] = useState(loadStamps);
   const [temporary, setTemporary] = useState(false);
@@ -294,11 +304,9 @@ export function UnniGuide({ view, navigate, showPlan }: GuideProps) {
             <small>{note}</small>
           </button>)}
         </div>
-        <div className="unni-more" role="group" aria-label="More from Unnikkuttan">
-          <button type="button" data-choice="links" onClick={() => show('links')}><Link aria-hidden="true" /> Quick links</button>
-          <button type="button" onClick={() => leaveTo(showPlan)}><Bookmark aria-hidden="true" /> My plan</button>
-          <button type="button" data-choice="passport" onClick={() => show('passport')}><StampIcon aria-hidden="true" /> Passport · {earned.length}/6</button>
-        </div>
+        {!paused && <div className="unni-more" role="group" aria-label="Replay demo">
+          <button type="button" onClick={replayDemo}><RotateCcw aria-hidden="true" /> Demo again</button>
+        </div>}
       </>}
       {screen === 'fit' && <BestFit key={visit} onOpen={id => {
         const { view: page, filter } = SUGGESTIONS[id];

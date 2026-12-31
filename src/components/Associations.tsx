@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { useCallback, useEffect, useRef } from 'react';
 import { shownAssociations, type Association } from '../data/landing';
 
 function Logos({ items, copy }: { items: Association[]; copy: boolean }) {
@@ -57,31 +56,22 @@ const TILES_NEEDED = 6;
 
 function LogoRow({ items }: { items: Association[] }) {
   const { track, glideTo } = useGlideSpeed();
-  const [isPaused, setPaused] = useState(false);
-  const speed = isPaused ? 0 : 1;
   const half = Math.ceil(TILES_NEEDED / items.length);
-  useEffect(() => glideTo(speed), [glideTo, speed]);
   return (
     <section className="assoc tana-shell">
-      <div className="assoc-window" onPointerEnter={() => glideTo(0)} onPointerLeave={() => glideTo(speed)} onPointerCancel={() => glideTo(speed)}>
-        {/* A browser that stops asking for reduced motion starts a new animation, which must also stay paused. */}
-        <div className="assoc-track" ref={track} onAnimationStart={() => glideTo(speed)}
+      <div className="assoc-window" onPointerEnter={() => glideTo(0)} onPointerLeave={() => glideTo(1)} onPointerCancel={() => glideTo(1)}>
+        <div className="assoc-track" ref={track}
           style={{ animationDuration: `${half * items.length * 16 / 6}s` }}>
           {Array.from({ length: half * 2 }, (_, i) => <Logos key={i} items={items} copy={i > 0} />)}
         </div>
       </div>
-      {/* Not shown under prefers-reduced-motion, where nothing moves. */}
-      <button type="button" className="logo-pause" onClick={() => setPaused(!isPaused)}>
-        {isPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-        {isPaused ? 'Play logos' : 'Pause logos'}
-      </button>
     </section>
   );
 }
 
 /**
  * The logos gliding past in one endless row. The loop is a single CSS transform, so the browser moves it without any
- * script; the copies only fill the seam. It eases to rest under the pointer or with its button, and under
+ * script; the copies only fill the seam. It eases to rest under the pointer, and under
  * prefers-reduced-motion it becomes a plain, wrapped set.
  */
 export function Associations({ associations }: { associations?: Association[] }) {

@@ -51,9 +51,9 @@ describe('association logos', () => {
     }
   });
 
-  it('gives the moving row a real button that says what it does, and the still hero none', () => {
+  it('renders no buttons in either the moving row or the still hero', () => {
     expect(show('hero', 6)).not.toContain('<button');
-    expect(show('row', 6).match(/<button[^>]*>.*?<\/button>/g)).toEqual([expect.stringMatching(/^<button type="button" .*Pause logos<\/button>$/)]);
+    expect(show('row', 6)).not.toContain('<button');
   });
 
   it('names each list once, differently, and hides every copy', () => {
