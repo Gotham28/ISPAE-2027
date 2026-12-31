@@ -298,8 +298,6 @@ dialog.unni-panel::backdrop { background: #0a271f73; backdrop-filter: none; }
   .unni-choices button { min-height: 150px; padding: 13px 11px; }
   .unni-choices strong { font-size: 17px; }
   .unni-choices small { font-size: 13px; }
-  .unni-more { gap: 0; }
-  .unni-more button { gap: 5px; padding-inline: 6px; font-size: 13px; }
   .makers-card { gap: 12px; padding: 12px; }
   .makers-card img { width: 54px; }
   .makers-card a { gap: 6px; font-size: 13px; }
