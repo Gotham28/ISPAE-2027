@@ -54,10 +54,32 @@ function frameFor(shot: Shot): Frame {
 }
 const place = (f: Frame) => `translate3d(${f.x}px, ${f.y}px, 0) scale(${f.s})`;
 
-const filmSrc = () => (Math.max(window.innerWidth, window.innerHeight * 0.6) * Math.min(2, window.devicePixelRatio || 1) <= 1500
-  ? '/video/unni-film-small.mp4' : '/video/unni-film-large.mp4');
+type Arrival = Pick<PerformanceResourceTiming, 'transferSize' | 'responseStart' | 'responseEnd'>;
+const SLOW_MBPS = 2.5;
+/**
+ * Is this a slow line? Judged by how fast the page's own files came in, because browsers' figures are a guess on a
+ * first visit (Chrome says about 1.6 Mbps on any line) and Safari gives none. Files from the cache say nothing.
+ */
+export function lineIsSlow(files: Arrival[]) {
+  let bytes = 0;
+  let busy = 0; // milliseconds in which anything was arriving
+  let until = 0;
+  for (const file of files.filter((f) => f.transferSize > 0).sort((a, b) => a.responseStart - b.responseStart)) {
+    bytes += file.transferSize;
+    busy += Math.max(0, file.responseEnd - Math.max(until, file.responseStart));
+    until = Math.max(until, file.responseEnd);
+  }
+  return bytes > 100_000 && (bytes * 8) / 1000 / busy < SLOW_MBPS;
+}
 
-// The big pictures further down wait for the film, so that it is ready sooner.
+const EDITION = '?2'; // changes with the files, so that no browser joins an old copy to a new one
+/** 1.3 MB for a slow line, else 2.4 or 3.6 MB by screen. */
+export function filmFor(screen: { width: number; height: number; density: number }, slow: boolean) {
+  const size = slow ? 'light' : Math.max(screen.width, screen.height * 0.6) * Math.min(2, screen.density) <= 1500 ? 'small' : 'large';
+  return `/video/unni-film-${size}.mp4${EDITION}`;
+}
+
+// The hero's own video and the big pictures further down wait for the film, so that it is ready sooner.
 let filmSettled = false;
 const waiting = new Set<() => void>();
 function settleFilm() {
@@ -67,19 +89,26 @@ function settleFilm() {
 const subscribeToFilm = (go: () => void) => { waiting.add(go); return () => { waiting.delete(go); }; };
 
 /** The whole film, downloaded before it may start, so that it never runs dry partway. Kept for replays. */
-const films = new Map<string, Promise<string>>();
-function loadFilm(src: string) {
-  let film = films.get(src);
+let film: Promise<string> | undefined;
+async function fetchFilm() {
+  // In order: the hero's own picture, then the film, then (as the browser ranks them) pictures further down.
+  const hero = new Image();
+  hero.fetchPriority = 'high';
+  hero.src = '/video/hero-kovalam-noon-poster.jpg';
+  const late = await Promise.race([
+    hero.decode().then(() => false, () => false),
+    new Promise<boolean>(done => setTimeout(done, PICTURE_LIMIT_MS, true)),
+  ]);
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  const slow = late || connection?.saveData === true || lineIsSlow(performance.getEntriesByType('resource') as PerformanceResourceTiming[]);
+  const screen = { width: window.innerWidth, height: window.innerHeight, density: window.devicePixelRatio || 1 };
+  return URL.createObjectURL(await download(filmFor(screen, slow)));
+}
+function loadFilm() {
   if (!film) {
-    // In order: the hero's own picture, then the film, then (as the browser ranks them) pictures further down.
-    const hero = new Image();
-    hero.fetchPriority = 'high';
-    hero.src = '/video/hero-kovalam-noon-poster.jpg';
-    const picture = Promise.race([hero.decode().catch(() => undefined), new Promise(done => setTimeout(done, PICTURE_LIMIT_MS))]);
-    film = picture.then(() => download(src)).then((file) => URL.createObjectURL(file));
-    film.catch(() => films.delete(src)); // try again next time
+    film = fetchFilm();
+    film.catch(() => { film = undefined; }); // try again next time
     film.then(settleFilm, settleFilm);
-    films.set(src, film);
   }
   return film;
 }
@@ -100,10 +129,13 @@ function markSeen() {
   try { window.sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* storage blocked: plays again on the next load */ }
 }
 
+/** True once the film has arrived, failed or been seen, when other big downloads may start. */
+export const useFilmIsIn = () => useSyncExternalStore(subscribeToFilm, filmIsIn, () => true);
+
 /** May this element's big picture load? Once the film is in, over or not wanted, or the visitor gets here first. */
 export function useAfterFilm(target: RefObject<HTMLElement | null>) {
   const still = useMotionPaused();
-  const free = useSyncExternalStore(subscribeToFilm, filmIsIn, () => true);
+  const free = useFilmIsIn();
   const [reached, setReached] = useState(false);
   const ready = still || free || reached;
   useEffect(() => {
@@ -150,7 +182,7 @@ export function MascotReveal({ open = true, fromHero = false, onReady, onDone }:
   useEffect(() => {
     let alive = true;
     // If it fails, the hero never opens it and the page scrolls as usual.
-    loadFilm(filmSrc()).then((url) => {
+    loadFilm().then((url) => {
       if (!alive) return;
       setSrc(url);
       arrived.current?.();
@@ -239,7 +271,7 @@ export function MascotReveal({ open = true, fromHero = false, onReady, onDone }:
     }
     markSeen();
     const el = wave.current;
-    if (leaving === 'skipped' || !view.current || !el?.naturalWidth) {
+    if (leaving === 'skipped' || !view.current || !el?.complete || !el.naturalWidth) { // or the wave is not here yet
       showCountdown();
       const timer = window.setTimeout(() => finished.current(), FADE_MS);
       return () => window.clearTimeout(timer);
@@ -305,7 +337,7 @@ export function MascotReveal({ open = true, fromHero = false, onReady, onDone }:
         ))}
         {open && <button type="button" className="ms-skip" onClick={skip}>Skip</button>}
       </div>
-      <img ref={wave} className="ms-wave" src="/video/unni-film-wave.webp" alt="" aria-hidden="true" />
+      <img ref={wave} className="ms-wave" src={src && '/video/unni-film-wave.webp'} alt="" aria-hidden="true" />
     </div>,
     document.body,
   );

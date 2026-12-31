@@ -5,10 +5,10 @@ import { EVENT_MESSAGING, REGISTER_CTA_LABEL } from '../data/landing';
 import { HeroLogos } from './Associations';
 import { LandingIntro } from './LandingIntro';
 import { useMotionPaused } from './MotionToggle';
-import { letFilmPass, MascotReveal, unniFilmSeen } from './MascotSwing';
+import { letFilmPass, MascotReveal, unniFilmSeen, useFilmIsIn } from './MascotSwing';
 import type { PageView } from './Header';
 
-const BEACH_VIDEO = '/video/hero-kovalam-noon-steady.mp4';
+const BEACH_VIDEO = '/video/hero-kovalam-noon-steady.mp4?2';
 const BEACH_POSTER = '/video/hero-kovalam-noon-poster.jpg';
 
 /**
@@ -114,8 +114,9 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
   const fly = useCallback(() => setEntering(true), []);
   const landed = useCallback(() => setIntro(false), []);
 
-  // 'waiting' only loads the film, from the start and beside the hero's own video.
+  // 'waiting' only loads the film. It goes first: the beach stays on its still picture until the film is in.
   const [film, setFilm] = useState<'waiting' | 'playing' | 'done'>(() => (unniFilmSeen() ? 'done' : 'waiting'));
+  const moving = useFilmIsIn();
   const filmReady = useRef(false);
   const filmArrived = useCallback(() => { filmReady.current = true; }, []);
   const playFilm = useCallback(() => setFilm('playing'), []);
@@ -124,7 +125,7 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
 
   useEffect(() => {
     const el = video.current;
-    if (!el || failed || reduced) return;
+    if (!el || failed || reduced || !moving) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) el.pause();
       else void el.play().catch(() => undefined);
@@ -134,7 +135,7 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
       observer.disconnect();
       el.pause();
     };
-  }, [failed, reduced]);
+  }, [failed, reduced, moving]);
 
   return (
     <section ref={section} className={`tana-hero beach-hero ${reduced ? 'is-still' : 'is-arriving'} ${introOn ? 'has-intro' : ''} ${entering ? 'is-entering' : ''}`} aria-labelledby="meeting-title">
@@ -146,7 +147,7 @@ export function Hero({ onNavigate }: { onNavigate: (view: PageView) => void }) {
         {failed || reduced ? <img className="beach-video" src={BEACH_POSTER} alt="" /> : <video
           ref={video}
           className="beach-video"
-          src={BEACH_VIDEO}
+          src={moving ? BEACH_VIDEO : undefined}
           poster={BEACH_POSTER}
           onError={() => setFailed(true)}
           muted
