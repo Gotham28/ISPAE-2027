@@ -225,6 +225,6 @@ export const CONTACTS = {
   },
   secretariat: {
     title: 'Conference Secretariat', text: SECRETARIAT_CONTACT.address,
-    phones: SUPPORT_PHONES.map(number => ({ number })), email: SECRETARIAT_CONTACT.email,
+    phones: [{ number: SECRETARIAT_CONTACT.phone }], email: SECRETARIAT_CONTACT.email,
   },
 } satisfies Record<string, Contact>;

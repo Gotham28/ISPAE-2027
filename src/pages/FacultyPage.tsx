@@ -3,7 +3,7 @@ import { SaveButton } from '../components/Planner';
 import { faculty } from '../data/itinerary';
 import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
-import { COMMITTEES } from '../data/landing';
+import { COMMITTEES, unbroken } from '../data/landing';
 import { MemberPortrait } from '../components/OrganisingCommittee';
 
 interface FacultyPageProps {
@@ -49,7 +49,7 @@ export function FacultyPage(_props: FacultyPageProps) {
                 <li key={member.role + member.name}>
                   <MemberPortrait member={member} />
                   <div>
-                    <h3>{member.name}</h3>
+                    <h3>{unbroken(member.name)}</h3>
                     {member.role !== title && <p>{member.role}</p>}
                   </div>
                 </li>

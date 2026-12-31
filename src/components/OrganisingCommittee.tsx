@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react';
-import { COMMITTEE_ROLES, type CommitteeMember } from '../data/landing';
+import { COMMITTEE_ROLES, unbroken, type CommitteeMember } from '../data/landing';
 
 /** The portrait, or the initials until there is one. */
 export function MemberPortrait({ member: { name, photo } }: { member: CommitteeMember }) {
@@ -18,7 +18,7 @@ export function OrganisingCommittee({ onSeeAll }: { onSeeAll: () => void }) {
         {COMMITTEE_ROLES.map((member) => (
           <li key={member.name}>
             <MemberPortrait member={member} />
-            <strong>{member.name}</strong>
+            <strong>{unbroken(member.name)}</strong>
             <span>{member.role}</span>
           </li>
         ))}
