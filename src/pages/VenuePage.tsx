@@ -30,7 +30,7 @@ import { Tba } from '../components/Tba';
 import { EVENT_2027 } from '../data/conference';
 import { HOTEL_PATH } from '../data/hotel';
 import { AIRPORT, DOMESTIC_FLIGHTS, INTERNATIONAL_FLIGHTS, STATION, TRAINS, type FlightRoute } from '../data/arrivals';
-import { excursionGroups, outings, stays, venues } from '../data/travel';
+import { excursionGroups, outings, stayGroups, STAYS_CHECKED, venues } from '../data/travel';
 import { VENUE_DOSSIERS, type VenueDossier, type VenueFact, type VenueKey } from '../data/venueDetails';
 import '../styles/travel.css';
 
@@ -557,32 +557,39 @@ function GettingHere() {
 }
 
 function NearbyStays() {
+  const [selected, setSelected] = useState(0);
+  const group = stayGroups[selected];
   return (
     <section className="travel-block" data-reveal="stays" aria-labelledby="stay-title">
       <div className="travel-intro">
         <h2 className="section-h2" id="stay-title">Where to stay</h2>
         <span className="pill-badge"><BedDouble size={16} aria-hidden="true" /> Conference rates · <Tba /></span>
         <p>Organisers will share room rates for Hotel Udayasamudra and Poovar Island Resort.
-          For an independent stay, check availability and prices directly with these nearby hotels.</p>
+          For an independent stay, choose a type of hotel and book with them directly. The nearest come first.</p>
       </div>
-      <div className="travel-stays">
-        {stays.map(stay => (
+      <div className="travel-options" role="group" aria-label="Choose a type of hotel">
+        {stayGroups.map((item, i) => (
+          <button key={item.title} type="button" aria-pressed={selected === i} onClick={() => setSelected(i)}>{item.title}</button>
+        ))}
+      </div>
+      <div className="travel-stays" key={group.title}>
+        {group.stays.map(stay => (
           <article key={stay.name}>
-            <div className="stay-media">
-              <img src={stay.image} loading="lazy" alt="" />
-              <TravelFilm image={stay.image} />
-            </div>
-            <span><MapPin size={15} aria-hidden="true" /> {stay.area}</span>
+            <span><MapPin size={15} aria-hidden="true" /> {stay.distance}</span>
             <h3>{stay.name}</h3>
             <SaveButton id={stay.name} />
+            <p className="stay-rating">{stay.stars}, {stay.rating}/5 on Google</p>
             <p>{stay.description}</p>
             <div className="travel-actions">
-              <a href={stay.url} target="_blank" rel="noopener noreferrer" aria-label={`Hotel website for ${stay.name}`}>Hotel website <ArrowUpRight size={16} aria-hidden="true" /></a>
+              <a href={`tel:${stay.phone.replaceAll(' ', '')}`} aria-label={`Call ${stay.name}, ${stay.phone}`}><Phone size={15} aria-hidden="true" /> {stay.phone}</a>
+              {stay.url && <a href={stay.url} target="_blank" rel="noopener noreferrer" aria-label={`Website for ${stay.name}`}>Website <ArrowUpRight size={16} aria-hidden="true" /></a>}
               <a href={directions(`${stay.name}, ${stay.area}, Kerala`)} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${stay.name}`}>Directions <Navigation size={15} aria-hidden="true" /></a>
             </div>
           </article>
         ))}
       </div>
+      <p className="stay-note">Distances are by road. Official star ratings are from the Ministry of Tourism. Details were checked in {STAYS_CHECKED},
+        so confirm the price and star rating with the hotel before you book.</p>
     </section>
   );
 }

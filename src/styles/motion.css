@@ -110,6 +110,12 @@
     transition: opacity var(--flow) ease-out, translate 520ms var(--ease-out);
   }
 
+  /* People and contact cards answer the pointer: the card lifts, the portrait comes a little closer. */
+  :root:not(.site-motion-paused) :is(.committee-grid li, .contact-cards > *) { transition: transform .38s var(--ease-out), box-shadow .38s, border-color .38s; }
+  :root:not(.site-motion-paused) :is(.committee-grid li, .contact-cards > *):is(:hover, :focus-within) { transform: translateY(-4px); box-shadow: 0 16px 36px #6538091c; border-color: var(--border-strong); }
+  :root:not(.site-motion-paused) .member-portrait { transition: transform .38s var(--ease-out), border-color .38s; }
+  :root:not(.site-motion-paused) :is(.committee-grid, .committees-group) li:hover .member-portrait { transform: scale(1.06); border-color: var(--hero-gold); }
+
   :root:not(.site-motion-paused) [data-pending-reveal] {
     opacity: .35;
     translate: 0 12px;

@@ -23,29 +23,126 @@ export const venues = [
   },
 ];
 
-export const stays = [
+export interface Stay {
+  name: string;
+  area: string;
+  /** Where the star rating comes from. "Official" means the Ministry of Tourism register, nidhi.tourism.gov.in. */
+  stars: string;
+  /** Road distance to the venue on Google Maps. */
+  distance: string;
+  /** Google guest rating on the date in STAYS_CHECKED. */
+  rating: string;
+  description: string;
+  phone: string;
+  /** Left out when the hotel has no working website. */
+  url?: string;
+}
+
+/** When the hotels below were last checked: open, star rating, distance, reviews, phone and website. */
+export const STAYS_CHECKED = 'January 2027';
+
+/** Nearest first in each group. Check a hotel's recent reviews and official star rating before adding it. */
+export const stayGroups: { title: string; stays: Stay[] }[] = [
   {
-    name: 'KTDC Samudra',
-    area: 'Kovalam',
-    image: '/images/trivandrum/samudra-beach.jpg',
-    description: 'Garden lawns by the sea, close to the meeting venue on Samudra Beach.',
-    url: 'https://www.ktdc.com/samudra/',
+    title: '5-star',
+    stays: [
+      {
+        name: 'Taj Green Cove Resort & Spa', area: 'Kovalam', stars: 'Official 5-star',
+        distance: 'About 300 m from the venue', rating: '4.6',
+        description: 'A garden resort on the same road as the venue, a few minutes away on foot.',
+        phone: '+91 471 661 3000', url: 'https://www.tajhotels.com/en-in/hotels/taj-green-cove',
+      },
+      {
+        name: 'Gokulam Grand Turtle on the Beach', area: 'Kovalam', stars: 'Official 5-star',
+        distance: 'About 3 km from the venue', rating: '4.4',
+        description: 'On Beach Road, a short walk from Kovalam beach.',
+        phone: '+91 471 251 4000', url: 'https://gokulamhotels.com/gokulam-grand-turtle-on-the-beach-resort-kovalam',
+      },
+      {
+        name: 'The Leela Kovalam, A Raviz Hotel', area: 'Kovalam', stars: 'Official 5-star deluxe',
+        distance: 'About 4 km from the venue', rating: '4.6',
+        description: 'A clifftop stay overlooking the Arabian Sea and the Kovalam shore.',
+        phone: '+91 471 669 1111', url: 'https://www.theleela.com/the-leela-kovalam-a-raviz-hotel',
+      },
+    ],
   },
   {
-    name: 'The Leela Kovalam, A Raviz Hotel',
-    area: 'Kovalam',
-    image: '/images/trivandrum/kovalam.jpg',
-    description: 'A clifftop stay overlooking the Arabian Sea and the Kovalam shore.',
-    url: 'https://www.theleela.com/the-leela-kovalam-a-raviz-hotel',
+    title: '4-star',
+    stays: [
+      {
+        name: 'Aadisaktthi Leisure Resort', area: 'Vellar, Kovalam', stars: '4-star on booking sites',
+        distance: 'About 2.5 km from the venue', rating: '4.4',
+        description: 'A quiet resort with a pool, set back from the beach.',
+        phone: '+91 96331 78787', url: 'https://www.aadisaktthiresorts.com/',
+      },
+      {
+        name: 'Uday Suites', area: 'Shanghumugham, near the airport', stars: 'Official 4-star',
+        distance: 'About 13 km from the venue', rating: '4.4',
+        description: 'Run by the same group as the venue. Handy for a late arrival or an early flight.',
+        phone: '+91 471 250 4333', url: 'https://www.udshotels.com/uday-suites-airport-hotel/',
+      },
+    ],
   },
   {
-    name: 'Estuary Sarovar Premiere',
-    area: 'Poovar',
-    image: '/images/trivandrum/poovar.jpg',
-    description: 'Rooms and cottages by the estuary for an extra night in Poovar.',
-    url: 'https://www.sarovarhotels.com/hotels-in-poovar-island-kerala/estuary-sarovar-premiere-poovar',
+    title: '3-star',
+    stays: [
+      {
+        name: 'KTDC Samudra', area: 'Kovalam', stars: '3-star on booking sites',
+        distance: 'About 300 m from the venue', rating: '4.3',
+        description: 'Garden lawns by the sea, close to the meeting venue on Samudra Beach.',
+        phone: '+91 471 248 0089', url: 'https://www.ktdc.com/samudra/',
+      },
+      {
+        name: 'Swagath Holiday Resorts', area: 'Kovalam', stars: '3-star on booking sites',
+        distance: 'About 3 km from the venue', rating: '4.4',
+        description: 'On Beach Road, with a pool and a rooftop restaurant.',
+        phone: '+91 98470 60880', url: 'http://www.swagathresort.com/',
+      },
+      {
+        name: 'Hotel Port Palace', area: 'Mukkola, Vizhinjam', stars: 'Official 3-star',
+        distance: 'About 5 km from the venue', rating: '4.0',
+        description: 'Inland near the highway. You will need a car or taxi to reach the beach.',
+        phone: '+91 471 248 4242', url: 'https://www.portpalacekovalam.com/',
+      },
+    ],
+  },
+  {
+    title: 'Budget',
+    stays: [
+      {
+        name: 'Ganesh House Homestay', area: 'Kovalam', stars: 'Homestay',
+        distance: 'About 600 m from the venue', rating: '4.8',
+        description: 'A small family-run homestay near Samudra Beach, within walking distance of the venue.',
+        phone: '+91 99950 12627', url: 'https://www.theganeshhouse.com/',
+      },
+      {
+        name: "Rock 'n' Beach", area: 'Kovalam', stars: '2-star on booking sites',
+        distance: 'About 3 km from the venue', rating: '4.2',
+        description: "Simple rooms beside Eve's Beach.",
+        phone: '+91 471 248 6677', url: 'http://www.hotelrocknbeach.com/',
+      },
+      {
+        name: 'Hotel Marine Palace', area: 'Kovalam', stars: 'Official 2-star',
+        distance: 'About 3.5 km from the venue', rating: '3.9',
+        description: 'A minute from the beach, with a small pool.',
+        phone: '+91 471 248 1428',
+      },
+    ],
+  },
+  {
+    title: 'Poovar',
+    stays: [
+      {
+        name: 'Estuary Sarovar Premiere', area: 'Poovar', stars: '5-star on booking sites',
+        distance: 'About 1.5 km from Poovar Island Resort', rating: '4.3',
+        description: 'Rooms and cottages by the estuary near the PET School venue.',
+        phone: '+91 471 222 9222', url: 'https://www.sarovarhotels.com/hotels-in-poovar-island-kerala/estuary-sarovar-premiere-poovar',
+      },
+    ],
   },
 ];
+
+export const stays = stayGroups.flatMap(group => group.stays);
 
 export const outings = [
   {
