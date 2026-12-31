@@ -2,12 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { createPortal } from 'react-dom';
 import { EVENT_2027 } from '../data/conference';
 import { scrollWindowTo } from '../smoothScroll';
+import { download } from '../download';
 import { useMotionPaused } from './MotionToggle';
 
 // One fifteen-second film (film_site.py): Unni sails in, jumps ashore, waves and turns to face the countdown
 // way. Its first picture is the hero's own beach. A wave then washes it off the page. Times are seconds into it.
 const SEEN_KEY = 'ispae-unni-film-seen';
-const LOAD_LIMIT_MS = 3000; // on a slow connection, go on to the countdown instead of waiting
+const PICTURE_LIMIT_MS = 3000; // the film goes after the hero's picture, but not if that is stuck
+const START_LIMIT_MS = 2000; // the film is already here; a browser that still cannot play it gives the page back
 const REPLAY_LIMIT_MS = 20000; // asked for by name, with its first picture and Skip on screen
 const STALL_LIMIT_MS = 4000;
 const FADE_MS = 900;
@@ -73,10 +75,8 @@ function loadFilm(src: string) {
     const hero = new Image();
     hero.fetchPriority = 'high';
     hero.src = '/video/hero-kovalam-noon-poster.jpg';
-    film = hero.decode().catch(() => undefined).then(() => fetch(src)).then(async (response) => {
-      if (!response.ok) throw new Error(`Film: ${response.status}`);
-      return URL.createObjectURL(await response.blob());
-    });
+    const picture = Promise.race([hero.decode().catch(() => undefined), new Promise(done => setTimeout(done, PICTURE_LIMIT_MS))]);
+    film = picture.then(() => download(src)).then((file) => URL.createObjectURL(file));
     film.catch(() => films.delete(src)); // try again next time
     film.then(settleFilm, settleFilm);
     films.set(src, film);
@@ -88,6 +88,11 @@ function loadFilm(src: string) {
 export function unniFilmSeen() {
   try { return window.sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
 }
+/** The visitor scrolled on before the film was ready. It is not marked seen, so it can still play from the hero. */
+let passed = false;
+export function letFilmPass() { passed = true; }
+/** Unni's tour follows the film, or takes its place when the visitor got past it first. */
+export const filmIsBehind = () => passed || unniFilmSeen();
 /** Has the film arrived, failed, or been seen already? Background downloads wait for it. */
 export const filmIsIn = () => filmSettled || unniFilmSeen();
 function markSeen() {
@@ -123,8 +128,9 @@ function showCountdown() {
  * The Meet Unni film, full screen over the page. Mounted closed it only loads; open plays it.
  * From the hero it grows out of the hero's own beach; either way a wave washes over the screen at the
  * end and leaves the countdown, with Unni in it, as it drains. Skipping fades to the countdown.
+ * `onReady` says that the film has arrived, so that opening it will not keep the visitor waiting.
  */
-export function MascotReveal({ open = true, fromHero = false, onDone }: { open?: boolean; fromHero?: boolean; onDone: () => void }) {
+export function MascotReveal({ open = true, fromHero = false, onReady, onDone }: { open?: boolean; fromHero?: boolean; onReady?: () => void; onDone: () => void }) {
   const dialog = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -135,14 +141,20 @@ export function MascotReveal({ open = true, fromHero = false, onDone }: { open?:
   const [shot, setShot] = useState<Shot>(fromHero ? 'hero' : 'sail');
   const [frame, setFrame] = useState<Frame>(() => frameFor(shot));
   const [leaving, setLeaving] = useState<'' | 'washed' | 'skipped'>('');
+  const played = useRef(false);
   const finished = useRef(onDone);
-  useEffect(() => { finished.current = onDone; });
+  const arrived = useRef(onReady);
+  useEffect(() => { finished.current = onDone; arrived.current = onReady; });
   const skip = useCallback(() => setLeaving((was) => was || 'skipped'), []);
 
   useEffect(() => {
     let alive = true;
-    // If it fails, the time limit below moves on to the countdown.
-    loadFilm(filmSrc()).then((url) => { if (alive) setSrc(url); }, () => undefined);
+    // If it fails, the hero never opens it and the page scrolls as usual.
+    loadFilm(filmSrc()).then((url) => {
+      if (!alive) return;
+      setSrc(url);
+      arrived.current?.();
+    }, () => undefined);
     return () => { alive = false; };
   }, []);
 
@@ -183,14 +195,14 @@ export function MascotReveal({ open = true, fromHero = false, onDone }: { open?:
     let playing = false;
     let lastTime = 0;
     let lastMotion = performance.now();
-    const limit = fromHero ? LOAD_LIMIT_MS : REPLAY_LIMIT_MS;
+    const limit = fromHero ? START_LIMIT_MS : REPLAY_LIMIT_MS;
 
     const start = () => {
       if (playing) return;
       playing = true;
       lastMotion = performance.now();
       el.playbackRate = FILM_SPEED;
-      el.play().then(() => setStarted(true), (error: DOMException) => { if (error.name !== 'AbortError') skip(); });
+      el.play().then(() => { played.current = true; setStarted(true); }, (error: DOMException) => { if (error.name !== 'AbortError') skip(); });
     };
     const onEnded = () => setLeaving((was) => was || 'washed');
 
@@ -202,13 +214,13 @@ export function MascotReveal({ open = true, fromHero = false, onDone }: { open?:
         setLine(LINES.findIndex((l) => t >= l.from && t < l.to));
         setShot(t >= SHORE_AT ? 'shore' : t >= SAIL_AT || !fromHero ? 'sail' : 'hero');
       }
-      if (!el.ended && now - lastMotion > (playing ? STALL_LIMIT_MS : limit)) skip();
+      if (!el.ended && now - lastMotion > (t > 0 ? STALL_LIMIT_MS : limit)) skip();
     }, 80);
 
     el.addEventListener('ended', onEnded);
     el.addEventListener('canplay', start);
     if (el.error) skip();
-    else if (el.readyState >= 3) start();
+    else if (fromHero || el.readyState >= 3) start(); // iPhones load nothing more until asked to play
     return () => {
       window.clearInterval(timer);
       el.removeEventListener('ended', onEnded);
@@ -220,6 +232,11 @@ export function MascotReveal({ open = true, fromHero = false, onDone }: { open?:
   // The end: a wave covers the screen, the page is swapped in under it, and the wave drains back.
   useEffect(() => {
     if (!leaving) return;
+    if (!played.current) { // nothing was shown: give the page back where it is
+      letFilmPass();
+      finished.current();
+      return;
+    }
     markSeen();
     const el = wave.current;
     if (leaving === 'skipped' || !view.current || !el?.naturalWidth) {

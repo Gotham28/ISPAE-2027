@@ -30,3 +30,4 @@ createRoot(document.getElementById('root')!).render(
       : <App />}
   </StrictMode>,
 );
+window.dispatchEvent(new Event('ispae-started')); // the guard in index.html may stand down

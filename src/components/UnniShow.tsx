@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ACTION, BOAT, CANOPY, CLIPS, FPS, PARTING_LINE, SHOW, STRIDE, UNNI_UNITS, WAITING, readingTime, type Beat, type ClipName, type Place, type Screen, type Spot } from '../data/unniShow';
 import { scrollWindowTo } from '../smoothScroll';
-import { unniFilmSeen } from './MascotSwing';
+import { filmIsBehind, unniFilmSeen } from './MascotSwing';
 import { useMotionPaused } from './MotionToggle';
 import '../styles/unni-show.css';
 
@@ -1051,12 +1051,12 @@ function perform(parts: Parts, setBubble: (bubble: Bubble | null) => void, onTou
     near.src = `/${FOLDER}/boat-near.webp`;
     const empty = new Image();
     empty.src = `/${FOLDER}/boat-empty.webp`;
-    // The film has washed away, and the countdown is in front of the visitor.
+    // The film has washed away, or was passed before it was ready, and the countdown is in front of the visitor.
     const inView = () => {
       const box = document.querySelector('.countdown-mascot')?.getBoundingClientRect();
       return !!box && box.bottom < window.innerHeight + 40 && box.top > 0;
     };
-    while (!over && (root.classList.contains('film-lock') || !unniFilmSeen() || busy() || !inView())) await wait(150);
+    while (!over && (root.classList.contains('film-lock') || !filmIsBehind() || busy() || !inView())) await wait(150);
     await wait(600);
     if (over) return;
     // A browser that will not play him (a phone saving its battery) keeps its ordinary page.
@@ -1124,7 +1124,7 @@ export function UnniShow() {
   useEffect(() => {
     if (still || !staged) return;
     const timer = window.setInterval(() => {
-      if (!root.classList.contains('film-lock') && !unniFilmSeen()) return;
+      if (!root.classList.contains('film-lock') && !filmIsBehind()) return;
       root.classList.add('unni-is-ready');
       if (root.classList.contains('film-lock') && !document.querySelector('.ms-scene.is-showing, .ms-scene.is-washed')) return;
       window.clearInterval(timer);

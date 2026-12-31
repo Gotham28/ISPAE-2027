@@ -63,6 +63,8 @@ export function pictures(small: boolean, associations?: Association[]) {
 const AT_ONCE = 2;
 /** How long to wait before asking again for a picture that failed. */
 const WAITS = [2000, 8000];
+/** A background picture that takes longer than this is given up, so that it does not hold back the others. */
+const PICTURE_LIMIT = 60_000;
 const sleep = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 
 /**
@@ -100,8 +102,9 @@ function loadPicture(file: string) {
   return new Promise<void>((done, fail) => {
     const image = new Image();
     image.fetchPriority = 'low';
-    image.onload = () => done();
-    image.onerror = () => fail(new Error(file));
+    const timer = setTimeout(() => { image.src = ''; fail(new Error(file)); }, PICTURE_LIMIT);
+    image.onload = () => { clearTimeout(timer); done(); };
+    image.onerror = () => { clearTimeout(timer); fail(new Error(file)); };
     image.src = file;
   });
 }
@@ -127,6 +130,53 @@ async function loadInBackground() {
   const run = queue(pictures(window.matchMedia('(max-width:820px)').matches), loadPicture, mayRun);
   // Looking again now and then covers every reason to wait: the film, a hidden tab, a lost or slow connection.
   const timer = setInterval(() => { if (!run()) clearInterval(timer); }, 1000);
+}
+
+/** How long a picture in view may take before it is asked for again: the first time, then the second. */
+const STALLS = [15_000, 30_000];
+type Picture = Pick<HTMLImageElement, 'complete' | 'getAttribute'>;
+const plainAddress = (src: string | null) => src?.replace(/[?&]again=\d+$/, '');
+
+/**
+ * Notices pictures in view that never finish: a dropped connection can leave one half drawn without an error.
+ * Call the result every few seconds with the pictures now in view. `restart` gets each stuck picture, twice at most
+ * for as long as it stays in view.
+ */
+export function stallWatch(restart: (file: string) => void) {
+  const watched = new Map<string, { since: number; tries: number }>();
+  return (inView: Picture[], now: number) => {
+    const unfinished = new Set(inView.filter(image => !image.complete).map(image => plainAddress(image.getAttribute('src'))));
+    for (const file of watched.keys()) if (!unfinished.has(file)) watched.delete(file);
+    for (const file of unfinished) {
+      if (!file?.startsWith('/')) continue;
+      const { since, tries } = watched.get(file) ?? { since: now, tries: 0 };
+      const stuck = tries < STALLS.length && now - since >= STALLS[tries];
+      watched.set(file, stuck ? { since: now, tries: tries + 1 } : { since, tries });
+      if (stuck) restart(file);
+    }
+  };
+}
+
+/** Browsers wait for a stuck download again when the address is the same, so each new try has its own. */
+let restarts = 0;
+function restartPicture(file: string) {
+  const src = `${file}${file.includes('?') ? '&' : '?'}again=${++restarts}`;
+  for (const image of document.images) if (plainAddress(image.getAttribute('src')) === file) image.setAttribute('src', src);
+}
+
+function restartStalledPictures() {
+  let watch = stallWatch(restartPicture);
+  setInterval(() => {
+    const { connection } = navigator as Navigator & { connection?: Connection };
+    if (document.hidden || !navigator.onLine || connection?.saveData || connection?.effectiveType?.includes('2g')) {
+      watch = stallWatch(restartPicture); // held up for a reason: start counting afresh afterwards
+      return;
+    }
+    watch([...document.images].filter(image => {
+      const box = image.getBoundingClientRect();
+      return box.width > 0 && box.bottom > 0 && box.top < window.innerHeight && box.right > 0 && box.left < window.innerWidth;
+    }), performance.now());
+  }, 3000);
 }
 
 /** A picture on the page that fails is asked for again, twice, and once more when the connection returns. */
@@ -159,5 +209,6 @@ function retryPictures() {
 
 export function startBackgroundLoad() {
   retryPictures();
+  restartStalledPictures();
   void loadInBackground();
 }

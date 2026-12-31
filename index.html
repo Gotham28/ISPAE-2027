@@ -3,6 +3,52 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script id="start-guard">
+      // If the site's own script or styles are dropped or stall, show the plain page underneath and load again, at
+      // most twice. src/main.tsx sends 'ispae-started' once the site is up. Tested by src/startGuard.test.ts.
+      (function () {
+        var KEY = 'ispae-load-tries', MOST = 2;
+        var started = false, waiting = false;
+        function tries() {
+          try { return Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { return MOST; }
+        }
+        function reload(count) {
+          // Without storage the count is lost, so do not risk reloading for ever.
+          try { sessionStorage.setItem(KEY, String(count + 1)); } catch (e) { return; }
+          location.reload();
+        }
+        function showPlainPage() {
+          if (!started) document.documentElement.classList.remove('js');
+        }
+        function loadAgain() {
+          showPlainPage();
+          var count = tries();
+          if (waiting || count >= MOST) return;
+          waiting = true;
+          setTimeout(function () {
+            if (navigator.onLine === false) window.addEventListener('online', function () { reload(count); }, { once: true });
+            else reload(count);
+          }, count ? 5000 : 1000);
+        }
+        // These events do not bubble, so listen on the way down.
+        document.addEventListener('error', function (event) {
+          var el = event.target;
+          if ((el.tagName === 'SCRIPT' && el.type === 'module') || (el.tagName === 'LINK' && el.rel === 'stylesheet')) loadAgain();
+        }, true);
+        window.addEventListener('vite:preloadError', loadAgain); // a page that loads on its own, such as the hotel's
+        var plain = setTimeout(showPlainPage, 8000);
+        var stalled = setTimeout(function () {
+          var link = navigator.connection || {};
+          if (!link.saveData && !/2g/.test(link.effectiveType)) loadAgain(); // there it is slow, not stuck
+        }, 20000);
+        window.addEventListener('ispae-started', function () {
+          started = true;
+          clearTimeout(plain);
+          clearTimeout(stalled);
+          setTimeout(function () { try { sessionStorage.removeItem(KEY); } catch (e) { /* optional */ } }, 60000);
+        }, { once: true });
+      })();
+    </script>
     <link rel="preload" href="/fonts/arima.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/great-vibes.woff2" as="font" type="font/woff2" crossorigin />
     <title>10th ISPAE Biennial Meeting 2027 | Kovalam, Keralam</title>

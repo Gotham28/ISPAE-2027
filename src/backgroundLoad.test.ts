@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pictures, queue, spareData } from './backgroundLoad';
+import { pictures, queue, spareData, stallWatch } from './backgroundLoad';
 import { ASSOCIATIONS } from './data/landing';
 import { HOTEL_PLACES, HOTEL_ROOMS, HOTEL_STOPS } from './data/hotel';
 
@@ -109,6 +109,41 @@ describe('queue', () => {
     run();
     await vi.advanceTimersByTimeAsync(0);
     expect(run()).toBe(false);
+  });
+});
+
+describe('stalled pictures', () => {
+  const picture = (src: string, complete = false) => ({ complete, getAttribute: () => src });
+
+  it('asks again after 15 seconds, then after 30 more, then stops', () => {
+    const restart = vi.fn();
+    const watch = stallWatch(restart);
+    const counts = [0, 14_999, 15_000, 44_999, 45_000, 500_000].map(now => {
+      const again = restart.mock.calls.length; // each new try has its own address
+      const image = picture(again ? `/a.jpg?again=${again}` : '/a.jpg');
+      watch([image, image], now); // shown twice, but one download
+      return restart.mock.calls.length;
+    });
+    expect(counts).toEqual([0, 0, 1, 1, 2, 2]);
+    expect(restart.mock.calls).toEqual([['/a.jpg'], ['/a.jpg']]);
+  });
+
+  it('leaves finished pictures and pictures from elsewhere alone', () => {
+    const restart = vi.fn();
+    const watch = stallWatch(restart);
+    const images = [picture('/a.jpg', true), picture('data:image/png;base64,'), picture('https://example.com/a.jpg')];
+    for (const now of [0, 60_000, 120_000]) watch(images, now);
+    expect(restart).not.toHaveBeenCalled();
+  });
+
+  it('counts only the time a picture is in view', () => {
+    const restart = vi.fn();
+    const watch = stallWatch(restart);
+    watch([picture('/a.jpg')], 0);
+    watch([], 10_000);
+    watch([picture('/a.jpg')], 20_000);
+    watch([picture('/a.jpg')], 30_000);
+    expect(restart).not.toHaveBeenCalled();
   });
 });
 
