@@ -25,6 +25,21 @@ describe('download', () => {
     expect(fetched).toHaveBeenCalledTimes(1);
   });
 
+  it('waits its turn behind other downloads on a slow line', async () => {
+    const fetched = vi.fn(async (url: string, init: { signal: AbortSignal }) => {
+      await new Promise((done, stop) => {
+        setTimeout(done, 45_000);
+        init.signal.addEventListener('abort', () => stop(new Error('aborted')));
+      });
+      return reply(3, 10, true)(url, init);
+    });
+    vi.stubGlobal('fetch', fetched);
+    const file = download('/film.mp4');
+    await vi.advanceTimersByTimeAsync(46_000);
+    expect((await file).size).toBe(3);
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
   it('asks again when a download goes quiet partway', async () => {
     const fetched = vi.fn(reply(3, 10, true)).mockImplementationOnce(reply(2, 10, false));
     vi.stubGlobal('fetch', fetched);
