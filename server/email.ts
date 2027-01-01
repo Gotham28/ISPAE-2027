@@ -5,7 +5,8 @@ import { waitUntil } from '@vercel/functions';
 import { PRESENTER_REMINDER_DATES } from '../src/config/event.js';
 import type { RegistrationSummary } from '../src/config/registration.js';
 import { abstractPortalOpen, indianDay, type EmailOverview, type EmailProblem } from '../src/data/abstracts.js';
-import { abstractEmail, finishRegistration, type AbstractNews, type EmailMessage } from './emailTemplates.js';
+import { delegateDashboardOpen } from '../src/data/updates.js';
+import { abstractEmail, finishRegistration, signInLink, type AbstractNews, type EmailMessage } from './emailTemplates.js';
 import { checkUnfinished } from './payments.js';
 import { PaymentError } from './razorpay.js';
 import { effectivePresenterDeadline, presenterPaid, presenterPaidOnTime } from './presenterPayment.js';
@@ -238,7 +239,8 @@ const removeFinished = (pool: Pool) => pool.query(`
 const claim = (pool: Pool, only: string | null) => transaction(pool, async client => {
   await lockEmailQuota(client);
   const usage = await emailQuotaUse(client);
-  const room = usage.finish < FINISH_DAILY_LIMIT && usage.everything + await remainingDecisionReserve(client) < SHARED_DAILY_LIMIT;
+  const room = usage.finish < FINISH_DAILY_LIMIT
+    && usage.everything + await remainingDecisionReserve(client) + keptWhileOpen(usage) < SHARED_DAILY_LIMIT;
   const result = await client.query<Due>(`
     WITH due AS (
       SELECT o.id, o.first_attempt_at IS NOT NULL AS maybe_sent
@@ -295,11 +297,32 @@ async function claimUnfinished(pool: Pool, only: string | null, until: number): 
 export const ABSTRACT_DAILY_LIMIT = 60;
 /** Abstract emails, payment receipts, passes and "finish" emails share this limit. */
 export const SHARED_DAILY_LIMIT = 80;
+
+// The shares of SHARED_DAILY_LIMIT in 24 hours (developer decision, 2027-01-01): 20 decisions (RESERVED_FOR_DECISIONS),
+// 20 payment receipts, 20 sign-in links for paid people, 10 for everyone else and 10 "finish" emails. Passes, other
+// abstract emails and decisions beyond their 20 have no share. They take places that are not kept, and wait otherwise.
+
+/** Kept for receipts, the only email to someone who has paid, while the delegate page is open. Receipts may go beyond it. */
+const RECEIPT_SHARE = 20;
+/** Most sign-in emails for paid people. These places are kept for them while the delegate page is open. */
+export const PAID_SIGN_IN_DAILY_LIMIT = 20;
+/** Most sign-in emails for everyone else. Anyone can make up a registration, and must not use up the places above. */
+export const UNPAID_SIGN_IN_DAILY_LIMIT = 10;
+/** Most "Finish your registration" emails, for the same reason. The rest wait for the next run. */
+export const FINISH_DAILY_LIMIT = 10;
+
+type Usage = Awaited<ReturnType<typeof emailQuotaUse>>;
+const keptForReceipts = (usage: Usage) => Math.max(0, RECEIPT_SHARE - usage.receipts);
+const keptForPaidSignIns = (usage: Usage) => Math.max(0, PAID_SIGN_IN_DAILY_LIMIT - usage.signIns.paid);
+/** What "finish" and abstract emails leave free besides the places of decisions. Nothing more while the page is off. For passes see roomForPass(). */
+const keptWhileOpen = (usage: Usage) => delegateDashboardOpen() ? keptForReceipts(usage) + keptForPaidSignIns(usage) : 0;
 /**
- * "Finish your registration" emails in 24 hours. Anyone can start a registration and leave it, so these must not use up
- * the places of the receipts, which are the only email to someone who has paid. The rest wait for the next run.
+ * About the most abstract emails that can go out in a day, for the coordinators. On a busy day other emails leave fewer
+ * places. Notices of a new passkey can go a little beyond it while the page is open.
  */
-export const FINISH_DAILY_LIMIT = 30;
+const mostAbstractEmails = () => delegateDashboardOpen()
+  ? Math.min(ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT - RECEIPT_SHARE - PAID_SIGN_IN_DAILY_LIMIT) : ABSTRACT_DAILY_LIMIT;
+
 /**
  * Passes a day, counted over 23 hours like the abstract emails. A receipt that finds no place within 23 hours is never sent, while a pass can wait for days, so
  * passes must leave places for the receipts still to come. Raise it with a larger plan.
@@ -327,6 +350,7 @@ export async function lockEmailQuota(client: PoolClient) {
 
 /** Passes and receipts count too. Include attempts whose provider reply is unknown. "Finish" emails that only wait take no place from a receipt. */
 export async function emailQuotaUse(client: PoolClient) {
+  let receiptCount = 0;
   const { rows: [usage] } = await client.query<{ abstracts: number; finish: number; everything: number }>(`
     SELECT count(*) FILTER (WHERE kind <> 'registration_received' AND used_at > now() - interval '23 hours')::int AS abstracts,
       count(*) FILTER (WHERE kind='registration_received' AND used_at > now() - interval '24 hours')::int AS finish,
@@ -343,9 +367,10 @@ export async function emailQuotaUse(client: PoolClient) {
       WHERE greatest((to_jsonb(p)->>'receipt_sent_at')::timestamptz,
         (to_jsonb(p)->>'receipt_first_attempt_at')::timestamptz,
         CASE WHEN (to_jsonb(p)->>'receipt_attempts')::int>0 THEN p.captured_at END) > now() - interval '24 hours'`);
-    usage.everything += receipts.count;
+    receiptCount = receipts.count;
   }
-  return { ...usage, passes: passes.limit };
+  const signIns = await signInEmailsToday(client);
+  return { ...usage, everything: usage.everything + receiptCount + signIns.paid + signIns.unpaid, receipts: receiptCount, signIns, passes: passes.limit };
 }
 
 /**
@@ -370,6 +395,16 @@ async function passesToday(client: PoolClient) {
   }
   await client.query('RELEASE SAVEPOINT pass_count');
   return count;
+}
+
+/**
+ * Whether one more pass may go out. Call under lockEmailQuota(). A pass can wait, so while the delegate page is open it
+ * leaves every kept place free. `waitingReceipts` are part of the places kept for receipts, unless there are more of them.
+ */
+export async function roomForPass(client: PoolClient, waitingReceipts: number) {
+  const usage = await emailQuotaUse(client);
+  const kept = delegateDashboardOpen() ? Math.max(keptForReceipts(usage), waitingReceipts) + keptForPaidSignIns(usage) : waitingReceipts;
+  return usage.passes < PASS_DAILY_LIMIT && usage.everything + await remainingDecisionReserve(client) + kept < SHARED_DAILY_LIMIT;
 }
 
 /** What an abstract or account email is about. For queries on `email_outbox o`. */
@@ -463,8 +498,9 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
           -- An email that may have been sent is already counted.
           AND (o.first_attempt_at IS NOT NULL OR used.abstracts < $1 AND used.everything < $2
             -- The others leave the reserved places free, in both limits.
-            AND (${isDecision} OR o.kind='account_enrolled'
-              OR used.others < $1 - $3::int AND used.everything + greatest(0, $3::int - used.decisions) < $2))
+            AND (o.kind='account_enrolled'
+              OR ${isDecision} AND (used.decisions < $3::int OR used.everything + $6::int < $2)
+              OR NOT ${isDecision} AND used.others < $1 - $3::int AND used.everything + greatest(0, $3::int - used.decisions) + $6::int < $2))
         -- Emails tried before come last here too.
         ORDER BY o.attempts > 0, CASE WHEN o.kind='account_enrolled' THEN 0 WHEN o.kind='abstract_reminder' THEN 2 WHEN ${isDecision} THEN 1
           ELSE 2 + array_position(ARRAY['abstract_author', 'account_invited', 'abstract_faculty', 'abstract_coordinator'], o.kind) END, o.id
@@ -474,7 +510,8 @@ async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract |
       SET status='sending', attempts=o.attempts+1, first_attempt_at=coalesce(o.first_attempt_at, now()),
           next_attempt_at=now() + interval '5 minutes'
       FROM due WHERE o.id=due.id RETURNING o.id, due.maybe_sent AS "maybeSent"`,
-      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT, RESERVED_FOR_DECISIONS, usage.everything, process.env.ISPAE_ORIGIN || '']);
+      [ABSTRACT_DAILY_LIMIT, SHARED_DAILY_LIMIT, RESERVED_FOR_DECISIONS, usage.everything, process.env.ISPAE_ORIGIN || '',
+        keptWhileOpen(usage)]);
     if (!claimed.rowCount) return undefined;
     const { id, maybeSent } = claimed.rows[0];
     // A restore waits for this, or this waits for the restore. Otherwise it could miss an email that is set aside below.
@@ -699,9 +736,9 @@ export async function abstractEmailOverview(pool: Pool): Promise<EmailOverview> 
     const waiting = await pool.query<{ count: number; since: string | null }>(`
       SELECT count(*)::int AS count, min(o.created_at) AS since FROM ispae_2027.email_outbox o ${subject}
       WHERE o.kind <> 'registration_received' AND o.status IN ('queued', 'sending') AND o.last_error IS NULL AND ${upToDate()}`);
-    return { on, limit: ABSTRACT_DAILY_LIMIT, reserved: RESERVED_FOR_DECISIONS, waiting: waiting.rows[0].count, since: waiting.rows[0].since, problems: problems.rows };
+    return { on, limit: mostAbstractEmails(), reserved: RESERVED_FOR_DECISIONS, waiting: waiting.rows[0].count, since: waiting.rows[0].since, problems: problems.rows };
   } catch (error) {
-    if (notMigrated(error)) return { on: false, limit: ABSTRACT_DAILY_LIMIT, reserved: RESERVED_FOR_DECISIONS, waiting: 0, since: null, problems: [] };
+    if (notMigrated(error)) return { on: false, limit: mostAbstractEmails(), reserved: RESERVED_FOR_DECISIONS, waiting: 0, since: null, problems: [] };
     throw error;
   }
 }
@@ -730,4 +767,51 @@ export async function queueMissingEmails(pool: Pool, coordinatorId: number, id: 
   });
   if (queued) sendAbstractEmails(pool);
   return queued;
+}
+
+// ---------- Delegate sign-in emails ----------
+
+/** Sign-in emails that went out, or may have, in the last 24 hours. None before database/delegates.sql. */
+async function signInEmailsToday(client: PoolClient) {
+  const { rows: [table] } = await client.query<{ present: boolean }>(
+    "SELECT to_regclass('ispae_2027.delegate_links') IS NOT NULL AS present");
+  if (!table.present) return { paid: 0, unpaid: 0 };
+  const { rows: [links] } = await client.query<{ paid: number; unpaid: number }>(`
+    SELECT count(*) FILTER (WHERE registered)::int AS paid, count(*) FILTER (WHERE NOT registered)::int AS unpaid
+    FROM ispae_2027.delegate_links WHERE created_at > now() - interval '24 hours'`);
+  return links;
+}
+
+/**
+ * Whether the day still has room for sign-in emails, as far as visitors are told. Our own sign-in emails are left out:
+ * otherwise this answer would change when a registered address used the last place, and so tell that it is registered.
+ */
+export async function signInsOpen(client: PoolClient) {
+  const usage = await emailQuotaUse(client);
+  return usage.everything - usage.signIns.paid - usage.signIns.unpaid
+    + await remainingDecisionReserve(client) + keptForReceipts(usage) < SHARED_DAILY_LIMIT;
+}
+
+/**
+ * Whether one more sign-in email may really go out, to someone who is registered or not. Call under lockEmailQuota() to
+ * take a place. Never tell the visitor: the answer depends on the address.
+ */
+export async function roomForSignIn(client: PoolClient, registered: boolean) {
+  const usage = await emailQuotaUse(client);
+  const kept = await remainingDecisionReserve(client) + keptForReceipts(usage);
+  return registered
+    ? usage.signIns.paid < PAID_SIGN_IN_DAILY_LIMIT && usage.everything + kept < SHARED_DAILY_LIMIT
+    : usage.signIns.unpaid < UNPAID_SIGN_IN_DAILY_LIMIT && usage.everything + kept + keptForPaidSignIns(usage) < SHARED_DAILY_LIMIT;
+}
+
+/** Sent at once, never queued: the link is only good for 15 minutes. False: certainly not sent. */
+export async function sendSignInEmail(settings: EmailSettings, to: string, link: string) {
+  const message = signInLink(link, settings.site, Boolean(settings.replyTo));
+  const key = 'ispae-2027-sign-in-' + digest(link);
+  const first = await send(settings, to, message, key);
+  const again = first.result === 'unclear' || first.result === 'refused' && first.reason.endsWith('rate_limit_exceeded');
+  if (!again) return first.result !== 'refused';
+  await wait(1000);
+  const second = await send(settings, to, message, key);
+  return second.result !== 'refused' || first.result === 'unclear';
 }

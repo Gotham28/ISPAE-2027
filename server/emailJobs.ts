@@ -14,6 +14,19 @@ async function clearCounts(pool: Pool) {
   }
 }
 
+/** Delete used and expired sign-in links and sessions of delegates. Links stay a day, because they count towards the daily limit. */
+async function clearDelegateSignIns(pool: Pool) {
+  try {
+    // Asked first, so that the database logs no error on each run before database/delegates.sql.
+    const { rows: [table] } = await pool.query<{ present: boolean }>("SELECT to_regclass('ispae_2027.delegate_links') IS NOT NULL AS present");
+    if (!table.present) return;
+    await pool.query("DELETE FROM ispae_2027.delegate_links WHERE created_at < now() - interval '1 day'");
+    await pool.query('DELETE FROM ispae_2027.delegate_sessions WHERE expires_at <= now()');
+  } catch {
+    console.error('Old delegate sign-ins could not be deleted.');
+  }
+}
+
 /** Add the presenter reminders that are due, if there are any. Never stops the emails that are waiting. */
 async function addReminders(pool: Pool) {
   try {
@@ -50,6 +63,7 @@ export async function runEmailJobs(pool: Pool, settings: EmailSettings) {
     return { ok: false } as const;
   } finally {
     await clearCounts(pool);
+    await clearDelegateSignIns(pool);
   }
 }
 

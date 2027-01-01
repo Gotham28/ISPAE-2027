@@ -1914,7 +1914,7 @@ describe.skipIf(!url)('abstract workflow', () => {
         await people();
         await flood(100);
         for (let i = 0; i < 30; i++) await addRegistration('ISPAE27-N' + i);
-        expect(await deliver(pool, settings, fast)).toBe(60); // 30 registrations and 30 receipts.
+        expect(await deliver(pool, settings, fast)).toBe(50); // 10 registrations and 40 receipts.
         await decisions(25, 'accepted', 'Accepted (oral)');
         expect(await deliver(pool, settings, fast)).toBe(20);
         expect(decided()).toBe(20);

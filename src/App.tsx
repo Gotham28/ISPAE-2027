@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { Header, type PageView } from './components/Header';
+import { Header, type AnyView, type PageView } from './components/Header';
 import { scrollWindowTo } from './smoothScroll';
 import { Footer } from './components/Footer';
 import { AbstractsPage, PresenterConfirmationPage } from './pages/AbstractsPage';
@@ -14,6 +14,7 @@ import { AboutPage } from './pages/AboutPage';
 import { ContactPage } from './pages/ContactPage';
 import { SecretariatPage } from './pages/SecretariatPage';
 import { TermsPage } from './pages/TermsPage';
+import { MyConferencePage } from './pages/MyConferencePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { applyHead } from './config/seo';
 import { EVENT_2027 } from './data/conference';
@@ -24,7 +25,7 @@ import { UnniGuide } from './components/UnniGuide';
 import { Planner } from './components/Planner';
 import './styles/experience.css';
 
-const PATH_TO_VIEW: Record<string, PageView> = {
+const PATH_TO_VIEW: Record<string, AnyView> = {
   '/': 'home',
   '/programme': 'programme',
   '/workshops': 'workshops',
@@ -37,9 +38,10 @@ const PATH_TO_VIEW: Record<string, PageView> = {
   '/register': 'contact',
   '/contact': 'secretariat',
   '/terms': 'terms',
+  '/my-conference': 'my-conference',
 };
 
-const VIEW_TO_PATH: Record<PageView, string> = {
+const VIEW_TO_PATH: Record<AnyView, string> = {
   home: '/',
   programme: '/programme',
   workshops: '/workshops',
@@ -52,6 +54,7 @@ const VIEW_TO_PATH: Record<PageView, string> = {
   contact: '/register',
   secretariat: '/contact',
   terms: '/terms',
+  'my-conference': '/my-conference',
 };
 
 // Part of the Venue view: the header, the guide and the passport stamp treat it as Venue & Travel.
@@ -59,11 +62,11 @@ const HotelPage = hotelPageVisible(HOTEL_PAGE_PUBLISHED, import.meta.env.DEV) ? 
 
 const currentPath = () => window.location.pathname.replace(/\/+$/, '') || '/';
 const isHotelPath = () => currentPath() === HOTEL_PATH;
-const viewAt = (path: string): PageView | undefined =>
+const viewAt = (path: string): AnyView | undefined =>
   Object.hasOwn(PATH_TO_VIEW, path) ? PATH_TO_VIEW[path] : undefined;
 const isMissing = () => !isHotelPath() && !viewAt(currentPath());
 
-function getInitialView(): PageView {
+function getInitialView(): AnyView {
   const path = currentPath();
   if (path === HOTEL_PATH) {
     if (!HotelPage) window.history.replaceState(window.history.state, '', VIEW_TO_PATH.venue);
@@ -94,7 +97,7 @@ export function StaticPage({ path }: { path: string }) {
 }
 
 interface PageContentProps {
-  view: PageView;
+  view: AnyView;
   routeFilter: string;
   navigate: (view: PageView, filterQuery?: string) => void;
   openPoster: () => void;
@@ -115,11 +118,12 @@ function PageContent({ view, routeFilter, navigate, openPoster, openHotel }: Pag
     case 'contact': return <ContactPage onNavigate={navigate} />;
     case 'secretariat': return <SecretariatPage onNavigate={navigate} />;
     case 'terms': return <TermsPage />;
+    case 'my-conference': return <MyConferencePage />;
   }
 }
 
 export function App() {
-  const [view, setView] = useState<PageView>(getInitialView);
+  const [view, setView] = useState<AnyView>(getInitialView);
   const [routeFilter, setRouteFilter] = useState('');
   const [hotelOpen, setHotelOpen] = useState(isHotelPath);
   const [missing, setMissing] = useState(isMissing);
@@ -199,7 +203,7 @@ export function App() {
 
   return (
     <div>
-      <UnniGuide view={view} navigate={navigate} showPlan={() => plan.current?.()} />
+      <UnniGuide view={view === 'my-conference' ? 'contact' : view} navigate={navigate} showPlan={() => plan.current?.()} />
       <Planner controls={plan} />
       <div className="reading-line" aria-hidden="true" />
       <Header currentView={view} onNavigate={navigate} paths={VIEW_TO_PATH} />

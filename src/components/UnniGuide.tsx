@@ -85,9 +85,22 @@ export function earnStamp(id: Stamp) {
 
 function Passport({ earned, temporary }: { earned: Stamp[]; temporary: boolean }) {
   const card = useRef<SVGSVGElement>(null);
-  const download = () => {
+  const download = async () => {
     if (!card.current) return;
-    const xml = new XMLSerializer().serializeToString(card.current);
+    const copy = card.current.cloneNode(true) as SVGSVGElement;
+    // The saved card opens outside the website, so it carries the font. Without it the words show in Arial.
+    const font = await fetch('/fonts/arima.woff2').then(answer => answer.ok ? answer.blob() : null).then(blob => blob && new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    })).catch(() => null);
+    if (font) {
+      const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+      style.textContent = `@font-face{font-family:Arima;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:500 700}`;
+      copy.prepend(style);
+    }
+    const xml = new XMLSerializer().serializeToString(copy);
     const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml' }));
     const a = document.createElement('a');
     a.href = url;
@@ -96,7 +109,7 @@ function Passport({ earned, temporary }: { earned: Stamp[]; temporary: boolean }
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   };
   return <div className="unni-passport">
-    <svg ref={card} viewBox="0 0 360 285" width="360" height="285" fontFamily="Georgia, serif" textAnchor="middle"
+    <svg ref={card} viewBox="0 0 360 285" width="360" height="285" fontFamily="Arima, Arial, sans-serif" textAnchor="middle"
       role="img" aria-label={`Keralam passport with ${earned.length} of 6 stamps`}>
       <rect width="360" height="285" rx="20" fill="#fff4da" />
       <rect x="7" y="7" width="346" height="271" rx="15" fill="none" stroke="#c39140" />
@@ -118,7 +131,7 @@ function Passport({ earned, temporary }: { earned: Stamp[]; temporary: boolean }
     <details><summary>How to collect stamps</summary>
       <ul>{stamps.map(s => <li key={s.id}>{earned.includes(s.id) ? '✓ ' : ''}{s.hint}</li>)}</ul>
     </details>
-    <button type="button" className="gold-button" onClick={download}><Download size={17} /> Save souvenir</button>
+    <button type="button" className="gold-button" onClick={() => void download()}><Download size={17} /> Save souvenir</button>
     <small>For fun only. This souvenir cannot be used for admission.</small>
   </div>;
 }

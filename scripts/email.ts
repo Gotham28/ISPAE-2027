@@ -113,7 +113,7 @@ async function catchUp(pool: Pool, confirmed: number | null) {
   console.log(`${asked} asked for. ${WHEN}`);
 }
 
-const WHEN = 'They go out with the next runs of the live server, at most 20 passes a day, and only while PASS_EMAILS_FROM is set there.';
+const WHEN = 'They go out with the next runs of the live server, at most 20 passes a day. While the delegate page is open, a day full of other emails may send none, and they wait. None go out unless PASS_EMAILS_FROM is set there.';
 
 async function main() {
   if (action === 'preview') {

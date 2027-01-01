@@ -12,6 +12,7 @@ import './styles/landing.css';
 import './styles/mascot-swing.css';
 import './styles/kerala-scenes.css';
 import './styles/abstracts.css';
+import './styles/delegates.css';
 import App from './App.tsx';
 import { startBackgroundLoad } from './backgroundLoad';
 import { startSmoothScroll } from './smoothScroll';

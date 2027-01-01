@@ -9,6 +9,7 @@ import {
   abstractCategories, abstractPortalOpen, authorError, closedMessage, countWords, declarations, indianDate, isAccepted, presentationFormats, presentBy, presenterDateOver, WORD_LIMIT,
   type Submission, type SubmissionWindow,
 } from '../data/abstracts';
+import { delegateDashboardOpen } from '../data/updates';
 import { download, OutOfDate, readAttachment, request, useRequest } from '../abstractClient';
 import { ReviewQueue } from '../components/ReviewQueue';
 import { Kasavu } from '../components/KeralaScenes';
@@ -543,6 +544,7 @@ function Tracking({ onRevise }: { onRevise: (entry: Submission, code: string) =>
   return (
     <div className="reg-form-card">
       <h2 className="section-h2">Check submission status</h2>
+      {delegateDashboardOpen() && <p className="abs-contact">Registered with the same email? You can also see the status on <a className="abs-withdraw" href="/my-conference">My Conference</a>, without the code.</p>}
       <form onSubmit={e => {
         e.preventDefault();
         setEntry(undefined);

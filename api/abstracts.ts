@@ -9,6 +9,8 @@ import {
 } from '../server/abstractWorkflow.js';
 import { abstractEmailOverview, queueMissingEmails, resendAbstractEmail } from '../server/email.js';
 import { connection, countUse, PLAIN_EMAIL } from '../server/registerHandler.js';
+import { isUpdateAction, updateAction } from '../server/updates.js';
+import { delegateDashboardOpen } from '../src/data/updates.js';
 import {
   abstractCategories, abstractPortalOpen, acceptsNewAbstracts, acceptsRevisions, closedMessage, countWords, decisions, declarations,
   authorError, extendedDate, indianDate, maxDocumentBytes, presentBy, needsRemarks, presentationFormats, submissionSwitchOpen, submissionWindow, WORD_LIMIT, type Role,
@@ -232,9 +234,13 @@ function emailAddress(value: unknown) {
 }
 
 async function handle(pool: Pool, data: Fields, req: IncomingMessage, res: ServerResponse): Promise<unknown> {
+  const update = isUpdateAction(data.action);
+  // Off: refuse before the database is touched, as in api/delegates.ts.
+  if (update && !delegateDashboardOpen()) throw new RequestError('Updates are not open yet.', 503);
   const own = author(pool, data, req);
   if (own) return own;
   const { reply, staff } = await reviewerAccess(pool, req, res, data);
+  if (staff && update) return updateAction(pool, staff, data);
   return staff ? staffAction(pool, staff, data) : reply;
 }
 

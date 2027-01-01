@@ -39,10 +39,10 @@ const withText = Object.keys(PAGES);
 for (const path of withText) {
   write(join(path, 'index.html'), pageHtml(template, path, await pageText(path)));
 }
-for (const path of ['/payments-admin', '/abstracts/presenter']) {
+for (const path of ['/payments-admin', '/abstracts/presenter', '/my-conference']) {
   write(join(path, 'index.html'), pageHtml(template, path, ''));
 }
 write('404.html', pageHtml(template, '/404', await pageText('/404')));
 write('sitemap.xml', sitemapXml());
 write('robots.txt', robotsTxt());
-console.log(`Wrote ${withText.length + 3} pages, sitemap.xml and robots.txt.`);
+console.log(`Wrote ${withText.length + 4} pages, sitemap.xml and robots.txt.`);

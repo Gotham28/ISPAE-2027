@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { handleRegistrationRequest } from './server/registerHandler'
 import voice from './api/voice'
 import abstracts from './api/abstracts'
+import delegates from './api/delegates'
 
 function attachConferenceApis({ middlewares, config }: { middlewares: Connect.Server, config: { mode: string } }) {
   const serverKeys = ['PAYMENT_MODE', 'PAYMENT_TEST_PREVIEW', 'PAYMENT_ORDERS_PAUSED', 'PAYMENT_ADMIN_TOKEN', 'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET']
@@ -16,6 +17,7 @@ function attachConferenceApis({ middlewares, config }: { middlewares: Connect.Se
   if (env.OPENAI_API_KEY) process.env.OPENAI_API_KEY = env.OPENAI_API_KEY
   middlewares.use('/api/voice', voice)
   middlewares.use('/api/abstracts', abstracts)
+  middlewares.use('/api/delegates', delegates)
   middlewares.use((req, res, next) => { void handleRegistrationRequest(req, res, next) })
 }
 

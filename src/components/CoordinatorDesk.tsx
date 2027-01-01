@@ -5,6 +5,8 @@ import {
   type CoordinatorRow, type EmailOverview, type EmailProblem, type FacultyOverview, type HistoryEntry,
 } from '../data/abstracts';
 import { abstractColumns, toCsv } from '../data/exports';
+import { delegateDashboardOpen } from '../data/updates';
+import { UpdatesDesk } from './UpdatesDesk';
 import { download, focusHere, OutOfDate, request, shortDate, showOpened, useRequest } from '../abstractClient';
 
 /** No final decision after the day by which authors should know. */
@@ -157,7 +159,7 @@ function EmailPanel({ emails: { on, limit, reserved, waiting, since, problems },
     <>
       <p>Emails about abstracts and faculty accounts that did not go out, or may not have. Every submission, assignment and decision is saved all the same.</p>
       {!on && <p className="desk-late">Email is not set up on this website yet. Nothing goes out until it is.</p>}
-      <p>{waiting && since ? `${waiting} waiting to go out, the oldest since ${dateAndTime(since)}. They go out by themselves, at most ${limit} a day, ${reserved} of them kept for decisions and presenter reminders. Those go first, then receipts, faculty and coordinators.`
+      <p>{waiting && since ? `${waiting} waiting to go out, the oldest since ${dateAndTime(since)}. They go out by themselves, at most about ${limit} a day, ${reserved} of them kept for decisions and presenter reminders, and fewer on days with many other emails. Decisions and reminders go first, then receipts, faculty and coordinators.`
         : 'No email is waiting to go out.'}</p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -232,6 +234,7 @@ export function CoordinatorDesk() {
   const [view, setView] = useState('To assign');
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
+  const [round, setRound] = useState(0);
   const { busy, error, run } = useRequest();
   const listHeading = useRef<HTMLHeadingElement>(null);
   const wasOpen = useRef(false);
@@ -388,8 +391,8 @@ export function CoordinatorDesk() {
   return (
     <>
       <div className="filter-bar">
-        <h2 ref={listHeading} tabIndex={-1}>{view === 'Faculty' || view === 'Emails' ? view : 'Abstracts'}</h2>
-        <button className="btn-outline" disabled={busy} onClick={() => void run(load)}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
+        <h2 ref={listHeading} tabIndex={-1}>{view === 'Faculty' || view === 'Emails' || view === 'Updates' ? view : 'Abstracts'}</h2>
+        <button className="btn-outline" disabled={busy} onClick={() => { setRound(count => count + 1); void run(load); }}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
       </div>
       <div className="segmented-pills" role="group" aria-label="Show">
         {[...views.map(item => ({ label: item.label, count: rows.filter(item.shows).length })),
@@ -398,17 +401,22 @@ export function CoordinatorDesk() {
           <button key={label} aria-pressed={view === label} className={`seg-pill ${view === label ? 'is-active' : ''}`}
             onClick={() => { setView(label); setNotice(''); }}>{label} ({count}){label === 'Emails' && emails.waiting > 0 && ` · ${emails.waiting} waiting`}</button>
         ))}
+        {delegateDashboardOpen() && (
+          <button aria-pressed={view === 'Updates'} className={`seg-pill ${view === 'Updates' ? 'is-active' : ''}`}
+            onClick={() => { setView('Updates'); setNotice(''); }}>Updates</button>
+        )}
       </div>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {left !== null && undecided > 0 && (
+      {view !== 'Updates' && left !== null && undecided > 0 && (
         <p className={left < 0 ? 'desk-late' : 'desk-quiet'}>
           {undecided} {undecided === 1 ? 'abstract has' : 'abstracts have'} no final decision. Authors {left < 0 ? 'were' : 'are'} to be told by {notifyDate()}:{' '}
           {left < 0 ? 'that date has passed' : left === 0 ? 'today' : left === 1 ? '1 day left' : `${left} days left`}.
         </p>
       )}
       {view === 'Faculty' ? <FacultyPanel faculty={faculty} reload={load} />
-        : view === 'Emails' ? <EmailPanel emails={emails} reload={load} /> : (
+        : view === 'Emails' ? <EmailPanel emails={emails} reload={load} />
+        : view === 'Updates' ? <UpdatesDesk round={round} /> : (
         <>
           <div className="filter-bar">
             <div className="form-field desk-search">

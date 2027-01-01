@@ -141,7 +141,7 @@ npm run --silent email -- pass again person@example.org    # also after another 
 
 Keep `--silent`: without it npm itself prints the addresses and references that were typed. Name people by email address or reference, several at once if needed. These commands use the database in `DATABASE_URL`, and their own output has registration numbers and counts only. A refund before the email goes out stops it. `npm run email -- status` counts the passes; `failed` and `check` mean the same as for other emails.
 
-Passes count towards the 80 emails a day, and at most 20 go out in a day (`PASS_DAILY_LIMIT`). The rest continue the next day. This leaves places for receipts: one that finds none within 23 hours is never sent, while a pass can wait. Receipts that already wait keep their places too. Raise the limits together with a larger Resend plan. In the daily runs passes go before the "finish" emails.
+Passes count towards the 80 emails a day, and at most 20 go out in a day (`PASS_DAILY_LIMIT`). The rest continue the next day. This leaves places for receipts: one that finds none within 23 hours is never sent, while a pass can wait. Receipts that already wait keep their places too. **While the delegate page is open, a pass takes only a place that is not kept for decisions, receipts or sign-in links of paid people.** That leaves 20 a day, shared with "Finish" emails, sign-in links for unpaid people and other abstract emails. On a full day no pass goes out. It stays `waiting` and is tried again after each payment or lookup on the website and in both daily runs, where passes go first. **It never expires, and there is no longest wait:** if other emails take those places every day, it keeps waiting. Anyone who already has their reference can see the pass on the website, under **Check registration**. People added by the organisers get their reference in the same email that waits, so finish the catch-up before the delegate page is switched on. `npm run email -- status` shows how many wait. Raise the limits together with a larger Resend plan. In the daily runs passes go before the "finish" emails.
 
 To stop: empty `PASS_EMAILS_FROM` and redeploy.
 
@@ -159,7 +159,7 @@ Go back if a payment or a lookup fails because of passes, a wrong person gets a 
 | 3. `npm run --silent email -- test all <test inbox>` | Six lines say `sent`. In a real mail app on a phone and a computer: pictures and QR show, the QR scans, the attachment opens, nothing is in spam. Print one pass and scan the paper |
 | 4. Set `PASS_EMAILS_FROM` to the present moment and redeploy | The deployment is Ready. After the next daily run `status` has no pass as `sent` or `sending`, unless someone paid since. The next person who pays gets one receipt and one pass |
 | 5. `npm run email -- catch-up` | The groups match what the developer expects (on 2027-01-01: 15 added by the organisers, 2 paid online). Then `catch-up confirm <number>` says as many were asked for. From now on they go out with the next payment or lookup by anyone, or the next daily run, so this step cannot be taken back for long |
-| 6. After the next daily run (or two days, above 20 people) | `status` shows them all as `sent`, none as `failed` or `check`, and `catch-up` counts nobody from step 5. `sent` means accepted by Resend. In the Resend dashboard, under Emails, compare the number delivered and bounced. For a bounce, correct the address with that person, then `pass again` |
+| 6. After the next daily run (two days above 20 people, and longer on busy days while the delegate page is open) | `status` shows them all as `sent`, none as `failed` or `check`, and `catch-up` counts nobody from step 5. `sent` means accepted by Resend. In the Resend dashboard, under Emails, compare the number delivered and bounced. For a bounce, correct the address with that person, then `pass again` |
 | 7. A day later, `npm run email -- catch-up` again | "paid online" counts 0, or only people who have just paid and whose own email still waits. Someone paid online before the switch whose payment was reported late also shows here. People the organisers added since count too. Confirm again only if everyone it counts should get the email |
 
 # Conference email
@@ -200,9 +200,21 @@ They contain the abstract number, but no title, text, names, remarks or codes. A
 
 The daily runs queue the reminders on their dates in India, once for each abstract and date. Later runs, up to the deadline, make up for any that are missing: when no run worked on the date, when the abstract was accepted late that day, or when a payment was taken back since. Abstracts accepted after a date do not get the reminder for it. The presenter's status is checked again just before sending. A reminder still waiting when the next one is queued is dropped, and none goes out after the abstract's date. One that was dropped while the abstract was withdrawn is queued again after restoring.
 
-The present Resend plan allows 100 emails a day. "Finish your registration" emails go first, at most 30 in 24 hours (`FINISH_DAILY_LIMIT`), and only while places are left after those kept for decisions. Those that wait take no place, so they never hold up a payment receipt. At most 60 abstract emails go out in 23 hours (`ABSTRACT_DAILY_LIMIT` in `server/email.ts`; 23, because the daily runs do not start at the same minute), and none once 80 emails of any kind have gone out (`SHARED_DAILY_LIMIT`). One submission needs about five emails. **Get a larger plan and raise both limits before the submission deadline.**
+The present Resend plan allows 100 emails a day. The website sends at most 80 in 24 hours (`SHARED_DAILY_LIMIT` in `server/email.ts`), in these shares:
 
-Anyone can submit, so receipts alone could fill a day. Twenty of the places in both limits are therefore kept for decisions, withdrawals and presenter reminders (`RESERVED_FOR_DECISIONS`). All other emails stop at 40 a day, or earlier when many receipts and "finish" emails go out. The notice of a new passkey may use the kept places too, because it is a warning. Submissions themselves are not limited by day.
+| Email | Share | What the share means |
+|---|---|---|
+| Decisions, withdrawals and presenter reminders | 20 | Kept for them. More may go out while other places are free |
+| Payment receipts | 20 | Kept for them while the delegate page is open. Later receipts may use any free place except those of decisions |
+| Sign-in links for paid people | 20 | Kept for them while the delegate page is open, and the most they get |
+| Sign-in links for everyone else | 10 | The most they get |
+| "Finish your registration" | 10 | The most they get. The rest wait for the next run |
+| QR passes | none | They use what is free, at most 20 (`PASS_DAILY_LIMIT`). While the delegate page is open: none on a day when the two rows above are full. While it is not: every place except those of decisions and waiting receipts |
+| Other abstract emails: confirmations to authors, notices to faculty and coordinators, invitations | none | They use what is free. While the delegate page is open: up to 20, shared with the three rows above, and none when those have used them. While it is not: up to 40 |
+
+More than 20 receipts in a day can use up the places of sign-in links. They are the only email to someone who has paid, so they go first. A receipt is first tried only within 23 hours of the payment. Beyond the 20 kept places it may find none free in that time, and is then never emailed. The person can still open it under **Check registration**. Emails that wait take no place. At most 60 abstract emails go out in 23 hours, and about 40 at most while the delegate page is open, because notices of a new passkey can go a little beyond it (`ABSTRACT_DAILY_LIMIT` in `server/email.ts`; 23, because the daily runs do not start at the same minute). One submission needs about five emails. **Get a larger plan and raise the limits and shares together before the submission deadline.**
+
+Anyone can submit, so the confirmations alone could fill a day. Twenty of the 60 places for abstract emails are therefore also kept for decisions, withdrawals and presenter reminders (`RESERVED_FOR_DECISIONS`). The notice of a new passkey may use the kept places too, because it is a warning. Submissions themselves are not limited by day.
 
 Every run, daily or straight after a step, takes the most important waiting email first: new passkeys, decisions and withdrawals, presenter reminders, receipts, invitations, assigned faculty, coordinators, and the oldest first within each. One abstract email goes out per second at most.
 
@@ -229,3 +241,43 @@ Emails tried in an earlier run are sent after all others, so bad addresses do no
 ## Tests
 
 Set `TEST_DATABASE_URL` to an empty throwaway database on your own computer, with `test` in its name, to run the queue and abstract tests. Use a PostgreSQL URL on localhost or 127.0.0.1 without options or a fragment. Each suite creates and removes its own database, so the test role needs permission to create databases. Running Vitest alone without this variable skips those suites.
+
+# Delegate page and updates
+
+`/my-conference` shows people their own registration, payment and abstract status. Those who are registered also see the posts that coordinators write under **Updates** on the Abstracts page. The switch is `delegateDashboardOpen` in `src/config/event.ts`. While it is off, the server refuses every request for it before the database is used.
+
+People sign in with a link sent to the email address on their registration. They are registered once `payment_status` is `paid` or `partially_refunded`, also when the organisers set it by hand. Anyone else sees only their payment and abstract status. The server checks this on every request.
+
+## Set up
+
+1. Apply `delegates.sql` after `db/schema.sql` and `emails.sql`, with the same database role as `DATABASE_URL`. It adds four tables, changes no existing one and can be rerun. The abstract tables may come before or after it. **Check the role before go-live:** the server counts sign-in emails before it sends any email that counts towards the daily limit, also while the page is off. If another role owns these tables, that count fails and all of those emails stop: receipts, passes, "Finish" and abstract emails. Connected as the server's role, `SELECT count(*) FROM ispae_2027.delegate_links;` must answer 0. If it is refused, apply `delegates-rollback.sql` at once and start again with the right role.
+2. Set `RESEND_API_KEY`, `EMAIL_FROM` and `ISPAE_ORIGIN` on the server. Links are built from `ISPAE_ORIGIN` only.
+3. Keep click tracking off in Resend. It would pass every sign-in link through another address.
+4. Coordinators can post only while `abstractPortalOpen` is on, because they sign in through that portal. Delegates see their abstracts only then, too.
+5. Turn the page on when few emails went out in the last 24 hours. While it was off, no places were kept for sign-in links. If abstract emails and passes have used them, links can be refused for up to 24 hours after the switch. Look in the Resend dashboard, under Emails, how many were sent. The **Emails** tab shows only those that wait or failed.
+
+## Limits
+
+| Limit | Value | Setting in `server/` |
+|---|---|---|
+| Links for one mailbox | 3 in a clock hour, 5 a day | `delegateAuth.ts` |
+| Link requests from one connection | 20 in a clock hour | `delegateAuth.ts` |
+| Sign-in emails for registered people | 20 in 24 hours | `PAID_SIGN_IN_DAILY_LIMIT` in `email.ts` |
+| Sign-in emails for people not registered yet (unpaid or refunded) | 10 in 24 hours | `UNPAID_SIGN_IN_DAILY_LIMIT` in `email.ts` |
+| Signed in on one device | 30 days | `delegates.sql`, `delegateAuth.ts` |
+
+Sign-in emails count towards the 80 a day above. The table under **Abstract emails** shows every share. **With about 400 delegates, 30 sign-ins a day is few. Get a larger Resend plan before opening the page.**
+
+When other emails have left no place, everyone who asks is told to try again tomorrow. When sign-in emails have used up their own share, no link goes out and the answer stays the usual one. Saying more would show who is registered. The page tells everyone what to do if no email arrives. If a registered person gets no link for this reason, the server log says so, without naming them.
+
+Someone with made-up registrations may still work out whether an address is registered or paid. No record is shown. The developer accepted this on 2027-01-01.
+
+The limit for one connection relies on the `x-forwarded-for` header, which Vercel sets itself. On any other host, put a proxy in front that overwrites this header. Otherwise a visitor can send a new one with each request and avoid the limit. The same holds for the registration and abstract forms.
+
+The daily run deletes links after a day and sign-ins once they have expired.
+
+## Rolling back
+
+1. Set `delegateDashboardOpen` to `false` and release. Registration, payments and abstracts do not depend on it. The tables can stay. If they do, run `TRUNCATE ispae_2027.delegate_links, ispae_2027.delegate_sessions;` **24 hours after the last sign-in email**: links hold that day's count, and an older version neither counts nor deletes them.
+2. To go back to a version from before this page, first wait 24 hours after the last sign-in email. The older version does not count those emails, so it could pass the day's limit at Resend.
+3. To remove the tables too, first wait 24 hours after the last sign-in email, because they hold that day's count. Then export `ispae_2027.updates` and `ispae_2027.update_events`, then apply `delegates-rollback.sql`. It deletes every post, file and its history for good. Delegates have to sign in again.

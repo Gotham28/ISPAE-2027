@@ -7,8 +7,11 @@ import { REGISTER_CTA_LABEL } from '../data/landing';
 
 export type PageView = 'home' | 'programme' | 'pet' | 'workshops' | 'faculty' | 'venue' | 'about' | 'abstracts' | 'presenter' | 'contact' | 'secretariat' | 'terms';
 
+/** Every page. My Conference is reached by its links only: the menu and the guide do not lead there. */
+export type AnyView = PageView | 'my-conference';
+
 interface HeaderProps {
-  currentView: PageView;
+  currentView: AnyView;
   onNavigate: (view: PageView) => void;
   paths: Record<PageView, string>;
 }

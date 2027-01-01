@@ -5,6 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import voice from '../api/voice';
 import abstracts from '../api/abstracts';
+import delegates from '../api/delegates';
 import { handleRegistrationRequest } from './registerHandler';
 import { checkPayments } from './paymentCheck';
 import { database } from './payments';
@@ -72,6 +73,7 @@ const server = createServer(async (req, res) => {
     const path = decodeURIComponent((req.url ?? '/').split('?')[0]);
     if (path === '/api/voice') await voice(req, res);
     else if (path === '/api/abstracts') await abstracts(req, res);
+    else if (path === '/api/delegates') await delegates(req, res);
     else if (path.startsWith('/api/')) await handleRegistrationRequest(req, res, () => missing(res));
     else await serveWebsite(req, res, path);
   } catch {

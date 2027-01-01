@@ -67,6 +67,7 @@ export const PAGES: Record<string, PageText> = {
 const HIDDEN_TITLES: Record<string, string> = {
   '/payments-admin': 'Payments | ISPAE 2027',
   '/abstracts/presenter': 'Presenter Registration | ISPAE 2027',
+  '/my-conference': 'My Conference | ISPAE 2027',
 };
 
 export function headFor(address: string): PageText & { canonical: string | null; index: boolean } {
