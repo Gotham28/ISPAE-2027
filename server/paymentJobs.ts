@@ -1,4 +1,5 @@
 import { LIVE_TEST } from '../src/config/registration.js';
+import { registeredSql } from './registered.js';
 import { emailQuotaUse, lockEmailQuota, remainingDecisionReserve, SHARED_DAILY_LIMIT } from './email.js';
 import { checkPayments } from './paymentCheck.js';
 import { database, reconcileScheduledOrder, retryPaymentAccess, transaction } from './payments.js';
@@ -51,7 +52,7 @@ export async function deliverReceipt() {
       FROM payment_transactions p
       JOIN payment_orders o ON o.id=p.order_id
       JOIN registrations r ON r.id=o.registration_id
-      WHERE o.mode='live' AND o.status='paid' AND p.status='captured' AND r.payment_status='paid'
+      WHERE o.mode='live' AND o.status='paid' AND p.status='captured' AND ${registeredSql('r')}
         AND o.category <> $2
         AND p.captured_at > now() - interval '23 hours'
         AND p.receipt_sent_at IS NULL AND p.receipt_attempts < 6
@@ -60,6 +61,8 @@ export async function deliverReceipt() {
         AND NOT EXISTS (
           SELECT 1 FROM payment_orders prior_order JOIN payment_transactions prior ON prior.order_id=prior_order.id
           WHERE prior_order.registration_id=r.id AND prior_order.mode=o.mode
+            -- A payment that was sent back before its receipt went out leaves the receipt to the next one.
+            AND (prior.status <> 'refunded' OR prior.receipt_attempts > 0)
             AND (prior.captured_at, prior.razorpay_payment_id) < (p.captured_at, p.razorpay_payment_id))
       ORDER BY p.captured_at, p.razorpay_payment_id LIMIT 1 FOR UPDATE OF p SKIP LOCKED`,
     [usage.everything + await remainingDecisionReserve(client) < SHARED_DAILY_LIMIT, LIVE_TEST]);
@@ -75,8 +78,11 @@ export async function deliverReceipt() {
   if (!row) return false;
 
   const amount = (Number(row.amount_minor) / 100).toFixed(2);
+  // DRAFT wording, for the Organising Committee to approve or change. Only a registered person gets this (see the query).
   const text = [
     'ISPAE 2027 · 15–17 October · Kovalam',
+    '',
+    'You are registered for the 10th ISPAE Biennial Meeting 2027. Your payment is confirmed.',
     '',
     `KAPE received your registration payment of ${row.currency} ${amount}.`,
     `Category: ${row.category}`,
@@ -84,7 +90,7 @@ export async function deliverReceipt() {
     `Registration reference: ${row.reference_code}`,
     `Payment ID: ${row.razorpay_payment_id}`,
     '',
-    'Keep this reference private. Use it with your registered email to check your registration and print your receipt.',
+    'Keep this reference private. Use it with this email address to check your registration and print your receipt.',
     process.env.ISPAE_ORIGIN + '/register#registration-form',
   ].join('\n');
   let sent = false;
@@ -96,7 +102,7 @@ export async function deliverReceipt() {
         'Content-Type': 'application/json',
         'Idempotency-Key': 'ispae-receipt/' + row.razorpay_payment_id,
       },
-      body: JSON.stringify({ from, to: [row.email], subject: 'ISPAE 2027 payment receipt', text }),
+      body: JSON.stringify({ from, to: [row.email], subject: 'You are registered for ISPAE 2027: payment receipt', text }),
     });
     const result = response.ok ? await response.json() : null;
     sent = !!result && typeof result === 'object' && 'id' in result &&
@@ -117,16 +123,14 @@ export async function deliverReceipt() {
 export async function runPaymentJobs(hosted = false) {
   if (!checkoutEnabled() || !process.env.DATABASE_URL) return;
   if (hosted && !await checkPayments(true, false)) return;
-  const outcomes = await Promise.allSettled([
-    reconcileOpenOrders(hosted ? 80 : 10),
-    retryPaymentAccess(),
-    (async () => {
-      const until = Date.now() + 20000;
-      for (let count = 0; count < 10 && Date.now() < until; count++) {
-        if (!await deliverReceipt()) break;
-      }
-    })(),
-  ]);
+  const started = Date.now();
+  const outcomes = await Promise.allSettled([reconcileOpenOrders(hosted ? 80 : 10), retryPaymentAccess()]);
+  // After the orders, so that a payment found by this run gets its receipt in this run.
+  outcomes.push(...await Promise.allSettled([(async () => {
+    for (let count = 0; count < 10 && Date.now() < started + 40000; count++) {
+      if (!await deliverReceipt()) break;
+    }
+  })()]));
   if (outcomes.some(outcome => outcome.status === 'rejected')) {
     console.error('A scheduled payment job could not finish. Check the payment database and receipt configuration.');
   }

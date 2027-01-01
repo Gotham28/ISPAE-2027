@@ -5,8 +5,11 @@ import { waitUntil } from '@vercel/functions';
 import { PRESENTER_REMINDER_DATES } from '../src/config/event.js';
 import type { RegistrationSummary } from '../src/config/registration.js';
 import { abstractPortalOpen, indianDay, type EmailOverview, type EmailProblem } from '../src/data/abstracts.js';
-import { abstractEmail, registrationReceived, type AbstractNews, type EmailMessage } from './emailTemplates.js';
+import { abstractEmail, finishRegistration, type AbstractNews, type EmailMessage } from './emailTemplates.js';
+import { checkUnfinished } from './payments.js';
+import { PaymentError } from './razorpay.js';
 import { effectivePresenterDeadline, presenterPaid, presenterPaidOnTime } from './presenterPayment.js';
+import { unfinishedSql } from './registered.js';
 
 /** Saves everything or nothing. */
 export async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
@@ -83,19 +86,48 @@ export async function send(settings: EmailSettings, to: string, message: EmailMe
   return { result: 'refused', reason, ours: [401, 403, 429].includes(status) };
 }
 
-/** Add the "registration received" email to the transaction that saves the registration. */
-export async function queueRegistrationEmail(client: PoolClient, registrationId: string): Promise<string | null> {
+// The "Finish your registration" email, for someone who entered their details and did not pay. One at most for each
+// person. Its kind is still called 'registration_received': the table in production allows no other name for it, and a
+// person who got the earlier "received" email under that name gets nothing more.
+
+/** How long someone has to pay before the email is due. It goes out with the next daily run after that. */
+export const FINISH_AFTER_MINUTES = 30;
+
+/** In the transaction that saves the details. Removed again when the payment is confirmed (server/payments.ts). */
+export async function queueRegistrationEmail(client: PoolClient, registrationId: string): Promise<boolean> {
   await client.query('SAVEPOINT email');
   try {
-    const result = await client.query<{ id: string }>(`
-      INSERT INTO ispae_2027.email_outbox (kind, registration_id) VALUES ('registration_received', $1)
-      ON CONFLICT DO NOTHING RETURNING id`, [registrationId]);
+    const result = await client.query(`
+      INSERT INTO ispae_2027.email_outbox (kind, registration_id, next_attempt_at)
+      VALUES ('registration_received', $1, now() + $2 * interval '1 minute') ON CONFLICT DO NOTHING`, [registrationId, FINISH_AFTER_MINUTES]);
     await client.query('RELEASE SAVEPOINT email');
-    return result.rows[0]?.id ?? null;
+    return Boolean(result.rowCount);
   } catch {
-    // Losing an email is better than losing a registration.
+    // Losing an email is better than losing what the person entered.
     await client.query('ROLLBACK TO SAVEPOINT email');
-    console.error('Registration saved, but its email could not be queued.');
+    console.error('Details saved, but the email about them could not be queued.');
+    return false;
+  }
+}
+
+/**
+ * The person tries to register again without having paid, so the email is due now, if it was never tried. `id`: call
+ * deliver() for it after the commit. Null: it could not be queued.
+ */
+export async function queueFinishNow(client: PoolClient, registrationId: string) {
+  await client.query('SAVEPOINT email');
+  try {
+    const due = await client.query<{ id: string }>(`
+      INSERT INTO ispae_2027.email_outbox AS o (kind, registration_id) VALUES ('registration_received', $1)
+      ON CONFLICT (kind, registration_id) DO UPDATE SET next_attempt_at=now() WHERE o.status='queued' AND o.attempts=0
+      RETURNING id`, [registrationId]);
+    const { rows: [now] } = await client.query<{ status: string }>(
+      "SELECT status FROM ispae_2027.email_outbox WHERE kind='registration_received' AND registration_id=$1", [registrationId]);
+    await client.query('RELEASE SAVEPOINT email');
+    return { id: due.rows[0]?.id ?? null, status: now.status, waiting: ['queued', 'sending'].includes(now.status) };
+  } catch {
+    await client.query('ROLLBACK TO SAVEPOINT email');
+    console.error('An email about an unfinished registration could not be queued.');
     return null;
   }
 }
@@ -190,28 +222,69 @@ export function sendAbstractEmails(pool: Pool) {
 
 interface Due extends RegistrationSummary {
   id: string;
+  registrationId: string;
   attempts: number;
   /** An earlier attempt had no clear answer, so the email may have been sent already. */
   maybeSent: boolean;
 }
 
-/** Take the next due email, so that no other request can take it at the same time. */
-async function claim(pool: Pool, only: string | null): Promise<Due | undefined> {
-  const result = await pool.query<Due>(`
+/** Remove the "finish" emails of people who are no longer unpaid. Whether someone can pay is asked just before sending. */
+const removeFinished = (pool: Pool) => pool.query(`
+  DELETE FROM ispae_2027.email_outbox o USING public.registrations r
+  WHERE r.id=o.registration_id AND o.kind='registration_received' AND o.status='queued' AND o.first_attempt_at IS NULL
+    AND NOT ${unfinishedSql('r')}`);
+
+/** Take the next due "finish" email, so that no other request can take it at the same time. Within the daily limits. */
+const claim = (pool: Pool, only: string | null) => transaction(pool, async client => {
+  await lockEmailQuota(client);
+  const usage = await emailQuotaUse(client);
+  const room = usage.finish < FINISH_DAILY_LIMIT && usage.everything + await remainingDecisionReserve(client) < SHARED_DAILY_LIMIT;
+  const result = await client.query<Due>(`
     WITH due AS (
-      SELECT id, first_attempt_at IS NOT NULL AS maybe_sent FROM ispae_2027.email_outbox
-      WHERE status IN ('queued', 'sending') AND next_attempt_at <= now() AND ($1::bigint IS NULL OR id=$1)
+      SELECT o.id, o.first_attempt_at IS NOT NULL AS maybe_sent
+      FROM ispae_2027.email_outbox o JOIN public.registrations r ON r.id=o.registration_id
+      WHERE o.kind='registration_received' AND o.status IN ('queued', 'sending') AND o.next_attempt_at <= now()
+        AND ($1::bigint IS NULL OR o.id=$1) AND ${unfinishedSql('r')}
+        -- An email that may have been sent is already counted.
+        AND ($2 OR o.first_attempt_at IS NOT NULL)
       -- Emails tried before come last, so that bad addresses cannot hold up the others.
-      ORDER BY attempts > 0, next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+      ORDER BY o.attempts > 0, o.next_attempt_at, o.id LIMIT 1 FOR UPDATE OF o SKIP LOCKED
     )
     UPDATE ispae_2027.email_outbox o
     SET status='sending', attempts=o.attempts+1, first_attempt_at=coalesce(o.first_attempt_at, now()),
         next_attempt_at=now() + interval '5 minutes'
     FROM due, public.registrations r
     WHERE o.id=due.id AND r.id=o.registration_id
-    RETURNING o.id, o.attempts, due.maybe_sent AS "maybeSent", r.name, r.email, r.category, r.reference_code AS "referenceCode", r.created_at AS "createdAt"`,
-    [only]);
-  return result.rows[0];
+    RETURNING o.id, r.id AS "registrationId", o.attempts, due.maybe_sent AS "maybeSent", r.name, r.email, r.category,
+      r.reference_code AS "referenceCode", r.created_at AS "createdAt"`, [only, room]);
+  return result.rows[0] as Due | undefined;
+});
+
+/**
+ * The next person to remind, after asking Razorpay about them. Someone who has paid, or could not pay now, gets no
+ * email; a new attempt to register can queue it again. An unclear payment makes only that person wait. 'later': nobody
+ * can be asked about or can pay now, or the time is up, so the rest waits for another run.
+ */
+async function claimUnfinished(pool: Pool, only: string | null, until: number): Promise<Due | 'later' | undefined> {
+  while (Date.now() < until) {
+    const due = await claim(pool, only);
+    if (!due) return undefined;
+    const found = await transaction(pool, client => checkUnfinished(client, due.registrationId))
+      // A payment that does not fit its order is a question about one person. Anything else is an outage.
+      .catch(error => error instanceof PaymentError && error.status === 409 ? 'unclear' as const : 'closed' as const);
+    const late = Date.now() >= until;
+    if (found === 'unfinished' && !late) return due;
+    if ((found === 'settled' || found === 'unpayable') && !due.maybeSent) {
+      await pool.query('DELETE FROM ispae_2027.email_outbox WHERE id=$1', [due.id]);
+    } else {
+      await pool.query(`
+        UPDATE ispae_2027.email_outbox SET status=CASE WHEN $2 THEN 'sending' ELSE 'queued' END, attempts=attempts-1,
+          first_attempt_at=CASE WHEN $2 THEN first_attempt_at END, next_attempt_at=now() + interval '30 minutes' WHERE id=$1`,
+        [due.id, due.maybeSent]);
+    }
+    if (found === 'closed') return 'later';
+  }
+  return 'later';
 }
 
 /**
@@ -220,8 +293,13 @@ async function claim(pool: Pool, only: string | null): Promise<Due | undefined> 
  * yesterday's emails still counted.
  */
 export const ABSTRACT_DAILY_LIMIT = 60;
-/** Abstract emails and payment receipts share this limit with the registration queue. */
+/** Abstract emails, payment receipts and "finish" emails share this limit. */
 export const SHARED_DAILY_LIMIT = 80;
+/**
+ * "Finish your registration" emails in 24 hours. Anyone can start a registration and leave it, so these must not use up
+ * the places of the receipts, which are the only email to someone who has paid. The rest wait for the next run.
+ */
+export const FINISH_DAILY_LIMIT = 30;
 /**
  * Places of both limits that only decisions, withdrawals and presenter reminders may use. Anyone can submit, so
  * receipts alone could fill a day. The notice of a new passkey may use them too: it is a warning.
@@ -242,13 +320,13 @@ export async function lockEmailQuota(client: PoolClient) {
   await client.query('SELECT pg_advisory_xact_lock(2027, 1)');
 }
 
-/** Include waiting registration emails and reservations whose provider reply is unknown. */
+/** Include attempts whose provider reply is unknown. "Finish" emails that only wait take no place from a receipt. */
 export async function emailQuotaUse(client: PoolClient) {
-  const { rows: [usage] } = await client.query<{ abstracts: number; everything: number }>(`
+  const { rows: [usage] } = await client.query<{ abstracts: number; finish: number; everything: number }>(`
     SELECT count(*) FILTER (WHERE kind <> 'registration_received' AND used_at > now() - interval '23 hours')::int AS abstracts,
-      count(*) FILTER (WHERE used_at > now() - interval '24 hours'
-        OR kind='registration_received' AND status IN ('queued', 'sending'))::int AS everything
-    FROM (SELECT kind, status, greatest(first_attempt_at, sent_at) AS used_at FROM ispae_2027.email_outbox) all_emails`);
+      count(*) FILTER (WHERE kind='registration_received' AND used_at > now() - interval '24 hours')::int AS finish,
+      count(*) FILTER (WHERE used_at > now() - interval '24 hours')::int AS everything
+    FROM (SELECT kind, greatest(first_attempt_at, sent_at) AS used_at FROM ispae_2027.email_outbox) all_emails`);
   // Registration-only databases can run the email queue before installing payments.
   const { rows: [table] } = await client.query<{ present: boolean }>(
     "SELECT to_regclass('payment_transactions') IS NOT NULL AS present");
@@ -322,7 +400,7 @@ interface DueAbstract extends AbstractNews {
  * As claim(), for abstract emails, in one order for every run: a new passkey (a security notice), decisions,
  * presenter reminders, receipts, invitations, faculty, coordinators, and the oldest first. Within the daily limits.
  * 'busy': another email is on its way, or went out less than `pauseMs` ago. Abstract emails go one at a time,
- * whichever run sends them, and leave room in the provider's limit per second for registrations.
+ * whichever run sends them, and leave room in the provider's limit per second for the other emails.
  */
 async function claimAbstract(pool: Pool, pauseMs: number): Promise<DueAbstract | 'busy' | undefined> {
   return transaction(pool, async client => {
@@ -439,22 +517,28 @@ interface Run {
   only: string | null;
   abstractsOnly: boolean;
   abstracts: boolean;
+  /** Turned off for the rest of the run when Razorpay could not be asked, or nobody can pay. */
+  finish: boolean;
+  until: number;
   pauseMs: number;
 }
 
-/** The next email to send. Registrations go first, so abstract emails never hold them up. */
-async function next(pool: Pool, settings: EmailSettings, { only, abstractsOnly, abstracts, pauseMs }: Run): Promise<Ready | 'busy' | undefined> {
+/** The next email to send. "Finish" emails go first, so abstract emails never hold them up. */
+async function next(pool: Pool, settings: EmailSettings, run: Run): Promise<Ready | 'busy' | undefined> {
+  const { only, abstractsOnly, abstracts, pauseMs } = run;
   const canReply = Boolean(settings.replyTo);
-  const registration = abstractsOnly ? undefined : await claim(pool, only);
-  if (registration) {
+  const registration = abstractsOnly || !run.finish ? undefined : await claimUnfinished(pool, only, run.until);
+  if (registration === 'later') run.finish = false;
+  else if (registration) {
     return {
       ...registration, to: registration.email, staffNotice: false,
-      message: registrationReceived(registration, settings.site, canReply),
-      // Made from the reference, not the row number, which starts again if the table is recreated.
+      message: finishRegistration(registration, settings.site, canReply),
+      // Made from the reference, not the row number, which starts again if the table is recreated. The same key as the
+      // earlier "received" email: if one of those may have gone out, the provider refuses this one as a second email.
       key: 'ispae-2027-received-' + digest(registration.referenceCode),
     };
   }
-  while (abstracts) {
+  while (abstracts && Date.now() < run.until) { // Asking Razorpay above can use up the time.
     const due = await claimAbstract(pool, pauseMs);
     if (due === undefined) return undefined;
     if (due === 'busy') return 'busy';
@@ -481,7 +565,7 @@ const MAX_REFUSALS = 3;
 export const runLimit = () => process.env.VERCEL ? 35000 : 25000;
 
 /**
- * Send the emails that are due, only one registration email, or only abstract emails. Returns how many were sent.
+ * Send the emails that are due, only one "finish" email, or only abstract emails. Returns how many were sent.
  * Abstract emails wait while the abstract portal is closed.
  * Nothing is given up on in one run: a refused email goes to the back and is tried again in later runs.
  * An email whose earlier attempt had no clear answer is tried again only while the provider still
@@ -496,9 +580,11 @@ export async function deliver(pool: Pool, settings: EmailSettings, {
   await pool.query(`
     UPDATE ispae_2027.email_outbox SET status='check', last_error=coalesce(last_error, 'no answer')
     WHERE status='sending' AND next_attempt_at <= now() AND first_attempt_at < now() - interval '23 hours'`);
-  const abstracts = !only && abstractPortalOpen() && await setAsideUnclearAbstracts(pool);
+  if (!abstractsOnly) await removeFinished(pool);
+  const run: Run = { only, abstractsOnly, abstracts: false, finish: true, until, pauseMs };
+  run.abstracts = !only && abstractPortalOpen() && await setAsideUnclearAbstracts(pool);
   while (Date.now() < until) {
-    const email = await next(pool, settings, { only, abstractsOnly, abstracts, pauseMs });
+    const email = await next(pool, settings, run);
     if (!email) break;
     if (email === 'busy') {
       await wait(50 + pauseMs / 4);

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, CreditCard, Printer, RefreshCw } from 'lucide-react';
 import { TARIFFS } from '../data/landing';
 import { EVENT_GATES } from '../config/event';
-import { LIVE_TEST } from '../config/registration';
+import { LIVE_TEST, showsRegistered } from '../config/registration';
+import { earnStamp } from './UnniGuide';
 import { message, pay, statusFor, type Payment, type Quote, type Registration } from '../paymentClient';
 
 function money(amount: number, currency = 'INR') {
@@ -52,7 +53,7 @@ function DelegateSummary({ delegate }: { delegate: Registration }) {
   );
 }
 
-const titles = {
+const payments = {
   unverified: 'Payment requires verification',
   pending: 'Payment pending',
   paid: 'Payment received',
@@ -61,15 +62,28 @@ const titles = {
   partially_refunded: 'Partial refund recorded',
 };
 
+/** Only the server's answer makes someone registered. The gateway test never does. */
+function heading(payment: Payment | undefined, category: string, busy: boolean) {
+  if (!payment) return busy ? 'Checking your payment…' : 'Payment not checked';
+  if (category === LIVE_TEST) return payments[payment.status];
+  if (showsRegistered({ ...payment, category })) return 'You are registered';
+  if (payment.status === 'refunded') return 'You are no longer registered';
+  return 'Not registered yet';
+}
+
 export function RegistrationPayment({ registration, reset }: { registration: Registration; reset: () => void }) {
   const [payment, setPayment] = useState<Payment>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  /** Paid just now, on this screen. Not when an earlier registration is looked up. */
+  const [celebrate, setCelebrate] = useState(false);
   const [copyLabel, setCopyLabel] = useState('Copy reference ID');
   const receipt = payment?.receipt;
   const quote = payment?.quote;
   const authorized = payment?.attempt === 'authorized';
+  const registered = !!payment && showsRegistered({ ...payment, category: registration.category });
+  const test = registration.category === LIVE_TEST;
 
   async function copyReference() {
     try {
@@ -89,6 +103,8 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
     return () => { active = false; };
   }, [registration]);
 
+  useEffect(() => { if (registered) earnStamp('delegate'); }, [registered]);
+
   async function update(openCheckout: boolean) {
     setBusy(true);
     setError('');
@@ -98,8 +114,10 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
         ? await pay(registration, quote)
         : (await statusFor(registration)).payment;
       setPayment(next);
-      if (openCheckout && next.status === 'pending' && !next.attempt) {
-        setNotice('Checkout closed. You can resume with the reference ID above.');
+      if (showsRegistered({ ...next, category: registration.category }) && !registered) setCelebrate(true);
+      if (openCheckout && next.status === 'pending' && (!next.attempt || next.attempt === 'failed')) {
+        setNotice(test ? 'Checkout closed. You can resume with the reference above.'
+          : 'Payment was not completed. You are not registered yet. Pay to complete your registration.');
       }
     } catch (err) {
       setError(message(err));
@@ -110,25 +128,30 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
 
   return (
     <div className="reg-success-panel payment-panel" aria-busy={busy}>
-      {registration.category === LIVE_TEST && <p className="payment-test">Live ₹10 gateway test. This receipt does not grant conference admission.</p>}
+      {celebrate && <div className="unni-celebrate" aria-hidden="true">
+        <img className="plan-cheer" src="/images/mascot/mascot-wave.png" alt="" />
+        {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ left: (i + 1) * 7 + '%', animationDelay: (i * 7 % 11) / 10 + 's' }} />)}
+      </div>}
+      {test && <p className="payment-test">Live ₹10 gateway test. This receipt does not grant conference admission.</p>}
       {payment?.mode === 'test' && <p className="payment-test">Test mode · Simulated payments only</p>}
       <div className="reg-success-head" role="status">
-        {receipt || payment?.status === 'manually_paid' ? <CheckCircle2 size={24} /> : <Clock size={24} />}
+        {registered || (test && receipt) ? <CheckCircle2 size={24} /> : <Clock size={24} />}
         <div>
-          <h3>{payment ? titles[payment.status] : 'Registration saved'}</h3>
+          <h3>{heading(payment, registration.category, busy)}</h3>
+          {payment && !test && payment.status !== 'pending' && <p>{payments[payment.status]}</p>}
           <p>Reference ID <strong className="tabular payment-reference">{registration.referenceCode}</strong></p>
           <button type="button" className="copy-reference no-print" onClick={copyReference} aria-live="polite">
             {copyLabel}
           </button>
-          <p>Saved {new Date(registration.createdAt).toLocaleString('en-IN')}</p>
+          <p>Details saved {new Date(registration.createdAt).toLocaleString('en-IN')}</p>
           {payment?.status === 'pending' && (
-            <p>Keep this ID. Use it with your registered email to check payment or resume later.</p>
+            <p>{!test && !authorized && 'Pay to complete your registration. '}Keep this reference. Use it with your email under Check registration to come back later.</p>
           )}
         </div>
       </div>
       <DelegateSummary delegate={registration} />
-      {registration.emailing && <p>We will email your registration reference to {registration.email}.</p>}
-      {payment?.status === 'unverified' && <p>Contact the Secretariat to reconcile your earlier registration before paying.</p>}
+      {registration.emailing && payment?.status === 'pending' && !authorized && <p>If you do not pay now, we will email this reference to {registration.email} once.</p>}
+      {payment?.status === 'unverified' && !registered && <p>Contact the Secretariat about your earlier payment before you pay again.</p>}
       {payment?.status === 'manually_paid' && <p>Your earlier payment is confirmed. No further payment is needed.</p>}
       {receipt && (
         <>
@@ -147,15 +170,16 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
             <strong>{money(receipt.capturedMinor, receipt.currency)}</strong>. Processed refunds total{' '}
             <strong>{money(receipt.totalRefundedMinor, receipt.currency)}</strong>.</p>
         )}
-        {payment?.status === 'paid' && <p>Keep your reference private. You can retrieve this receipt using your registration email and reference ID.</p>}
+        {payment?.status === 'paid' && <p>Keep your reference private. You can open this receipt again with your email and reference under Check registration.</p>}
         </>
       )}
-      {authorized && <p role="status">The bank authorised this payment. Please wait for capture and refresh before trying again.</p>}
+      {authorized && !registered && <p role="status">The bank has approved this payment but it is not confirmed yet{test ? '' : ', so you are not registered yet'}. Please wait a few minutes and refresh. Do not pay again.</p>}
       {payment?.status === 'pending' && !authorized && quote && (
         <>
           <FeeSummary quote={quote} />
-          {payment.attempt === 'failed' && <p>The last payment failed. You can retry with this registration.</p>}
-          {quote.available && !payment.enabled && <p>Checkout is unavailable. Your registration is saved for later.</p>}
+          {payment.attempt === 'created' && <p role="status">A payment was started and has no result yet. If you approved it, wait a few minutes and refresh before you pay again.</p>}
+          {payment.attempt === 'failed' && <p>The last payment failed. You can try again with this reference.</p>}
+          {quote.available && !payment.enabled && <p>Online payment is unavailable right now. Your details are saved, so you can come back and pay.</p>}
         </>
       )}
       {notice && <p role="status">{notice}</p>}
@@ -170,7 +194,7 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
           <RefreshCw size={16} /> {busy ? 'Please wait…' : 'Refresh status'}
         </button>
         <button type="button" className="btn-outline" disabled={busy} onClick={() => window.print()}>
-          <Printer size={16} /> {receipt ? 'Print / Save receipt' : 'Save registration details'}
+          <Printer size={16} /> {receipt ? 'Print / Save receipt' : 'Print this page'}
         </button>
         <button type="button" className="btn-outline" disabled={busy} onClick={reset}>Back to registration</button>
       </div>

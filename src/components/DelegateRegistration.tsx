@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
-import { earnStamp } from './UnniGuide';
+import { ArrowRight, CheckCircle2, Clock, Printer } from 'lucide-react';
 import { readBase64 } from '../abstractClient';
 import { CERTIFICATE_RULE, certificateFormat } from '../config/certificate';
 import { ACCOMPANYING, categories, LIVE_TEST, meals, TRAINEE, type RegistrationSummary } from '../config/registration';
 import { EVENT_GATES } from '../config/event';
-import { EVENT_2027 } from '../data/conference';
+import { CONTACTS, EVENT_2027 } from '../data/conference';
 
 import { message, post, type Quote } from '../paymentClient';
 import { firstState, nextStep, registrationState, reviewedFee } from '../registrationState';
@@ -79,7 +78,7 @@ export function DelegateRegistration() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || (!lookup && next === 'wait')) return;
+    if (busy || (!lookup && (next === 'wait' || next === 'refused'))) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setError('');
@@ -116,7 +115,6 @@ export function DelegateRegistration() {
       setShowPayment(result.payments === true);
       setReceipt(result.registration);
       if (result.registration.category === LIVE_TEST) setOfferTest(false);
-      else earnStamp('delegate');
       requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }));
     } catch (err) {
       setError(category === LIVE_TEST && next === 'review' ? message(err)
@@ -133,14 +131,11 @@ export function DelegateRegistration() {
         <RegistrationPayment registration={receipt} reset={() => changeMode(!open)} />
       ) : receipt ? (
         <div className="reg-success-panel selection-content" role="status">
-          {!lookup && <div className="unni-celebrate" aria-hidden="true">
-            <img className="plan-cheer" src="/images/mascot/mascot-wave.png" alt="" />
-            {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ left: (i + 1) * 7 + '%', animationDelay: (i * 7 % 11) / 10 + 's' }} />)}
-          </div>}
+          {/* Online payment is switched off here, so this screen can show what is saved but cannot take a payment. */}
           <div className="reg-success-head">
-            <CheckCircle2 aria-hidden="true" />
+            {receipt.registered ? <CheckCircle2 aria-hidden="true" /> : <Clock aria-hidden="true" />}
             <div>
-              <h2>{receipt.category === LIVE_TEST ? 'Gateway test' : 'Registration received'}</h2>
+              <h2>{receipt.category === LIVE_TEST ? 'Gateway test' : receipt.registered ? 'You are registered' : 'Not registered yet'}</h2>
               <p>{EVENT_2027.title} · {EVENT_2027.mainDates}</p>
               <p>Save this private reference. Use it with your email to retrieve this record.</p>
             </div>
@@ -149,10 +144,9 @@ export function DelegateRegistration() {
             <div><small>Reference</small><strong>{receipt.referenceCode}</strong></div>
             <div><small>Delegate</small><strong>{receipt.name}</strong><span>{receipt.email}</span></div>
             <div><small>Category</small><strong>{receipt.category}</strong></div>
-            <div><small>Submitted</small><strong>{new Date(receipt.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long' })}</strong></div>
+            <div><small>Details saved</small><strong>{new Date(receipt.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long' })}</strong></div>
           </div>
-          {receipt.emailing && <p className="reg-lookup-lead">We will also email this reference to {receipt.email}. If it does not arrive, check your spam folder. Your registration is saved either way.</p>}
-          <p className="reg-lookup-lead">This acknowledges your submission. Payment and attendance confirmation are separate.</p>
+          {receipt.category !== LIVE_TEST && !receipt.registered && <p className="reg-lookup-lead">Your details are saved, but you are registered only after your payment is confirmed. Online payment is not available right now. Use Check registration later to pay.</p>}
           <div className="reg-success-actions no-print">
             <button className="btn-lime" onClick={() => window.print()}><Printer size={16} />Print or save</button>
             {open && <button className="btn-outline" onClick={() => changeMode(false)}>New registration</button>}
@@ -175,15 +169,17 @@ export function DelegateRegistration() {
             {review && <>
               <h2>Review your registration fee</h2>
               <FeeSummary quote={review} />
-              {!review.available && <p>You can save your registration and check back when online payment opens.</p>}
+              {!review.available && <p>You cannot register in this category on this site yet. Nothing has been saved. To register, contact the registration desk:{' '}
+                {CONTACTS.registration.phones.map(({ number }, i) => <span key={number}>{i > 0 && ' or '}<a className="terms-link" href={'tel:' + number.replaceAll(' ', '')}>{number}</a></span>)}
+                {' '}or <a className="terms-link" href={'mailto:' + CONTACTS.registration.email}>{CONTACTS.registration.email}</a>.</p>}
               <button type="button" className="btn-outline" disabled={busy} onClick={edited}>Edit details</button>
             </>}
             <div hidden={!!review}>
             <h2>{lookup ? 'Find your registration' : 'Delegate details'}</h2>
-            {!open && <p className="reg-lookup-lead">Already registered? Enter your email and reference to see your record.</p>}
+            {!open && <p className="reg-lookup-lead">Already registered, or started and not paid? Enter your email and reference to see your record.</p>}
             <div className="form-grid-2">
               <div className="form-field">
-                <label htmlFor="reg-email">{lookup ? 'Registered email' : 'Email address'}</label>
+                <label htmlFor="reg-email">{lookup ? 'Email you entered before' : 'Email address'}</label>
                 <input id="reg-email" name="email" type="email" autoComplete="email" maxLength={200} required disabled={busy} />
               </div>
               {lookup ? (
@@ -246,11 +242,12 @@ export function DelegateRegistration() {
                 : 'New registrations are not available right now. Your details stay here while you try again. You can still check an earlier registration.'}</p>
               <button type="button" className="btn-outline" disabled={busy} onClick={() => void load()}>Try again</button>
             </div>}
-            <button className="btn-lime reg-submit-btn" disabled={busy || (!lookup && next === 'wait')}>
+            {!lookup && next === 'register' && payments === 'enabled' && category !== LIVE_TEST && <p>You are registered once your payment is confirmed.</p>}
+            {(lookup || next !== 'refused') && <button className="btn-lime reg-submit-btn" disabled={busy || (!lookup && next === 'wait')}>
               {busy ? 'Please wait…' : lookup ? 'Find registration' : next === 'review' ? 'Review fee'
                 : category === LIVE_TEST ? 'Save test and continue to payment'
-                : review?.available ? 'Save and continue to payment' : 'Submit registration'} <ArrowRight size={17} />
-            </button>
+                : review ? 'Continue to payment' : 'Save details'} <ArrowRight size={17} />
+            </button>}
           </form>
         </div>
       )}

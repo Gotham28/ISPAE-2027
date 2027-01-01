@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { LIVE_TEST } from '../src/config/registration.js';
 import { database } from './payments.js';
+import { registeredSql } from './registered.js';
 import type { PaymentEntry } from '../src/data/exports.js';
 import { organiserConfigured, paymentMode, PaymentError } from './razorpay.js';
 
@@ -22,14 +23,14 @@ export async function paymentReport(authorization?: string) {
   const receiptStatus = emailEnabled ? `CASE
     WHEN r.category = $2 THEN NULL
     WHEN p.receipt_sent_at IS NOT NULL THEN 'accepted'
-    WHEN p.status IS DISTINCT FROM 'captured' OR r.payment_status <> 'paid' OR extra.capture THEN NULL
+    WHEN p.status IS DISTINCT FROM 'captured' OR NOT ${registeredSql('r')} OR extra.capture THEN NULL
     WHEN p.receipt_attempts >= 6 OR p.captured_at <= now() - interval '23 hours' THEN 'needs review'
     WHEN p.receipt_attempts > 0 THEN 'retry pending'
     ELSE 'queued' END` : 'NULL::text';
   // No name, email or other personal detail (AGENTS.md §5.6): the merchant dashboard has the person behind a payment ID.
   // The type lists every field that may be answered. Tests compare the exact list.
   const result = await database().query<PaymentEntry>(`
-    SELECT r.reference_code AS "reference", r.category, r.created_at AS "registeredAt",
+    SELECT r.reference_code AS "reference", r.category, r.created_at AS "registeredAt", ${registeredSql('r')} AS registered,
       CASE WHEN o.id IS NULL AND $1='live' AND r.payment_status='paid' AND r.manual_payment_confirmed_at IS NOT NULL
         THEN 'manually_paid'
         WHEN o.id IS NULL AND r.payment_status NOT IN ('pending','unverified')

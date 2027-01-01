@@ -3,11 +3,14 @@
 // Do not add a person, a contact, an institution or free text without a written purpose, field list, roles and retention.
 import { indianDate, isAccepted, presentBy, type CoordinatorRow } from './abstracts.js';
 
-/** One payment attempt, or a registration awaiting payment. Exactly what server/paymentReport.ts answers. */
+/** One payment attempt, or a person without one. Exactly what server/paymentReport.ts answers. */
 export interface PaymentEntry {
   reference: string;
   category: string;
+  /** When the details were saved. Says nothing about being registered. */
   registeredAt: string;
+  /** Paid, or added by the organisers (server/registered.ts). */
+  registered: boolean;
   status: string;
   orderId: string | null;
   paymentId: string | null;
@@ -29,7 +32,8 @@ type Column<Row> = readonly [header: string, value: (row: Row) => string | numbe
 export const paymentColumns: readonly Column<PaymentEntry>[] = [
   ['Reference', row => row.reference],
   ['Category', row => row.category],
-  ['Registered (UTC)', row => row.registeredAt],
+  ['Registered', row => row.registered ? 'Yes' : 'No'],
+  ['Details saved (UTC)', row => row.registeredAt],
   ['Status', row => row.status],
   ['Order', row => row.orderId],
   ['Payment', row => row.paymentId],

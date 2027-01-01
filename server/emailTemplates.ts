@@ -58,17 +58,17 @@ ${body}
 </html>`;
 }
 
-/** DRAFT wording, for the Organising Committee to approve or change. */
-export function registrationReceived(registration: RegistrationSummary, site: string, canReply: boolean): EmailMessage {
+/** To someone who entered their details and did not pay. DRAFT wording, for the Organising Committee to approve or change. */
+export function finishRegistration(registration: Pick<RegistrationSummary, 'referenceCode' | 'category'>, site: string, canReply: boolean): EmailMessage {
   const { referenceCode, category } = registration;
-  const title = 'We have received your registration';
-  const thanks = 'Thank you for registering for the 10th ISPAE Biennial Meeting 2027. We have your details.';
-  const separate = 'This is not a payment receipt. Payment and confirmation of attendance are separate.';
-  const keep = 'Keep your reference private. You need it, with this email address, to check your registration.';
-  const link = site + '/register';
-  const note = canReply
-    ? 'If you did not register, or a detail is wrong, reply to this email.'
-    : 'If you did not register, you can ignore this email.';
+  const title = 'Finish your registration';
+  const unpaid = 'You started to register for the 10th ISPAE Biennial Meeting 2027, but we have not received your payment. You are not registered yet.';
+  const how = 'To finish, open the registration page, choose Check registration, and enter this email address and your reference. Then pay online.';
+  const keep = 'Keep your reference private. The fee is the one in force on the day you pay.';
+  const link = site + '/register#registration-form';
+  const note = 'If you have just paid, you will get a separate email with your receipt. ' + (canReply
+    ? 'If you did not start this, or need help, reply to this email.'
+    : 'If you did not start this, you can ignore this email.');
   const rows = [
     ['Your reference', referenceCode],
     ['Category', category],
@@ -77,19 +77,22 @@ export function registrationReceived(registration: RegistrationSummary, site: st
   ];
   const table = rows.map(([label, value]) =>
     `<tr><td style="padding:9px 14px;border-bottom:1px solid #e6dcc3;"><span style="${MUTED}color:#7a1f1a;">${escape(label)}</span><br><strong style="${TEXT}word-break:break-word;">${escape(value)}</strong></td></tr>`).join('');
-  const body = `${paragraph(GREETING)}${paragraph(thanks)}
+  const body = `${paragraph(GREETING)}${paragraph(unpaid)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#fffaf0;border:1px solid #e6dcc3;border-left:4px solid #c49a43;">${table}</table>
-${paragraph(separate)}${paragraph(keep)}
-${button(link, 'Check your registration')}`;
+${paragraph(how)}${paragraph(keep)}
+${button(link, 'Finish your registration')}`;
   return {
-    subject: 'We have received your ISPAE 2027 registration',
-    html: layout(site, title, `Your reference is ${referenceCode}.`, body, note),
+    subject: 'Finish your ISPAE 2027 registration',
+    html: layout(site, title, 'You are not registered yet. Pay to complete your registration.', body, note),
     text: [
-      GREETING, thanks, rows.map(([label, value]) => `${label}: ${value}`).join('\n'), separate, keep,
-      `Check your registration: ${link}`, note,
+      GREETING, unpaid, rows.map(([label, value]) => `${label}: ${value}`).join('\n'), how, keep,
+      `Finish your registration: ${link}`, note,
     ].join('\n\n') + '\n',
   };
 }
+
+/** The name that scripts/email.ts still uses for its preview and test. */
+export { finishRegistration as registrationReceived };
 
 export type AbstractEmailKind = 'abstract_author' | 'abstract_reminder' | 'abstract_faculty' | 'abstract_coordinator' | 'account_invited' | 'account_enrolled';
 
@@ -104,7 +107,7 @@ export interface AbstractNews {
   /** The presenter's payment was made by the deadline. */
   paid?: boolean;
   paidLate?: boolean;
-  /** A presenter is confirmed, paid or not. */
+  /** An abstract names a presenter, whose registration may not be paid. */
   linked?: boolean;
   /** A later date for this presenter. Null or missing: the date for everyone. */
   presentBy?: Date | string | null;
@@ -117,10 +120,10 @@ function presenterLines({ paid, paidLate, linked, presentBy: later }: AbstractNe
   const date = indianDate(presentBy(extended));
   if (paidLate) return [`The presenter paid after the ${date} deadline. Please write to the conference secretariat for review.`];
   if (presenterDateOver(extended)) return [`The presenter had to be registered and paid by ${date}. That date has passed, so please write to the conference secretariat.`];
-  if (linked) return [`The presenter is registered, but the payment is not confirmed yet. It must be confirmed by ${date}.`, 'If someone else will present, change the presenter on the Abstracts page.'];
+  if (linked) return [`The presenter’s registration is not paid, so they are not registered yet. The payment must be confirmed by ${date}.`, 'If someone else will present, change the presenter on the Abstracts page.'];
   return [
     `To present it, the presenting author must be registered and paid by ${date}. The presenter can be you or a co-author.`,
-    'On the Abstracts page, check your submission status. Confirm your own registration or create a private link for your co-author to confirm theirs. The presenter can confirm before payment.',
+    'On the Abstracts page, check your submission status. Confirm your own registration or create a private link for your co-author to confirm theirs. This works once the presenter’s payment is confirmed.',
   ];
 }
 

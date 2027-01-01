@@ -6,8 +6,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { Client, Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundEmails, currentStaffRecipient, deliver, emailSettings, inBackground, runLimit, type EmailSettings } from './email';
-import { abstractEmail, registrationReceived, type AbstractNews } from './emailTemplates';
+import { backgroundEmails, currentStaffRecipient, deliver, FINISH_DAILY_LIMIT, emailSettings, inBackground, runLimit, type EmailSettings } from './email';
+import { abstractEmail, finishRegistration, type AbstractNews } from './emailTemplates';
 
 /** Work that the server does after it has answered. */
 const background = vi.hoisted(() => [] as Promise<unknown>[]);
@@ -26,24 +26,27 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('registration received email', () => {
-  it('gives the reference and says that it is not a receipt, in both versions', () => {
-    const message = registrationReceived(sample, 'https://site.test', true);
+describe('finish your registration email', () => {
+  it('gives the reference and says that the person is not registered yet, in both versions', () => {
+    const message = finishRegistration(sample, 'https://site.test', true);
+    expect(message.subject).toBe('Finish your ISPAE 2027 registration');
     for (const part of [message.html, message.text]) {
       expect(part).toContain('ISPAE27-ABC');
-      expect(part).toContain('This is not a payment receipt.');
+      expect(part).toContain('we have not received your payment. You are not registered yet.');
+      expect(part).not.toMatch(/you are registered|thank you for registering|received your registration/i);
       expect(part).toContain('https://site.test/register');
     }
   });
 
   it('never repeats the typed name, which could be a message to a stranger', () => {
-    const message = registrationReceived({ ...sample, name: 'your payment failed' }, 'https://site.test', true);
+    const typed = { ...sample, name: 'your payment failed' };
+    const message = finishRegistration(typed, 'https://site.test', true);
     expect(message.html + message.text + message.subject).not.toContain('your payment failed');
     expect(message.text).toContain('Dear delegate,');
   });
 
   it('escapes values', () => {
-    expect(registrationReceived({ ...sample, category: '<img src=x>' }, 'https://site.test', false).html).not.toContain('<img src=x>');
+    expect(finishRegistration({ ...sample, category: '<img src=x>' }, 'https://site.test', false).html).not.toContain('<img src=x>');
   });
 
   it('stays off until a key and a sender are set', () => {
@@ -97,7 +100,7 @@ describe('emails about the presenter', () => {
   it('ask only for the payment once a presenter is confirmed', () => {
     for (const news of [{ ...accepted, linked: true }, { ...reminder, linked: true }]) {
       for (const part of parts(news)) {
-        expect(part).toContain('The presenter is registered, but the payment is not confirmed yet. It must be confirmed by 15 September 2027.');
+        expect(part).toContain('registration is not paid, so they are not registered yet. The payment must be confirmed by 15 September 2027.');
         expect(part).not.toMatch(/confirm the presenter|still needs|must be registered/);
       }
     }
@@ -255,10 +258,17 @@ describe.skipIf(!adminUrl)('email queue', () => {
   });
 
   /** Register through the real handler, with sending off unless the settings are in the environment. */
-  const register = (email: string, address?: string) => post({
+  const start = (email: string, address?: string) => post({
     action: 'register', name: 'Asha Nair', email, contactNo: '9999999999', designation: 'Doctor',
     institution: 'Hospital', stateCity: 'Kochi', category: 'ISPAE Member', dietary: 'Veg',
   }, address);
+
+  /** The same, as if the 30 minutes to pay were over. */
+  async function register(email: string, address?: string) {
+    const answer = await start(email, address);
+    await pool.query("UPDATE ispae_2027.email_outbox SET next_attempt_at=now() WHERE status='queued' AND attempts=0").catch(() => {});
+    return answer;
+  }
 
   async function post(body: Record<string, string>, address = '192.0.2.1') {
     const { register: handler } = await import('./registerHandler');
@@ -282,18 +292,52 @@ describe.skipIf(!adminUrl)('email queue', () => {
   }
   const fast = { pauseMs: 0 };
 
-  it('emails a new registration once, straight away', async () => {
+  it('emails someone who has not paid once, in the first run after 30 minutes', async () => {
     sendingOn();
-    const first = await register('one@example.org');
-    expect(first).toMatchObject({ status: 201, registration: { emailing: true } });
-    await Promise.all(background);
-    expect(calls[0]).toMatchObject({ authorization: 'Bearer k', body: { from: 'a@b.test', reply_to: 'office@b.test' } });
+    const first = await start('one@example.org');
+    expect(first).toMatchObject({ status: 201, registration: { emailing: true, registered: false } });
     expect(first.registration.id).toBeUndefined();
-    expect((await register('one@example.org')).status).toBe(409);
+    await Promise.all(background);
+    const wait = (time: string) => pool.query('UPDATE ispae_2027.email_outbox SET next_attempt_at=next_attempt_at - $1::interval', [time]);
+    await wait('29 minutes');
+    expect([await deliver(pool, settings), calls.length]).toEqual([0, 0]);
+    await wait('1 minute');
+    expect(await deliver(pool, emailSettings()!)).toBe(1);
+    expect(calls[0]).toMatchObject({ authorization: 'Bearer k', body: { from: 'a@b.test', reply_to: 'office@b.test', to: ['one@example.org'] } });
+    expect(calls[0].body.html).toContain(first.registration.referenceCode);
+    for (let run = 0; run < 2; run++) expect(await deliver(pool, settings)).toBe(0);
+    expect((await start('one@example.org')).status).toBe(409);
+    await Promise.all(background);
+    await wait('2 days');
     expect(await deliver(pool, settings)).toBe(0);
     expect(calls).toHaveLength(1);
-    expect(calls[0].body.to).toEqual(['one@example.org']);
-    expect(calls[0].body.html).toContain(first.registration.referenceCode);
+  });
+
+  it('sends that email at once when the same email tries again, and says nothing of what is saved', async () => {
+    sendingOn();
+    const { registration } = await start('one@example.org');
+    const again = await start('ONE@example.org');
+    expect(again).toEqual({ status: 409, error: expect.stringContaining('started with this email but it is not paid, so you are not registered yet') });
+    expect(again.error).toContain('We will also email the reference to this address.');
+    for (const saved of [registration.referenceCode, registration.name, registration.category]) expect(JSON.stringify(again)).not.toContain(saved);
+    await Promise.all(background);
+    expect(calls.map(call => call.body.to)).toEqual([['one@example.org']]);
+    const third = await start('one@example.org');
+    expect(third.error).toContain('The reference is also in the email we sent to this address.');
+    await Promise.all(background);
+    expect(await deliver(pool, settings)).toBe(0);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('keeps places in the daily limit free for receipts', async () => {
+    await pool.query(`
+      WITH saved AS (INSERT INTO registrations (reference_code, name, email, contact_no, designation, institution, state_city, category, dietary)
+        SELECT 'ISPAE27-' || n, 'Sample', n || '@example.org', '9', 'Doctor', 'H', 'K', 'ISPAE Member', 'Veg' FROM generate_series(1, $1::int) n RETURNING id)
+      INSERT INTO ispae_2027.email_outbox (kind, registration_id) SELECT 'registration_received', id FROM saved`, [FINISH_DAILY_LIMIT + 5]);
+    expect(await deliver(pool, settings, fast)).toBe(FINISH_DAILY_LIMIT);
+    expect(await deliver(pool, settings, fast)).toBe(0);
+    await pool.query("UPDATE ispae_2027.email_outbox SET first_attempt_at=now() - interval '25 hours', sent_at=now() - interval '25 hours' WHERE status='sent'");
+    expect(await deliver(pool, settings, fast)).toBe(5);
   });
 
   it('keeps the email waiting while sending is not set up', async () => {
@@ -301,11 +345,12 @@ describe.skipIf(!adminUrl)('email queue', () => {
     expect(await deliver(pool, settings)).toBe(1);
   });
 
-  it('gives the reference without waiting for the provider, even when that fails', async () => {
+  it('answers a repeated try without waiting for the provider, even when that fails', async () => {
     sendingOn();
+    expect(await start('one@example.org')).toMatchObject({ status: 201, registration: { referenceCode: expect.any(String) } });
     let answer = () => {};
     vi.stubGlobal('fetch', () => new Promise((_, reject) => { answer = () => reject(new Error('down')); }));
-    expect(await register('one@example.org')).toMatchObject({ status: 201, registration: { referenceCode: expect.any(String) } });
+    expect((await start('one@example.org')).status).toBe(409);
     await vi.waitFor(async () => expect((await rows())[0].status).toBe('sending'));
     vi.stubGlobal('fetch', () => Promise.reject(new Error('down')));
     answer();

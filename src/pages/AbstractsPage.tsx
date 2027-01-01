@@ -321,7 +321,7 @@ function SubmissionForm({ available, revision, onSaved }: {
             <div className="form-field">
               <label htmlFor="reference">Registration reference (optional)</label>
               <input id="reference" name="reference" maxLength={64} autoComplete="off" spellCheck={false} placeholder="ISPAE27-…" aria-describedby="reference-note" />
-              <small id="reference-note">Leave this empty if you have not registered. If you enter a reference, your email above must be the one used for that registration.</small>
+              <small id="reference-note">Leave this empty if you have not registered and paid. If you enter a reference, your email above must be the one used for that registration.</small>
             </div>
           </>
         )}
@@ -447,7 +447,7 @@ export function PresenterConfirmationPage() {
           : confirmed ? <p role="status">Your registration is linked to the abstract. The submitting author can check its presenter status.</p>
             : !valid ? <p role="alert">Open the full confirmation link from the submitting author.</p>
               : <form onSubmit={confirm} aria-busy={busy}>
-                <p>Use this form if you are the author who will present. Enter your own registration details. The submitting author can see the presenter status.</p>
+                <p>Use this form if you are the author who will present and your registration is paid. Enter your own registration details. The submitting author can see the presenter status.</p>
                 <PresenterCredentials busy={busy} />
                 <button className="btn-lime" disabled={busy}>{busy ? 'Saving…' : 'Confirm my registration'}</button>
               </form>}
@@ -464,7 +464,6 @@ function Presenter({ entry, code, onChange }: { entry: Submission; code: string;
   const { busy, error, run } = useRequest();
   const date = dated(indianDate(presentBy(entry.present_by)));
   const over = presenterDateOver(entry.present_by);
-  const linked = entry.presenter_status !== 'Not registered';
   const link = issued?.version === entry.version ? issued.link : '';
 
   function confirm(event: FormEvent<HTMLFormElement>) {
@@ -507,8 +506,7 @@ function Presenter({ entry, code, onChange }: { entry: Submission; code: string;
         {entry.presenter_status === 'Paid' ? 'The presenter is registered and paid by the deadline.'
           : entry.presenter_status === 'Paid after deadline' ? `The presenter paid after the ${date} deadline. Please write to the secretariat for review.`
           : over ? `The presenter had to be registered and paid by ${date}. That date has passed, so please write to the secretariat.`
-            : linked ? `The presenter is registered, but the payment is not confirmed yet. It must be confirmed by ${date}.`
-              : `To present this abstract, the presenter must be registered and paid by ${date}. The presenter can be you or a co-author. Once they are registered, confirm them here. You can do this before the payment is confirmed.`}
+            : `To present this abstract, the presenter must be registered and paid by ${date}. The presenter can be you or a co-author. Once their payment is confirmed, confirm them here. Someone who has not paid is not registered yet.`}
       </p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
