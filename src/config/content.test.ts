@@ -5,6 +5,7 @@ import { Tba } from '../components/Tba';
 import { PetPage } from '../pages/PetPage';
 import { TermsPage } from '../pages/TermsPage';
 import { abstractCategories, abstractPortalOpen, authorError, indianDate, indianDay, presentBy, presenterDateOver, submissionSwitchOpen } from '../data/abstracts';
+import { delegateDashboardOpen } from '../data/updates';
 import * as conference from '../data/conference';
 import * as landing from '../data/landing';
 import { ABSTRACT_NOTIFY_BY_ISO, ABSTRACTS_PER_AUTHOR, EVENT_GATES, PRESENTER_DEADLINE_ISO, PRESENTER_REMINDER_DATES } from './event';
@@ -56,6 +57,11 @@ describe('gate driven public content', () => {
 
   it('keeps the abstract portal and new submissions closed until the opening step', () => {
     expect(EVENT_GATES).toMatchObject({ abstractPortalOpen: false, abstractSubmissionsOpen: false });
+  });
+
+  it('keeps the delegate page and its updates off until the opening step', () => {
+    expect(EVENT_GATES.delegateDashboardOpen).toBe(false);
+    expect(delegateDashboardOpen()).toBe(false);
   });
 
   it('allows a presenter and up to five co-authors', () => {

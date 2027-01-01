@@ -4,7 +4,7 @@ import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import QRCode from 'qrcode';
 import { EVENT_FACTS } from '../src/config/event.js';
 import { LIVE_TEST } from '../src/config/registration.js';
-import { emailQuotaUse, lockEmailQuota, PASS_DAILY_LIMIT, remainingDecisionReserve, send, SHARED_DAILY_LIMIT, transaction, type EmailSettings } from './email.js';
+import { lockEmailQuota, roomForPass, send, transaction, type EmailSettings } from './email.js';
 import { passEmail, registeredEmail } from './emailTemplates.js';
 import { checkoutEnabled, paymentMode } from './razorpay.js';
 import { registeredSql } from './registered.js';
@@ -128,8 +128,7 @@ const change = <Row extends QueryResultRow>(pool: Pool, sql: string, values: unk
 /** Take the next pass to email, so that no other request can take it at the same time. Within the shared daily limit. */
 const claimPass = (pool: Pool, from: Date) => transaction(pool, async client => {
   await lockEmailQuota(client);
-  const usage = await emailQuotaUse(client);
-  const used = usage.everything + await remainingDecisionReserve(client) + await waitingReceipts(client);
+  const room = await roomForPass(client, await waitingReceipts(client));
   await patient(client);
   const { rows } = await client.query<DuePass>(`
     WITH due AS (
@@ -147,7 +146,7 @@ const claimPass = (pool: Pool, from: Date) => transaction(pool, async client => 
     FROM due, public.registrations r WHERE p.registration_id=due.registration_id AND r.id=p.registration_id
     RETURNING r.id, p.code, r.email, r.category, p.email_requested_at IS NOT NULL AS asked, r.reference_code AS reference,
       r.manual_payment_confirmed_at IS NOT NULL AS added, p.email_attempts AS attempts, p.email_resends AS resends, due.maybe_sent AS "maybeSent"`,
-  [from, used < SHARED_DAILY_LIMIT && usage.passes < PASS_DAILY_LIMIT]);
+  [from, room]);
   return rows[0] as DuePass | undefined;
 });
 

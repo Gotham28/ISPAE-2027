@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { Client, Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundEmails, currentStaffRecipient, deliver, FINISH_DAILY_LIMIT, emailSettings, inBackground, runLimit, type EmailSettings } from './email';
-import { abstractEmail, finishRegistration, paymentReceipt, type AbstractNews } from './emailTemplates';
+import { abstractEmail, finishRegistration, passEmail, paymentReceipt, registeredEmail, signInLink, type AbstractNews } from './emailTemplates';
 
 /** Work that the server does after it has answered. */
 const background = vi.hoisted(() => [] as Promise<unknown>[]);
@@ -73,10 +73,14 @@ describe('payment receipt', () => {
 });
 
 describe('email headings', () => {
+  const pass = { qr: Buffer.from('qr'), category: 'C', dates: 'D' };
   const emails = {
     finish: finishRegistration(sample, 'https://site.test', true).html,
     receipt: paymentReceipt({ referenceCode: 'R', category: 'C', paymentId: 'P', currency: 'INR', amountMinor: 1, capturedAt: new Date(0) }, 'https://site.test').html,
     abstract: abstractEmail({ kind: 'abstract_author', number: 12, event: 'withdrawn', status: 'Withdrawn' }, 'https://site.test', 'https://site.test', true).html,
+    signIn: signInLink('https://site.test/my-conference#x', 'https://site.test', true).html,
+    pass: passEmail(pass, 'https://site.test', true).html,
+    registered: registeredEmail({ ...pass, referenceCode: 'R', added: true }, 'https://site.test', true).html,
   };
 
   it('use the font of the site and never a serif', () => {
@@ -89,8 +93,8 @@ describe('email headings', () => {
   });
 
   it('are pictures with the same words, at half their real size', () => {
-    const shown = Object.values(emails).flatMap(html => [...html.matchAll(/images\/email\/(heading-[a-z]+\.png)" alt="([^"]+)" width="(\d+)" height="(\d+)"/g)]);
-    expect(new Set(shown.map(([, , words]) => words))).toEqual(new Set(['Finish your registration', 'You are registered', '10th ISPAE Biennial Meeting 2027']));
+    const shown = Object.values(emails).flatMap(html => [...html.matchAll(/images\/email\/(heading-[a-z-]+\.png)" alt="([^"]+)" width="(\d+)" height="(\d+)"/g)]);
+    expect(new Set(shown.map(([, , words]) => words))).toEqual(new Set(['Finish your registration', 'You are registered', 'Your sign-in link', 'Your conference pass', '10th ISPAE Biennial Meeting 2027']));
     for (const [, file, , width, height] of shown) {
       const png = readFileSync(new URL(`../public/images/email/${file}`, import.meta.url));
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([Number(width) * 2, Number(height) * 2]);

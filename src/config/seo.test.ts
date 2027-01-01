@@ -20,7 +20,7 @@ describe('page table', () => {
   });
 
   it('keeps private and unknown addresses out of search', () => {
-    for (const path of ['/payments-admin', '/abstracts/presenter', '/made-up', '/constructor']) {
+    for (const path of ['/payments-admin', '/abstracts/presenter', '/my-conference', '/made-up', '/constructor']) {
       expect(headFor(path)).toMatchObject({ canonical: null, index: false });
     }
     expect(headFor('/contact')).toMatchObject({ canonical: 'https://ispae2027.com/contact', index: true });
@@ -58,7 +58,7 @@ describe('generated files', () => {
   });
 
   it('marks private and missing pages noindex, with no canonical', () => {
-    for (const path of ['/payments-admin', '/abstracts/presenter', '/404']) {
+    for (const path of ['/payments-admin', '/abstracts/presenter', '/my-conference', '/404']) {
       const html = pageHtml(template, path, '');
       expect(html).toContain('<meta name="robots" content="noindex"');
       expect(html).not.toContain('rel="canonical"');

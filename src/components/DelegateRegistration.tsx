@@ -5,6 +5,7 @@ import { CERTIFICATE_RULE, certificateFormat } from '../config/certificate';
 import { ACCOMPANYING, categories, LIVE_TEST, meals, TRAINEE, type RegistrationSummary } from '../config/registration';
 import { EVENT_GATES } from '../config/event';
 import { CONTACTS, EVENT_2027 } from '../data/conference';
+import { delegateDashboardOpen } from '../data/updates';
 
 import { message, post, type Quote } from '../paymentClient';
 import { firstState, nextStep, registrationState, reviewedFee } from '../registrationState';
@@ -176,6 +177,7 @@ export function DelegateRegistration() {
             </>}
             <div hidden={!!review}>
             <h2>{lookup ? 'Find your registration' : 'Delegate details'}</h2>
+            {lookup && delegateDashboardOpen() && <p className="reg-lookup-lead">To see your payment, abstract status and conference updates in one place, open <a href="/my-conference" style={{ textDecoration: 'underline' }}>My Conference</a>.</p>}
             {!open && <p className="reg-lookup-lead">Already registered, or started and not paid? Enter your email and reference to see your record.</p>}
             <div className="form-grid-2">
               <div className="form-field">

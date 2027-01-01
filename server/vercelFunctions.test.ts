@@ -45,7 +45,7 @@ afterAll(() => {
 
 describe('Vercel functions', () => {
   it('finds every function', () => {
-    expect(functions.sort()).toEqual(['api/abstracts.ts', 'api/cron/emails.ts', 'api/health/db.ts', 'api/payments/[action].ts', 'api/register.ts', 'api/voice.ts']);
+    expect(functions.sort()).toEqual(['api/abstracts.ts', 'api/cron/emails.ts', 'api/delegates.ts', 'api/health/db.ts', 'api/payments/[action].ts', 'api/register.ts', 'api/voice.ts']);
   });
 
   it.each(functions)('%s loads in plain Node', file => {

@@ -11,6 +11,11 @@ export interface EventGates {
   readonly abstractPortalOpen: boolean;
   /** New abstracts are accepted, while the portal is open. Needs scientific dates and rules. */
   readonly abstractSubmissionsOpen: boolean;
+  /**
+   * Delegates can sign in at /my-conference, and coordinators can post updates there. Off, the server refuses both.
+   * Needs database/delegates.sql, an approved privacy policy and approved wording.
+   */
+  readonly delegateDashboardOpen: boolean;
   /** Fee amounts, windows and offers are shown. */
   readonly tariffsPublished: boolean;
   /** Terms and conditions text is shown instead of a status line. */
@@ -28,6 +33,7 @@ export const EVENT_GATES: EventGates = {
   registrationOpen: true,
   abstractPortalOpen: false,
   abstractSubmissionsOpen: false,
+  delegateDashboardOpen: false,
   // Early bird fees only. The server also checks payment readiness and the order pause.
   tariffsPublished: true,
   termsPublished: true,

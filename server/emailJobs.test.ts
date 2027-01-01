@@ -143,6 +143,25 @@ describe.skipIf(!adminUrl)('regular email work', () => {
     expect(await statuses()).toEqual(['sent', 'sent', 'queued']);
   });
 
+  it('deletes old delegate links and ended sessions, and keeps the links that still count for the day', async () => {
+    await pool.query(readFileSync('database/delegates.sql', 'utf8'));
+    await pool.query(`
+      INSERT INTO ispae_2027.delegate_links (token_hash, email, registered, created_at, expires_at)
+      VALUES ('old', 'x', true, now() - interval '25 hours', now() - interval '24 hours'), ('counts', 'x', true, now() - interval '23 hours', now() - interval '22 hours');
+      INSERT INTO ispae_2027.delegate_sessions (token_hash, email, expires_at) VALUES ('ended', 'x', now()), ('live', 'x', now() + interval '1 day')`);
+    await runEmailJobs(pool, emailSettings()!);
+    const left = await pool.query('SELECT token_hash FROM ispae_2027.delegate_links UNION ALL SELECT token_hash FROM ispae_2027.delegate_sessions');
+    expect(left.rows.map(row => row.token_hash)).toEqual(['counts', 'live']);
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await pool.query(readFileSync('database/delegates-rollback.sql', 'utf8'));
+    const asked = vi.spyOn(pool, 'query');
+    expect(await runEmailJobs(pool, emailSettings()!)).toMatchObject({ ok: true });
+    expect(said).not.toHaveBeenCalled();
+    // Nothing for the database to put in its own error log, on any run before the tables exist.
+    expect((await Promise.allSettled(asked.mock.results.map(result => result.value))).filter(result => result.status === 'rejected')).toEqual([]);
+    asked.mockRestore();
+  });
+
   it('does nothing while email is not set up', async () => {
     vi.stubEnv('RESEND_API_KEY', '');
     await queue('one');

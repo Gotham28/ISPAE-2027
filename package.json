@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && vite-node --config vitest.config.ts scripts/prerender.ts && vite build --ssr server/index.ts --outDir dist-server",
-    "typecheck": "tsc -b --noEmit && tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --strict --skipLibCheck --jsx react-jsx src/vite-env.d.ts scripts/prerender.ts scripts/validate-content.ts scripts/email.ts api/cron/emails.ts api/health/db.ts api/register.ts server/abstractWorkflow.test.ts server/email.test.ts server/emailJobs.test.ts server/registered.test.ts server/vercelFunctions.test.ts server/paymentPolicy.test.ts server/pass.test.ts vitest.config.ts api/payments/[action].ts",
+    "typecheck": "tsc -b --noEmit && tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --strict --skipLibCheck --jsx react-jsx src/vite-env.d.ts scripts/prerender.ts scripts/validate-content.ts scripts/email.ts api/cron/emails.ts api/health/db.ts api/register.ts api/delegates.ts server/delegates.test.ts server/updates.test.ts server/abstractWorkflow.test.ts server/email.test.ts server/emailJobs.test.ts server/registered.test.ts server/vercelFunctions.test.ts server/paymentPolicy.test.ts server/pass.test.ts vitest.config.ts api/payments/[action].ts",
     "lint": "eslint src scripts server api eslint.config.js vite.config.ts vitest.config.ts",
     "test": "vitest run",
     "validate": "vite-node --config vitest.config.ts scripts/validate-content.ts",

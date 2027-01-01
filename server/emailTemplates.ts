@@ -32,6 +32,7 @@ const MEETING = 'font-weight:700;font-size:17px;line-height:1.6;color:#f0cd74;';
 const DRAWN: Record<string, { file: string; width: number; height: number; altSize: number }> = {
   'Finish your registration': { file: 'heading-finish.png', width: 300, height: 40, altSize: 22 },
   'You are registered': { file: 'heading-registered.png', width: 234, height: 40, altSize: 22 },
+  'Your sign-in link': { file: 'heading-sign-in.png', width: 208, height: 40, altSize: 22 },
   'Your conference pass': { file: 'heading-pass.png', width: 276, height: 40, altSize: 22 },
   '10th ISPAE Biennial Meeting 2027': { file: 'heading-meeting.png', width: 277, height: 28, altSize: 15 },
 };
@@ -332,5 +333,25 @@ export function abstractEmail(news: AbstractNews, site: string, origin: string, 
     subject: 'ISPAE 2027: ' + title,
     html: layout(site, title, lines[0], paragraphs.map(paragraph).join('') + '\n' + button(link, label), note),
     text: [...paragraphs, `${label}: ${link}`, note].join('\n\n') + '\n',
+  };
+}
+
+/** DRAFT wording, for the organisers to approve or change. Says nothing about the registration: anyone can ask for a link. */
+export function signInLink(link: string, site: string, canReply: boolean): EmailMessage {
+  const title = 'Your sign-in link';
+  const lines = [
+    GREETING,
+    'Use this link to open My Conference on the ISPAE 2027 website. There you can see your registration, payment and abstract status.',
+    'The link works once, for 15 minutes. On the page that opens, press Sign in.',
+    'Do not forward this email. Whoever uses the link sees your details.',
+  ];
+  const label = 'Open My Conference';
+  const note = canReply
+    ? 'If you did not ask for this link, you can ignore this email. Nobody can sign in without it. If it keeps happening, reply to tell us.'
+    : 'If you did not ask for this link, you can ignore this email. Nobody can sign in without it.';
+  return {
+    subject: 'ISPAE 2027: your sign-in link',
+    html: layout(site, title, 'It works once, for 15 minutes.', lines.map(paragraph).join('') + '\n' + button(link, label), note),
+    text: [...lines, `${label}: ${link}`, note].join('\n\n') + '\n',
   };
 }

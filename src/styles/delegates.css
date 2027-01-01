@@ -1,0 +1,60 @@
+/* My Conference (/my-conference) and the posts that coordinators write in their Updates tab. */
+
+.mine { padding-block: clamp(28px, 4vw, 56px) 72px; }
+.mine-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 26px; }
+.mine-head h1 { font-size: clamp(38px, 4.6vw, 64px); line-height: 1.05; color: var(--foreground); }
+.mine :is(h1, h2):focus { outline: none; }
+.mine-who { margin: -14px 0 22px; overflow-wrap: anywhere; }
+.mine h2 { margin-bottom: 12px; font: 600 clamp(24px, 2.2vw, 30px)/1.2 var(--font-display); color: var(--foreground); }
+.mine p { line-height: 1.55; }
+.mine a:not([class]) { color: var(--coral); text-decoration: underline; }
+.mine .mine-quiet { color: var(--muted); font-size: 15px; }
+.mine > .reg-form-card { max-width: 560px; display: grid; gap: 14px; justify-items: start; }
+.mine > .reg-form-card :is(h2, .form-field) { margin-bottom: 0; }
+.mine > .reg-form-card .form-field { width: 100%; }
+
+.mine-columns { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
+.mine-limited { max-width: 640px; }
+.mine-own { display: grid; gap: 20px; }
+.mine-card { display: grid; gap: 14px; justify-items: start; padding: clamp(18px, 2vw, 26px); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); overflow-wrap: anywhere; }
+.mine-card h2 { margin-bottom: 0; }
+.mine-card dl { display: grid; gap: 12px; width: 100%; margin: 0; }
+.mine-card dl + dl, .mine-abstract + .mine-abstract { padding-top: 16px; border-top: 1px solid var(--border); }
+.mine-card dt { font-size: 14px; color: var(--muted); }
+.mine-card dd { margin: 2px 0 0; color: var(--foreground); font-weight: 500; }
+.mine-abstract { display: grid; gap: 8px; width: 100%; }
+.mine-abstract h3 { font: 500 18px/1.4 var(--font-body); color: var(--foreground); }
+.mine-abstract .review-note { margin: 4px 0 0; }
+.mine-contact { font-style: normal; }
+.pill-badge:is(.mine-pending, .mine-unverified, .mine-refunded) { color: var(--coral); }
+
+/* ---------- One post, for delegates and in the coordinators' preview ---------- */
+.mine-updates { display: grid; gap: 18px; justify-items: start; }
+.mine-updates h2 { margin-bottom: 0; }
+.post { display: grid; gap: 12px; justify-items: start; width: 100%; padding: clamp(18px, 2vw, 28px); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); overflow-wrap: anywhere; }
+.post h3 { margin: 0; font: 600 clamp(21px, 1.8vw, 26px)/1.25 var(--font-display); color: var(--foreground); }
+.post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 15px; color: var(--muted); }
+.pill-badge.post-promotion { background: var(--lime-hero); color: var(--lime-ink); }
+.post-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; line-height: 1.6; }
+.post-text a { color: var(--coral); text-decoration: underline; }
+.post-picture-link { display: block; max-width: 100%; }
+.post-picture-link:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+/* Room is kept before a picture arrives, so that those further down wait until they are scrolled to. */
+.post-picture { display: block; max-width: 100%; max-height: 640px; min-height: 160px; border-radius: 10px; object-fit: contain; }
+.post-file { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ---------- The Updates tab ---------- */
+.post-form { display: grid; gap: 14px; margin-block: 18px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+.desk .post-form h3 { margin: 0; }
+.post-labels { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.post-labels legend { margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.post-labels label, .post-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+.post-labels input, .post-check input { width: 20px; height: 20px; margin: 0; }
+.post-preview { display: grid; gap: 12px; }
+.post-list { display: grid; gap: 26px; margin: 0 0 20px; padding: 0; list-style: none; }
+.post-list > li { display: grid; gap: 12px; min-width: 0; }
+.desk .post h3 { margin: 0; }
+
+@media (max-width: 900px) {
+  .mine-columns { grid-template-columns: minmax(0, 1fr); }
+}
