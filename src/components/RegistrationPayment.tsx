@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, CreditCard, Printer, RefreshCw } from 'lucide-reac
 import { TARIFFS } from '../data/landing';
 import { EVENT_GATES } from '../config/event';
 import { LIVE_TEST, showsRegistered } from '../config/registration';
+import { DelegatePass, type Pass } from './DelegatePass';
 import { earnStamp } from './UnniGuide';
 import { message, pay, statusFor, type Payment, type Quote, type Registration } from '../paymentClient';
 
@@ -72,7 +73,7 @@ function heading(payment: Payment | undefined, category: string, busy: boolean) 
 }
 
 export function RegistrationPayment({ registration, reset }: { registration: Registration; reset: () => void }) {
-  const [payment, setPayment] = useState<Payment>();
+  const [payment, setPayment] = useState<Payment & { pass?: Pass }>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -149,6 +150,7 @@ export function RegistrationPayment({ registration, reset }: { registration: Reg
           )}
         </div>
       </div>
+      {registered && payment.pass && <DelegatePass registration={registration} pass={payment.pass} />}
       <DelegateSummary delegate={registration} />
       {registration.emailing && payment?.status === 'pending' && !authorized && <p>If you do not pay now, we will email this reference to {registration.email} once.</p>}
       {payment?.status === 'unverified' && !registered && <p>Contact the Secretariat about your earlier payment before you pay again.</p>}

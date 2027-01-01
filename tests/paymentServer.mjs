@@ -25,7 +25,7 @@ test('hosted configuration and recovery from a signed webhook alone', async () =
   await db.connect();
   let server;
   try {
-    for (const file of ['db/schema.sql', 'db/payments.sql', 'db/payments.sql', 'database/emails.sql']) {
+    for (const file of ['db/schema.sql', 'db/payments.sql', 'db/payments.sql', 'database/emails.sql', 'database/passes.sql']) {
       const sql = await readFile(new URL('../' + file, import.meta.url), 'utf8');
       await db.query(sql);
     }
@@ -100,7 +100,7 @@ test('hosted configuration and recovery from a signed webhook alone', async () =
     await post('payments/webhook', { ...data, event: 'payment.authorized' }, headers, 401);
     await Promise.all([post('payments/webhook', data, headers), post('payments/webhook', data, headers)]);
     const { payment } = await post('payments/status', { ref: reg.referenceCode, email: sample.email });
-    assert.equal(payment.status, 'paid');
+    assert.deepEqual([payment.status, payment.pass], ['paid', undefined]); // No pass in test mode.
     assert.equal(payment.receipt.amountMinor, 1050000);
     await post('payments/report', {}, {}, 401);
     const report = await post('payments/report', {}, { Authorization: 'Bearer ' + env.PAYMENT_ADMIN_TOKEN });

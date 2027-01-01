@@ -12,6 +12,8 @@ Apply in this order, once per database, with the same database role as `DATABASE
 4. `abstract-workflow.sql`: coordinators, faculty, assignment, history, account log. Also the presenter’s registration of each abstract and the list of paid registrations. Stops without changes if it finds an old “Accepted” abstract, which does not say oral or e-poster. An old “Rejected” stays rejected.
 5. `abstract-emails.sql`: abstract emails and presenter reminders in the same queue
 
+`passes.sql` (QR passes) needs `db/payments.sql`, and `emails.sql` before any pass is emailed. It can be applied before or after 4 and 5.
+
 Files 4 and 5 have a first version from before open submission. On a database that has it, apply both again: they add what is new and keep every row.
 
 The files give up after five seconds if a table is in use. Nothing has changed then, so run the file again.
@@ -106,6 +108,60 @@ A hospital or conference network can count as one connection. The connection add
 
 Keep request bodies, cookies and invitation command output out of logs. Invitations and session identifiers are temporary credentials. Author tracking codes still grant access to their individual submissions.
 
+# QR passes
+
+Everyone who is registered (`server/registered.ts`: paid, or added by the organisers) has one pass, in live mode only. It is shown with the registration on the website. The QR holds `ISPAE27-PASS:` and a random code: no name, email, reference or link. The code is made once, at the payment or the first lookup, and never changes, so the website, the email and the printed ID carry the same QR.
+
+The code says which registration it is. It does not say that the person may enter: **whoever scans it must look up the payment status of that moment**, because a copy still exists after a refund. On the website the pass disappears after a full refund.
+
+Someone who was added by the organisers and never looked up their registration has no code yet. A list for the printer must first make the missing ones with `issuePass` in `server/pass.ts`.
+
+Set up: apply `passes.sql` with the same database role as `DATABASE_URL`, then release. Without the table nobody sees a pass, and payments, receipts and lookups go on.
+
+To go back: release the earlier version and leave the table, which that version ignores. `passes-rollback.sql` deletes every code, so passes already sent or printed stop matching for good. Use it only before the first real pass has gone out. After that, export `ispae_2027.delegate_passes` first and keep the export: restoring those rows into an empty table brings the same codes back.
+
+## By email
+
+`PASS_EMAILS_FROM` is the switch. Empty: no pass is emailed at all. Set to a date with time and time zone, such as `2027-01-10T09:00:00+05:30`: everyone whose first Razorpay payment came in from then on gets one email with the QR, straight after the payment. The two daily runs send what is left. A payment that was refunded in full does not count as the first.
+
+People the organisers added, and people who paid before that moment, get nothing by itself. For them there is one combined email: "You are registered", their current reference, how to check the registration, and the QR. It states no amount. To everyone who has had no pass email:
+
+```sh
+npm run email -- catch-up             # counts them by group, changes nothing
+npm run email -- catch-up confirm 17  # asks for those 17; the live server sends them
+```
+
+The number must be the one just shown, or nothing happens. Each person has one pass and one email state, so nobody gets both this email and the automatic one, and a second catch-up asks for nobody twice. It does not matter on which side of `PASS_EMAILS_FROM` someone paid. One gap is left: the notice of a payment from before that moment can arrive after the catch-up, so run `catch-up` again a day later. People whose reference cannot be looked up are counted apart and get nothing until it is replaced, because the email tells them to use it. The commands trust `payment_status`, so use them only on the live database. For named people only:
+
+```sh
+npm run --silent email -- pass person@example.org          # shows who would get it, changes nothing
+npm run --silent email -- pass confirm person@example.org  # asks for it, once
+npm run --silent email -- pass again person@example.org    # also after another pass email: these words, the same QR
+```
+
+Keep `--silent`: without it npm itself prints the addresses and references that were typed. Name people by email address or reference, several at once if needed. These commands use the database in `DATABASE_URL`, and their own output has registration numbers and counts only. A refund before the email goes out stops it. `npm run email -- status` counts the passes; `failed` and `check` mean the same as for other emails.
+
+Passes count towards the 80 emails a day, and at most 20 go out in a day (`PASS_DAILY_LIMIT`). The rest continue the next day. This leaves places for receipts: one that finds none within 23 hours is never sent, while a pass can wait. Receipts that already wait keep their places too. Raise the limits together with a larger Resend plan. In the daily runs passes go before the "finish" emails.
+
+To stop: empty `PASS_EMAILS_FROM` and redeploy.
+
+### Going live, in this order
+
+Each step needs its own yes from the developer. Stop at the first check that fails.
+
+Go back if a payment or a lookup fails because of passes, a wrong person gets a pass, or anyone gets two emails: first empty `PASS_EMAILS_FROM` and redeploy, then release the earlier version. Leave the table.
+
+| Step | Check |
+|---|---|
+| 0. The organisers approve the wording of the pass and its two emails, and the developer the design, from the previews | The approval is written down. The website shows the pass from step 2 on |
+| 1. Apply `passes.sql` to production: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/passes.sql`, after checking the host | It ends with `COMMIT`. `npm run email -- status` names the same host and prints empty pass tables instead of "No passes in this database yet". A lookup on the website still works |
+| 2. Release, with `PASS_EMAILS_FROM` empty | The deployment is Ready. The developer's own or another agreed registration shows a pass under Check registration, and its QR scans on a phone. `status` shows passes only as `waiting`, and no email went out |
+| 3. `npm run --silent email -- test all <test inbox>` | Six lines say `sent`. In a real mail app on a phone and a computer: pictures and QR show, the QR scans, the attachment opens, nothing is in spam. Print one pass and scan the paper |
+| 4. Set `PASS_EMAILS_FROM` to the present moment and redeploy | The deployment is Ready. After the next daily run `status` has no pass as `sent` or `sending`, unless someone paid since. The next person who pays gets one receipt and one pass |
+| 5. `npm run email -- catch-up` | The groups match what the developer expects (on 2027-01-01: 15 added by the organisers, 2 paid online). Then `catch-up confirm <number>` says as many were asked for. From now on they go out with the next payment or lookup by anyone, or the next daily run, so this step cannot be taken back for long |
+| 6. After the next daily run (or two days, above 20 people) | `status` shows them all as `sent`, none as `failed` or `check`, and `catch-up` counts nobody from step 5. `sent` means accepted by Resend. In the Resend dashboard, under Emails, compare the number delivered and bounced. For a bounce, correct the address with that person, then `pass again` |
+| 7. A day later, `npm run email -- catch-up` again | "paid online" counts 0, or only people who have just paid and whose own email still waits. Someone paid online before the switch whose payment was reported late also shows here. People the organisers added since count too. Confirm again only if everyone it counts should get the email |
+
 # Conference email
 
 Emails go out through Resend. Who is registered is decided in one place, `server/registered.ts`: paid, or added by the organisers. Someone who saves their details and does not pay gets one "Finish your registration" email. It is queued with the details, is due after 30 minutes and goes out with the next daily run, or at once if the same email tries to register again. Just before sending, the server asks Razorpay whether the person has paid; if that cannot be settled, or payments are paused, the email waits. Someone who could not pay at that moment, for example because the next fee is not set yet, gets no email. Once the payment is confirmed the waiting email is removed, and the receipt says that the person is registered. In the table its kind is still `registration_received`, because the first version of the table allows no other name. Two daily runs (`vercel.json`, `/api/cron/emails`) send whatever is still waiting. A standalone server (`npm start`) does the same work itself: when it starts, and five minutes after each run ends.
@@ -160,9 +216,11 @@ npm run email -- test you@example.org
 npm run email -- status
 npm run email -- retry 12
 npm run email -- retry failed
+npm run email -- catch-up
+npm run --silent email -- pass person@example.org
 ```
 
-`status` and `retry` use the database in `DATABASE_URL`, also when it comes from `.env`, and print its host first. Check that host. A registration made on a local preview that uses the live database is emailed by the next daily run.
+`status`, `retry`, `catch-up` and `pass` use the database in `DATABASE_URL`, also when it comes from `.env`, and print its host first. Check that host. A registration made on a local preview that uses the live database is emailed by the next daily run.
 
 `status` lists emails that need attention. `failed` was refused six times, at least 30 minutes apart, for example because of a wrong address or setting. With the two daily runs on Vercel that takes hours on a busy day and about three days on a quiet one; on a standalone server, which tries every few minutes, about three hours. `check` may or may not have arrived: look it up in Resend before using `retry`, which can send a second copy.
 

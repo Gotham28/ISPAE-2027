@@ -150,6 +150,8 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
     razorpay_signature: sign(key, unavailable.orderId + '|' + unavailablePayment.id),
   });
   assert.equal(verified.payment.status, 'partially_refunded');
+  // This database has no table for passes, all through this test: payments, lookups and receipts go on without it.
+  assert.deepEqual([verified.payment.registered, verified.payment.pass], [true, undefined]);
   assert.equal((await status(unavailable)).receipt.refundedMinor, 1000);
   assert.equal((await db.query('SELECT 1 FROM payment_access_sync WHERE registration_id=$1', [unavailable.id])).rowCount, 1);
   await apply('database/abstracts.sql');
@@ -373,7 +375,7 @@ test('synthetic live settlement, access recovery and scheduled receipts', async 
   await assert.rejects(submit({ lookup }), /No registration matches/);
 });
 
-// With the first version of the email table, as in production: database/abstract-emails.sql is not applied.
+// With the first version of the email table, as in production: database/abstract-emails.sql is not applied. With passes.
 test('a person is registered only once their payment is confirmed', async context => {
   const url = new URL(testDatabaseUrl.href);
   const admin = new Client({ connectionString: url.href });
@@ -392,7 +394,7 @@ test('a person is registered only once their payment is confirmed', async contex
     await admin.query(`DROP DATABASE ${dbName} WITH (FORCE)`);
     await admin.end();
   });
-  for (const path of ['db/schema.sql', 'db/payments.sql', 'database/emails.sql', 'database/abstracts.sql', 'database/reviewers.sql', 'database/abstract-workflow.sql']) {
+  for (const path of ['db/schema.sql', 'db/payments.sql', 'database/emails.sql', 'database/abstracts.sql', 'database/reviewers.sql', 'database/abstract-workflow.sql', 'database/passes.sql']) {
     await db.query(await readFile(new URL('../' + path, import.meta.url), 'utf8'));
   }
   const secret = randomUUID(), webhookKey = randomUUID(), reportKey = randomUUID(), cronKey = randomUUID();
@@ -401,7 +403,9 @@ test('a person is registered only once their payment is confirmed', async contex
     ISPAE_ORIGIN: 'https://conference.example.org', RAZORPAY_KEY_ID: 'rzp_live_synthetic', RAZORPAY_KEY_SECRET: secret,
     RAZORPAY_WEBHOOK_SECRET: webhookKey, PAYMENT_ADMIN_TOKEN: reportKey, CRON_SECRET: cronKey, PAYMENT_EMAILS_ENABLED: 'true',
     PAYMENT_RECEIPTS_FROM: 'demo@example.org', RESEND_API_KEY: 'synthetic', EMAIL_FROM: 'demo@example.org',
+    PASS_EMAILS_FROM: new Date(Date.now() - 60000).toISOString().replace(/\.\d+/, ''),
   });
+  const passMail = [];
   const payments = new Map();
   let mail = [];
   let down = false;
@@ -410,6 +414,10 @@ test('a person is registered only once their payment is confirmed', async contex
     const target = new URL(input);
     if (target.href === 'https://api.resend.com/emails') {
       const body = JSON.parse(options.body);
+      if (options.headers['Idempotency-Key'].startsWith('ispae-2027-pass-')) {
+        passMail.push([body.to[0], 'data:image/png;base64,' + body.attachments[0].content]);
+        return Response.json({ id: 'synthetic_pass' });
+      }
       mail.push([body.to[0], options.headers['Idempotency-Key'].startsWith('ispae-receipt/') ? 'receipt' : 'finish', body]);
       return Response.json({ id: 'synthetic_mail' });
     }
@@ -447,6 +455,7 @@ test('a person is registered only once their payment is confirmed', async contex
     }));
     const result = await response.json();
     assert.equal(response.status, 200, action + ' ' + JSON.stringify(result));
+    await backgroundEmails();
     return result;
   }
   const fee = { period: 'early', amountPaise: amount };
@@ -483,14 +492,21 @@ test('a person is registered only once their payment is confirmed', async contex
   const mails = email => mail.filter(([to]) => to === email).map(([, kind]) => kind);
   const waiting = async email => (await db.query(`
     SELECT o.status FROM ispae_2027.email_outbox o JOIN registrations r ON r.id=o.registration_id WHERE r.email=$1`, [email])).rows.map(row => row.status);
+  const passes = [];
+  const code = async ref => (await db.query(
+    'SELECT p.code FROM ispae_2027.delegate_passes p JOIN registrations r ON r.id=p.registration_id WHERE r.reference_code=$1', [ref])).rows[0]?.code;
   async function registered(person) {
     const report = (await api('report', {}, { Authorization: 'Bearer ' + reportKey })).rows.filter(row => row.reference === person.lookup.ref);
     assert.ok(report.length, 'The report has this person');
+    const { payment } = await api('status', person.lookup);
     const answers = [
       (await form({ action: 'lookup', ...person.lookup }, 200)).registration.registered,
-      (await api('status', person.lookup)).payment.registered, ...report.map(row => row.registered),
+      payment.registered, ...report.map(row => row.registered),
     ];
     assert.equal(new Set(answers).size, 1, 'The screens and the report agree');
+    assert.equal(Boolean(payment.pass), payment.registered, 'A pass for everyone who is registered, and for nobody else');
+    passes.push([person.lookup.ref, payment.pass?.qr]);
+    assert.ok(!JSON.stringify(report).includes(await code(person.lookup.ref) ?? 'none'), 'The report has no pass codes');
     return answers[0];
   }
   /** An accepted abstract, and whether this person may be its presenter. */
@@ -528,7 +544,10 @@ test('a person is registered only once their payment is confirmed', async contex
   const hooked = await start('hooked');
   assert.deepEqual(await waiting(hooked.email), ['queued']);
   assert.equal(await registered(hooked), false);
+  assert.equal(await code(hooked.lookup.ref), undefined);
   await captured(pay(hooked));
+  assert.match(await code(hooked.lookup.ref), /^[0-9A-F]{32}$/, 'The webhook alone makes the pass');
+  assert.deepEqual(passMail.map(([to]) => to), [hooked.email], 'And emails it at once');
   assert.deepEqual(await waiting(hooked.email), []);
   assert.equal(await registered(hooked), true);
   await deliverReceipt();
@@ -537,6 +556,7 @@ test('a person is registered only once their payment is confirmed', async contex
   const found = await start('found');
   pay(found);
   await daily();
+  assert.ok(await code(found.lookup.ref), 'The daily run alone makes the pass');
   assert.equal(await registered(found), true);
   assert.deepEqual(mails(found.email), ['receipt']);
   assert.deepEqual(await waiting(found.email), []);
@@ -691,5 +711,14 @@ test('a person is registered only once their payment is confirmed', async contex
   }
   assert.match((await form(details('earlier1@example.org'), 409)).error, /already registered/);
   assert.deepEqual(await earlier(), originals);
-  assert.ok(!/@|ISPAE27-|Synthetic|Earlier/.test(logged.join('\n')), 'Nothing personal in the logs');
+  // Everyone saw the same QR each time, and no two people the same one.
+  const seen = new Map();
+  for (const [ref, qr] of passes) if (qr) seen.set(ref, (seen.get(ref) ?? new Set()).add(qr));
+  assert.ok(seen.size > 15 && [...seen.values()].every(pictures => pictures.size === 1));
+  assert.equal(new Set([...seen.values()].map(([qr]) => qr)).size, seen.size);
+  // One pass email for everyone who paid online, with the QR of the website. None for the unpaid, those paid back before it
+  // went out, or those the organisers added: "both" counts only since they gave their own payment back.
+  assert.deepEqual(passMail.map(([to]) => to).sort(), [hooked, found, missed, partly, left, both].map(person => person.email).sort());
+  for (const [to, qr] of passMail) assert.ok([...seen].some(([ref, pictures]) => pictures.has(qr) && [hooked, found, missed, partly, left, both].some(person => person.email === to && person.lookup.ref === ref)));
+  assert.ok(!/@|ISPAE27-|Synthetic|Earlier|[0-9A-F]{32}/.test(logged.join('\n')), 'Nothing personal in the logs');
 });

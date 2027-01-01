@@ -593,7 +593,7 @@ describe.skipIf(!adminUrl)('email queue', () => {
     let text = '';
     const res = { statusCode: 0, setHeader() {}, end(body: string) { text = body; } };
     await cron({ headers: { authorization: 'Bearer right' } } as unknown as IncomingMessage, res as unknown as ServerResponse);
-    expect(JSON.parse(text)).toEqual({ ok: true, sent: 1, waiting: [] });
+    expect(JSON.parse(text)).toEqual({ ok: true, sent: 1, passes: 0, waiting: [] });
     expect((await pool.query('SELECT 1 FROM ispae_2027.form_use')).rowCount).toBe(0);
   });
 

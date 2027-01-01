@@ -293,13 +293,18 @@ async function claimUnfinished(pool: Pool, only: string | null, until: number): 
  * yesterday's emails still counted.
  */
 export const ABSTRACT_DAILY_LIMIT = 60;
-/** Abstract emails, payment receipts and "finish" emails share this limit. */
+/** Abstract emails, payment receipts, passes and "finish" emails share this limit. */
 export const SHARED_DAILY_LIMIT = 80;
 /**
  * "Finish your registration" emails in 24 hours. Anyone can start a registration and leave it, so these must not use up
  * the places of the receipts, which are the only email to someone who has paid. The rest wait for the next run.
  */
 export const FINISH_DAILY_LIMIT = 30;
+/**
+ * Passes a day, counted over 23 hours like the abstract emails. A receipt that finds no place within 23 hours is never sent, while a pass can wait for days, so
+ * passes must leave places for the receipts still to come. Raise it with a larger plan.
+ */
+export const PASS_DAILY_LIMIT = 20;
 /**
  * Places of both limits that only decisions, withdrawals and presenter reminders may use. Anyone can submit, so
  * receipts alone could fill a day. The notice of a new passkey may use them too: it is a warning.
@@ -320,17 +325,19 @@ export async function lockEmailQuota(client: PoolClient) {
   await client.query('SELECT pg_advisory_xact_lock(2027, 1)');
 }
 
-/** Include attempts whose provider reply is unknown. "Finish" emails that only wait take no place from a receipt. */
+/** Passes and receipts count too. Include attempts whose provider reply is unknown. "Finish" emails that only wait take no place from a receipt. */
 export async function emailQuotaUse(client: PoolClient) {
   const { rows: [usage] } = await client.query<{ abstracts: number; finish: number; everything: number }>(`
     SELECT count(*) FILTER (WHERE kind <> 'registration_received' AND used_at > now() - interval '23 hours')::int AS abstracts,
       count(*) FILTER (WHERE kind='registration_received' AND used_at > now() - interval '24 hours')::int AS finish,
       count(*) FILTER (WHERE used_at > now() - interval '24 hours')::int AS everything
     FROM (SELECT kind, greatest(first_attempt_at, sent_at) AS used_at FROM ispae_2027.email_outbox) all_emails`);
-  // Registration-only databases can run the email queue before installing payments.
-  const { rows: [table] } = await client.query<{ present: boolean }>(
-    "SELECT to_regclass('payment_transactions') IS NOT NULL AS present");
-  if (table.present) {
+  // Registration-only databases can run the email queue before installing payments, and payments before passes.
+  const { rows: [table] } = await client.query<{ payments: boolean; passes: boolean }>(
+    "SELECT to_regclass('payment_transactions') IS NOT NULL AS payments, to_regclass('ispae_2027.delegate_passes') IS NOT NULL AS passes");
+  const passes = table.passes ? await passesToday(client) : { day: 0, limit: 0 };
+  usage.everything += passes.day;
+  if (table.payments) {
     const { rows: [receipts] } = await client.query<{ count: number }>(`
       SELECT count(*)::int FROM payment_transactions p
       WHERE greatest((to_jsonb(p)->>'receipt_sent_at')::timestamptz,
@@ -338,7 +345,31 @@ export async function emailQuotaUse(client: PoolClient) {
         CASE WHEN (to_jsonb(p)->>'receipt_attempts')::int>0 THEN p.captured_at END) > now() - interval '24 hours'`);
     usage.everything += receipts.count;
   }
-  return usage;
+  return { ...usage, passes: passes.limit };
+}
+
+/**
+ * `day`: for the shared limit. `limit`: for their own, over 23 hours, because a daily run can start a little early.
+ * If they cannot be counted, a full day's passes: a fault with passes must not stop a receipt.
+ */
+async function passesToday(client: PoolClient) {
+  await client.query('SAVEPOINT pass_count');
+  let count = { day: PASS_DAILY_LIMIT, limit: PASS_DAILY_LIMIT };
+  try {
+    const { rows: [{ previous }] } = await client.query<{ previous: string }>("SELECT current_setting('lock_timeout') AS previous");
+    await client.query("SELECT set_config('lock_timeout', '500ms', true)");
+    const { rows: [passes] } = await client.query<{ day: number; limit: number }>(`
+      SELECT count(*)::int AS day, count(*) FILTER (WHERE used_at > now() - interval '23 hours')::int AS limit
+      FROM (SELECT greatest(email_first_attempt_at, email_sent_at) AS used_at FROM ispae_2027.delegate_passes) passes
+      WHERE used_at > now() - interval '24 hours'`);
+    await client.query("SELECT set_config('lock_timeout', $1, true)", [previous]);
+    count = passes;
+  } catch {
+    await client.query('ROLLBACK TO SAVEPOINT pass_count');
+    console.error('The pass emails of today could not be counted.');
+  }
+  await client.query('RELEASE SAVEPOINT pass_count');
+  return count;
 }
 
 /** What an abstract or account email is about. For queries on `email_outbox o`. */

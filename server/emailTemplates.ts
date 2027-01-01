@@ -6,6 +6,8 @@ export interface EmailMessage {
   subject: string;
   html: string;
   text: string;
+  /** In the provider's own field names. `content` is Base64. With a `content_id`, the HTML shows it as `cid:`. */
+  attachments?: { filename: string; content: string; content_type: string; content_id?: string }[];
 }
 
 const escape = (value: string) => value.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -30,6 +32,7 @@ const MEETING = 'font-weight:700;font-size:17px;line-height:1.6;color:#f0cd74;';
 const DRAWN: Record<string, { file: string; width: number; height: number; altSize: number }> = {
   'Finish your registration': { file: 'heading-finish.png', width: 300, height: 40, altSize: 22 },
   'You are registered': { file: 'heading-registered.png', width: 234, height: 40, altSize: 22 },
+  'Your conference pass': { file: 'heading-pass.png', width: 276, height: 40, altSize: 22 },
   '10th ISPAE Biennial Meeting 2027': { file: 'heading-meeting.png', width: 277, height: 28, altSize: 15 },
 };
 
@@ -165,6 +168,75 @@ ${button(link, 'View your receipt')}`, keep),
       keep,
       link,
     ].join('\n'),
+  };
+}
+
+const QR = `<p align="center" style="margin:0 0 18px;text-align:center;"><img src="cid:conference-pass" alt="Your QR. If you cannot see it, open the attached picture." width="240" height="240" style="display:inline-block;width:240px;height:240px;border:0;background:#ffffff;${TEXT}"></p>`;
+/** Once for the picture in the text and once as a file, because some email apps show no inline picture. */
+function qrFiles(qr: Buffer) {
+  const picture = { filename: 'ISPAE-2027-pass-QR.png', content: qr.toString('base64'), content_type: 'image/png' };
+  return [{ ...picture, content_id: 'conference-pass' }, picture];
+}
+
+/**
+ * To someone who is registered: their QR pass. Never the reference, which opens their private record, so that it is not
+ * beside the QR. The same pass always gives
+ * the same email: a retry must match the first try. DRAFT wording, for the Organising Committee to approve or change.
+ */
+export function passEmail(pass: { qr: Buffer; category: string; dates: string }, site: string, canReply: boolean): EmailMessage {
+  const title = 'Your conference pass';
+  const intro = 'This is your pass for the 10th ISPAE Biennial Meeting 2027. Show this QR at the conference, on your phone or on paper.';
+  const keep = 'The QR is also attached to this email as a picture. It is for you only, so do not forward it.';
+  const again = 'You can open your pass again on the registration page. Choose Check registration, and enter this email address and your registration reference.';
+  const link = site + '/register#registration-form';
+  const note = canReply ? 'If this email is not meant for you, reply to tell us.' : 'If this email is not meant for you, you can ignore it.';
+  const rows = [['Category', pass.category], ['Dates', pass.dates], ['Venue', EVENT_FACTS.venueFull]];
+  return {
+    subject: 'Your ISPAE 2027 conference pass',
+    html: layout(site, title, 'Show this QR at the conference.', `${paragraph(GREETING)}${paragraph(intro)}
+${QR}
+${details(rows)}
+${paragraph(keep)}${paragraph(again)}
+${button(link, 'Open the registration page')}`, note),
+    text: [
+      GREETING, intro, 'Your QR is the picture attached to this email. It is for you only, so do not forward it.',
+      rows.map(([label, value]) => `${label}: ${value}`).join('\n'), again, link, note,
+    ].join('\n\n') + '\n',
+    attachments: qrFiles(pass.qr),
+  };
+}
+
+/**
+ * Only when the organisers ask for it, to someone registered who has had no pass email: the confirmation, the reference and
+ * the QR in one. No amount, because people the organisers added have no online payment, and it is not a receipt. The
+ * reference is well away from the QR, and not in the subject or the picture. DRAFT wording, for the Organising Committee.
+ */
+export function registeredEmail(person: { qr: Buffer; category: string; dates: string; referenceCode: string; added: boolean }, site: string, canReply: boolean): EmailMessage {
+  const title = 'You are registered';
+  const intro = 'You are registered for the 10th ISPAE Biennial Meeting 2027.';
+  const keep = 'Keep your reference private. It opens your registration.' + (person.added ? ' If you were given another reference before, it no longer works. Use this one.' : '');
+  const how = 'To see your registration and your pass at any time, open the registration page, choose Check registration, and enter this email address and your reference.';
+  const link = site + '/register#registration-form';
+  const show = 'Show this QR at the conference, on your phone or on paper. Do not show your reference.';
+  const own = 'The QR is also attached to this email as a picture. It is for you only, so do not forward this email.';
+  const note = canReply ? 'If this email is not meant for you, or a detail is wrong, reply to tell us.' : 'If this email is not meant for you, you can ignore it.';
+  const rows = [['Registration reference', person.referenceCode], ['Category', person.category], ['Dates', person.dates], ['Venue', EVENT_FACTS.venueFull]];
+  return {
+    subject: 'You are registered for ISPAE 2027: your conference pass',
+    html: layout(site, title, 'Your registration details and your conference pass.', `${paragraph(GREETING)}${paragraph(intro)}
+${details(rows)}
+${paragraph(keep)}${paragraph(how)}
+${button(link, 'Check registration')}
+<h2 style="margin:10px 0 14px;padding-top:22px;border-top:1px solid #e6dcc3;${HEADING}${TITLE}">${heading(site, 'Your conference pass', TITLE)}</h2>
+${paragraph(show)}
+${QR}
+${paragraph(own)}`, note),
+    text: [
+      GREETING, intro, rows.map(([label, value]) => `${label}: ${value}`).join('\n'), keep, how, link,
+      'Your conference pass', 'Your QR is the picture attached to this email. Show it at the conference, on your phone or on paper. Do not show your reference.',
+      'The QR is for you only, so do not forward this email.', note,
+    ].join('\n\n') + '\n',
+    attachments: qrFiles(person.qr),
   };
 }
 
