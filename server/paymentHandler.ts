@@ -3,6 +3,8 @@ import { certificateFile } from './certificate.js';
 import { checkPayments } from './paymentCheck.js';
 import { feesOpen, liveTestEnabled, paymentPreview, validLiveTestCode } from './paymentPolicy.js';
 import { paymentReport } from './paymentReport.js';
+import { emailSettings, inBackground } from './email.js';
+import { deliverPasses } from './pass.js';
 import { database, paymentAction, webhook } from './payments.js';
 import { LIVE_TEST } from '../src/config/registration.js';
 import { checkoutEnabled, deploymentMatchesMode, PaymentError, paymentMode } from './razorpay.js';
@@ -43,6 +45,15 @@ export async function paymentState(): Promise<'disabled' | 'enabled' | 'unavaila
   return !hosted() || await checkPayments(true, false) ? 'enabled' : 'unavailable';
 }
 
+/** After the commit: the pass of whoever has just paid goes out once the answer has. What does not go waits for the daily runs. */
+function sendPasses() {
+  const settings = emailSettings();
+  if (!settings) return;
+  inBackground(deliverPasses(database(), settings, { forMs: 8000 }).catch(() => {
+    console.error('Payment saved, but a pass is still waiting to be emailed.');
+  }));
+}
+
 export async function handlePayment(request: Request): Promise<Response> {
   try {
     if (request.method !== 'POST') throw new PaymentError('Use POST.', 405);
@@ -78,6 +89,7 @@ export async function handlePayment(request: Request): Promise<Response> {
       // The signature covers the exact bytes, including spaces and line breaks.
       await webhook(await readBytes(request, 512 * 1024), headers.get('x-razorpay-signature'),
         headers.get('x-razorpay-event-id') ?? undefined);
+      sendPasses();
       return json({ ok: true });
     }
     if (headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
@@ -93,7 +105,9 @@ export async function handlePayment(request: Request): Promise<Response> {
       const quote = registrationQuote(category);
       return json({ ...quote, mode: paymentMode(), enabled }, quote.reason === 'unknown_category' ? 400 : 200);
     }
-    return json({ ok: true, ...await paymentAction(action, fields) });
+    const result = await paymentAction(action, fields);
+    sendPasses();
+    return json({ ok: true, ...result });
   } catch (error) {
     const failure = error instanceof PaymentError ? error : error instanceof SyntaxError
       ? new PaymentError('Invalid JSON.') : new PaymentError('Payment service temporarily unavailable.', 503);

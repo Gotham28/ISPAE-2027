@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { LIVE_TEST } from '../src/config/registration.js';
+import { issuePass, passFor } from './pass.js';
 import { isRegistered, registeredSql, unfinishedSql } from './registered.js';
 import { Pool, type PoolClient } from 'pg';
 import { feesOpen, paymentReference } from './paymentPolicy.js';
@@ -147,7 +148,10 @@ async function refreshSettlement(client: PoolClient, order: Order) {
       -- The organisers gave their own payment back, so from here on only the payments online count.
       manual_payment_confirmed_at=CASE WHEN r.payment_status <> 'refunded' THEN r.manual_payment_confirmed_at END
     FROM changed WHERE r.id=$1 RETURNING changed.changed, r.category, r.payment_status`, [order.registration_id, paymentMode()]);
-  if (result.rowCount && isRegistered(result.rows[0])) await removeFinishEmail(client, order.registration_id);
+  if (result.rowCount && isRegistered(result.rows[0])) {
+    await removeFinishEmail(client, order.registration_id);
+    await issuePass(client, order.registration_id);
+  }
   if (!result.rowCount || paymentMode() !== 'live' || result.rows[0].category === LIVE_TEST) return;
 
   const queued = await client.query(`
@@ -294,6 +298,7 @@ async function snapshot(client: PoolClient, registration: Registration) {
     status: manual ? 'manually_paid' : verified ? row.payment_status : pending ? 'pending' : 'unverified',
     attempt: row.attempt ?? undefined,
     quote: pending ? registrationQuote(registration.category) : undefined,
+    pass: row.registered ? await passFor(client, registration) : undefined,
     receipt: verified ? {
       id: row.razorpay_payment_id, method: row.method, paidAt: row.paid_at,
       amountMinor: Number(row.amount_minor), currency: row.currency, refundedMinor: Number(row.refunded_minor),

@@ -36,7 +36,7 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
     await cleanup.query(`DROP DATABASE ${databaseName} WITH (FORCE)`);
     await cleanup.end();
   });
-  for (const file of ['db/schema.sql', 'db/payments.sql', 'database/emails.sql']) {
+  for (const file of ['db/schema.sql', 'db/payments.sql', 'database/emails.sql', 'database/passes.sql']) {
     const sql = await readFile(new URL('../' + file, import.meta.url), 'utf8');
     await db.query(sql);
   }
@@ -257,6 +257,7 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   const paid = (await post('payments/status', credentials)).payment;
   assert.equal(paid.status, 'paid');
   assert.equal(paid.registered, true);
+  assert.equal(paid.pass, undefined, 'No pass in test mode');
   assert.match((await post('register', { ...delegate, requestId: randomUUID() }, 409)).error, /already registered/);
   assert.equal(paid.receipt.amountMinor, 950000);
   assert.equal((await post('payments/create-order', fields)).checkout, undefined);

@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
-import { deliver, emailSettings, queueReminders, type EmailSettings } from './email.js';
+import { deliver, emailSettings, queueReminders, runLimit, type EmailSettings } from './email.js';
+import { deliverPasses } from './pass.js';
 import { database } from './payments.js';
 
 // The regular email work, in one place: on Vercel the cron route runs it, on a standalone server the timer below.
@@ -22,15 +23,28 @@ async function addReminders(pool: Pool) {
   }
 }
 
-/** Add the reminders of the day, send every email that is waiting, and clear old counts. */
-export async function runEmailJobs(pool: Pool, settings: EmailSettings) {
-  await addReminders(pool);
+/** Passes that could not go out straight after the payment. Never stops the other emails. */
+async function sendPasses(pool: Pool, settings: EmailSettings) {
   try {
-    const sent = await deliver(pool, settings);
+    return await deliverPasses(pool, settings, { forMs: runLimit() * 0.4 });
+  } catch {
+    console.error('The passes could not be emailed.');
+    return 0;
+  }
+}
+
+/** Add the reminders of the day, send every pass and email that is waiting, and clear old counts. */
+export async function runEmailJobs(pool: Pool, settings: EmailSettings) {
+  const until = Date.now() + runLimit();
+  await addReminders(pool);
+  // Before the "finish" emails: these people have paid.
+  const passes = await sendPasses(pool, settings);
+  try {
+    const sent = await deliver(pool, settings, { forMs: until - Date.now() });
     const { rows: waiting } = await pool.query<{ status: string; count: number }>(`
       SELECT status, count(*)::int AS count FROM ispae_2027.email_outbox WHERE status NOT IN ('sent', 'dropped') GROUP BY status`);
     if (waiting.length) console.error('Emails not sent yet:', JSON.stringify(waiting));
-    return { ok: true, sent, waiting } as const;
+    return { ok: true, sent, passes, waiting } as const;
   } catch {
     console.error('The email queue could not be processed.');
     return { ok: false } as const;
