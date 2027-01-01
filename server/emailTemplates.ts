@@ -20,6 +20,31 @@ const paragraph = (value: string) => `<p style="margin:0 0 16px;${TEXT}">${escap
 const button = (link: string, label: string) =>
   `<p style="margin:4px 0 18px;"><a href="${escape(link)}" style="display:inline-block;background:#1e5b3f;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;line-height:1;padding:14px 22px;text-decoration:none;">${escape(label)}</a></p>`;
 
+/** The site's heading font. Most email apps drop it, so the fixed headings are pictures. Never a serif font. */
+const HEADING = 'font-family:Arima,Arial,Helvetica,sans-serif;';
+
+const TITLE = 'font-weight:700;font-size:26px;line-height:1.25;color:#1e5b3f;';
+const MEETING = 'font-weight:700;font-size:17px;line-height:1.6;color:#f0cd74;';
+
+/** Headings drawn in Arima at twice this size (public/images/email/heading-*.png). Redraw the picture when the words change. */
+const DRAWN: Record<string, { file: string; width: number; height: number; altSize: number }> = {
+  'Finish your registration': { file: 'heading-finish.png', width: 300, height: 40, altSize: 22 },
+  'You are registered': { file: 'heading-registered.png', width: 234, height: 40, altSize: 22 },
+  '10th ISPAE Biennial Meeting 2027': { file: 'heading-meeting.png', width: 277, height: 28, altSize: 15 },
+};
+
+/** A heading as a picture, or as text when its words vary. With pictures blocked, its words show instead, small enough for one line. */
+function heading(site: string, words: string, style: string) {
+  const drawn = DRAWN[words];
+  return drawn
+    ? `<img src="${escape(site)}/images/email/${drawn.file}" alt="${escape(words)}" width="${drawn.width}" height="${drawn.height}" style="display:inline-block;width:${drawn.width}px;max-width:100%;height:auto;border:0;vertical-align:top;${HEADING}${style}font-size:${drawn.altSize}px;">`
+    : escape(words);
+}
+
+/** The label and value rows of an email. */
+const details = (rows: string[][]) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#fffaf0;border:1px solid #e6dcc3;border-left:4px solid #c49a43;">${rows.map(([label, value]) =>
+  `<tr><td style="padding:9px 14px;border-bottom:1px solid #e6dcc3;"><span style="${MUTED}color:#7a1f1a;">${escape(label)}</span><br><strong style="${TEXT}word-break:break-word;">${escape(value)}</strong></td></tr>`).join('')}</table>`;
+
 /** The shared design. `body` is trusted HTML: escape every value that goes into it. */
 function layout(site: string, title: string, preview: string, body: string, note: string) {
   return `<!doctype html>
@@ -29,6 +54,10 @@ function layout(site: string, title: string, preview: string, body: string, note
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>${escape(title)}</title>
+<!--[if !mso]><!-->
+<style>@font-face{font-family:Arima;src:url('${escape(site)}/fonts/arima.woff2') format('woff2');font-weight:500 700;}</style>
+<!--<![endif]-->
+<!--[if mso]><style>h1,strong,img{font-family:Arial,sans-serif !important;}</style><![endif]-->
 </head>
 <body style="margin:0;padding:0;background:#fdf6e6;">
 <div style="display:none;max-height:0;overflow:hidden;">${escape(preview)}</div>
@@ -36,10 +65,10 @@ function layout(site: string, title: string, preview: string, body: string, note
 <tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
 <tr><td style="padding:0;background:#fdf0d0;border-bottom:4px solid #c49a43;">
-<img src="${escape(site)}/images/email/header.jpg" alt="ISPAE 2027, 10th Biennial Meeting, Keralam" width="600" style="display:block;width:100%;height:auto;border:0;font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:2;text-align:center;color:#7a1f1a;">
+<img src="${escape(site)}/images/email/header.jpg" alt="ISPAE 2027, 10th Biennial Meeting, Keralam" width="600" style="display:block;width:100%;height:auto;border:0;${HEADING}font-size:22px;line-height:2;text-align:center;color:#7a1f1a;">
 </td></tr>
 <tr><td style="padding:28px 28px 12px;">
-<h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:26px;line-height:1.25;color:#1e5b3f;">${escape(title)}</h1>
+<h1 style="margin:0 0 16px;${HEADING}${TITLE}">${heading(site, title, TITLE)}</h1>
 ${body}
 </td></tr>
 <tr><td style="padding:16px 28px 12px;border-top:1px solid #e6dcc3;">
@@ -49,7 +78,7 @@ ${body}
 <img src="${escape(site)}/images/email/footer.jpg" alt="" width="600" style="display:block;width:100%;height:auto;border:0;">
 </td></tr>
 <tr><td align="center" style="padding:18px 24px 20px;background:#1e5b3f;">
-<p style="margin:0;${MUTED}color:#fff3d6;"><strong style="font-family:Georgia,'Times New Roman',serif;font-size:17px;color:#f0cd74;">10th ISPAE Biennial Meeting 2027</strong><br>${escape(EVENT_FACTS.meetingDates)}, ${escape(EVENT_FACTS.venueShort)}<br>Hosted by ${escape(EVENT_FACTS.hosts)}</p>
+<p style="margin:0;${MUTED}color:#fff3d6;"><strong style="${HEADING}${MEETING}">${heading(site, '10th ISPAE Biennial Meeting 2027', MEETING)}</strong><br>${escape(EVENT_FACTS.meetingDates)}, ${escape(EVENT_FACTS.venueShort)}<br>Hosted by ${escape(EVENT_FACTS.hosts)}</p>
 </td></tr>
 </table>
 </td></tr>
@@ -75,10 +104,8 @@ export function finishRegistration(registration: Pick<RegistrationSummary, 'refe
     ['Dates', EVENT_FACTS.meetingDates],
     ['Venue', EVENT_FACTS.venueFull],
   ];
-  const table = rows.map(([label, value]) =>
-    `<tr><td style="padding:9px 14px;border-bottom:1px solid #e6dcc3;"><span style="${MUTED}color:#7a1f1a;">${escape(label)}</span><br><strong style="${TEXT}word-break:break-word;">${escape(value)}</strong></td></tr>`).join('');
   const body = `${paragraph(GREETING)}${paragraph(unpaid)}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#fffaf0;border:1px solid #e6dcc3;border-left:4px solid #c49a43;">${table}</table>
+${details(rows)}
 ${paragraph(how)}${paragraph(keep)}
 ${button(link, 'Finish your registration')}`;
   return {
@@ -88,6 +115,56 @@ ${button(link, 'Finish your registration')}`;
       GREETING, unpaid, rows.map(([label, value]) => `${label}: ${value}`).join('\n'), how, keep,
       `Finish your registration: ${link}`, note,
     ].join('\n\n') + '\n',
+  };
+}
+
+export interface ReceiptDetails {
+  referenceCode: string;
+  category: string;
+  paymentId: string;
+  currency: string;
+  amountMinor: number;
+  capturedAt: Date;
+}
+
+/** To someone whose payment is confirmed. The same payment always gives the same email: a retry must match the first try, so a release that changes the words or the shared design can have a waiting retry refused. DRAFT wording, for the Organising Committee to approve or change. */
+export function paymentReceipt(payment: ReceiptDetails, site: string): EmailMessage {
+  const amount = `${payment.currency} ${(payment.amountMinor / 100).toFixed(2)}`;
+  const recorded = `${new Date(payment.capturedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`;
+  const registered = 'You are registered for the 10th ISPAE Biennial Meeting 2027. Your payment is confirmed.';
+  const received = `KAPE received your registration payment of ${amount}.`;
+  const keep = 'Keep this reference private. To see or print your receipt, open the registration page, choose Check registration, and enter this email address and your reference.';
+  const link = site + '/register#registration-form';
+  const rows = [
+    ['Amount paid', amount],
+    ['Category', payment.category],
+    ['Payment recorded', recorded],
+    ['Registration reference', payment.referenceCode],
+    ['Payment ID', payment.paymentId],
+    ['Dates', EVENT_FACTS.meetingDates],
+    ['Venue', EVENT_FACTS.venueFull],
+  ];
+  return {
+    subject: 'You are registered for ISPAE 2027: payment receipt',
+    html: layout(site, 'You are registered', received, `${paragraph(GREETING)}${paragraph(registered)}${paragraph(received)}
+${details(rows)}
+${button(link, 'View your receipt')}`, keep),
+    text: [
+      'ISPAE 2027 · 15–17 October · Kovalam',
+      '',
+      registered,
+      '',
+      received,
+      `Category: ${payment.category}`,
+      `Payment recorded: ${recorded}`,
+      `Registration reference: ${payment.referenceCode}`,
+      `Payment ID: ${payment.paymentId}`,
+      `Dates: ${EVENT_FACTS.meetingDates}`,
+      `Venue: ${EVENT_FACTS.venueFull}`,
+      '',
+      keep,
+      link,
+    ].join('\n'),
   };
 }
 

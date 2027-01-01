@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { Client, Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundEmails, currentStaffRecipient, deliver, FINISH_DAILY_LIMIT, emailSettings, inBackground, runLimit, type EmailSettings } from './email';
-import { abstractEmail, finishRegistration, type AbstractNews } from './emailTemplates';
+import { abstractEmail, finishRegistration, paymentReceipt, type AbstractNews } from './emailTemplates';
 
 /** Work that the server does after it has answered. */
 const background = vi.hoisted(() => [] as Promise<unknown>[]);
@@ -52,6 +52,49 @@ describe('finish your registration email', () => {
   it('stays off until a key and a sender are set', () => {
     expect(emailSettings({ RESEND_API_KEY: 'k' })).toBeNull();
     expect(emailSettings({ RESEND_API_KEY: 'k', EMAIL_FROM: 'a@b.test' })).not.toBeNull();
+  });
+});
+
+describe('payment receipt', () => {
+  const payment = { referenceCode: 'ISPAE27-ABC', category: 'ISPAE Member', paymentId: 'pay_1', currency: 'INR', amountMinor: 950000, capturedAt: new Date('2027-01-01T09:30:00Z') };
+
+  it('gives the same facts in both versions, and the same email on a retry', () => {
+    const message = paymentReceipt(payment, 'https://site.test');
+    expect(message.subject).toBe('You are registered for ISPAE 2027: payment receipt');
+    for (const part of [message.html, message.text]) {
+      for (const fact of ['You are registered for the 10th ISPAE Biennial Meeting 2027. Your payment is confirmed.', 'KAPE received your registration payment of INR 9500.00.', 'ISPAE Member', '1/1/2027, 3:00:00 pm IST', 'ISPAE27-ABC', 'pay_1', '15–17 October 2027', 'Hotel Udayasamudra', 'Keep this reference private.', 'choose Check registration', 'https://site.test/register#registration-form']) expect(part).toContain(fact);
+    }
+    expect(paymentReceipt({ ...payment }, 'https://site.test')).toEqual(message);
+  });
+
+  it('escapes values', () => {
+    expect(paymentReceipt({ ...payment, category: '<img src=x>' }, 'https://site.test').html).not.toContain('<img src=x>');
+  });
+});
+
+describe('email headings', () => {
+  const emails = {
+    finish: finishRegistration(sample, 'https://site.test', true).html,
+    receipt: paymentReceipt({ referenceCode: 'R', category: 'C', paymentId: 'P', currency: 'INR', amountMinor: 1, capturedAt: new Date(0) }, 'https://site.test').html,
+    abstract: abstractEmail({ kind: 'abstract_author', number: 12, event: 'withdrawn', status: 'Withdrawn' }, 'https://site.test', 'https://site.test', true).html,
+  };
+
+  it('use the font of the site and never a serif', () => {
+    for (const html of Object.values(emails)) {
+      expect(html).not.toMatch(/georgia|times|[^-]serif/i);
+      expect(html).toContain("url('https://site.test/fonts/arima.woff2')");
+      for (const [, fonts] of html.matchAll(/font-family:([^;"]+)[;"]/g)) expect(fonts).toMatch(/^Arima$|, ?sans-serif( !important)?$/);
+    }
+    expect(emails.abstract).toMatch(/<h1[^>]*font-family:Arima[^>]*>Abstract #12 has been withdrawn<\/h1>/);
+  });
+
+  it('are pictures with the same words, at half their real size', () => {
+    const shown = Object.values(emails).flatMap(html => [...html.matchAll(/images\/email\/(heading-[a-z]+\.png)" alt="([^"]+)" width="(\d+)" height="(\d+)"/g)]);
+    expect(new Set(shown.map(([, , words]) => words))).toEqual(new Set(['Finish your registration', 'You are registered', '10th ISPAE Biennial Meeting 2027']));
+    for (const [, file, , width, height] of shown) {
+      const png = readFileSync(new URL(`../public/images/email/${file}`, import.meta.url));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([Number(width) * 2, Number(height) * 2]);
+    }
   });
 });
 

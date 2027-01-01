@@ -1,6 +1,7 @@
 import { LIVE_TEST } from '../src/config/registration.js';
 import { registeredSql } from './registered.js';
 import { emailQuotaUse, lockEmailQuota, remainingDecisionReserve, SHARED_DAILY_LIMIT } from './email.js';
+import { paymentReceipt } from './emailTemplates.js';
 import { checkPayments } from './paymentCheck.js';
 import { database, reconcileScheduledOrder, retryPaymentAccess, transaction } from './payments.js';
 import { checkoutEnabled, paymentMode, publicOrigin } from './razorpay.js';
@@ -77,22 +78,11 @@ export async function deliverReceipt() {
   });
   if (!row) return false;
 
-  const amount = (Number(row.amount_minor) / 100).toFixed(2);
-  // DRAFT wording, for the Organising Committee to approve or change. Only a registered person gets this (see the query).
-  const text = [
-    'ISPAE 2027 · 15–17 October · Kovalam',
-    '',
-    'You are registered for the 10th ISPAE Biennial Meeting 2027. Your payment is confirmed.',
-    '',
-    `KAPE received your registration payment of ${row.currency} ${amount}.`,
-    `Category: ${row.category}`,
-    `Payment recorded: ${new Date(row.captured_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`,
-    `Registration reference: ${row.reference_code}`,
-    `Payment ID: ${row.razorpay_payment_id}`,
-    '',
-    'Keep this reference private. Use it with this email address to check your registration and print your receipt.',
-    process.env.ISPAE_ORIGIN + '/register#registration-form',
-  ].join('\n');
+  // Only a registered person gets this (see the query).
+  const message = paymentReceipt({
+    referenceCode: row.reference_code, category: row.category, paymentId: row.razorpay_payment_id,
+    currency: row.currency, amountMinor: Number(row.amount_minor), capturedAt: row.captured_at,
+  }, process.env.ISPAE_ORIGIN!);
   let sent = false;
   try {
     const response = await fetch('https://api.resend.com/emails', {
@@ -102,7 +92,7 @@ export async function deliverReceipt() {
         'Content-Type': 'application/json',
         'Idempotency-Key': 'ispae-receipt/' + row.razorpay_payment_id,
       },
-      body: JSON.stringify({ from, to: [row.email], subject: 'You are registered for ISPAE 2027: payment receipt', text }),
+      body: JSON.stringify({ from, to: [row.email], ...message }),
     });
     const result = response.ok ? await response.json() : null;
     sent = !!result && typeof result === 'object' && 'id' in result &&

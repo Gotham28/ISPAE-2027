@@ -369,5 +369,6 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   assert.match(mail[0].body.subject, /^You are registered for ISPAE 2027/);
   assert.ok(mail[0].body.text.includes('You are registered for the 10th ISPAE Biennial Meeting 2027.'));
   assert.ok(mail[0].body.text.includes('INR 9500.00'));
+  for (const fact of ['INR 9500.00', delayed.referenceCode, 'pay_later', 'https://conference.example.org/register#registration-form']) assert.ok(mail[0].body.html.includes(fact), fact);
   assert.ok(mail[0].body.text.includes('https://conference.example.org/register#registration-form'));
 });
