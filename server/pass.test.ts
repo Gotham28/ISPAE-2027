@@ -39,6 +39,10 @@ describe('the QR of a pass', () => {
   });
 });
 
+/** So that nobody thinks the button is a step they still have to take. */
+const ALREADY = /You are already registered\. You don(?:'|&#39;|&#x27;|&apos;)t need to do anything else\./;
+const BUTTON = /<a href="https:\/\/site\.test\/register#registration-form"[^>]*>View my pass<\/a>/;
+
 describe('the pass email', () => {
   it('shows the QR, attaches it too, and has neither the code in words nor anything private', async () => {
     const qr = await qrPicture(CODE);
@@ -47,10 +51,13 @@ describe('the pass email', () => {
     expect(message.attachments?.map(file => [file.content_id, file.content_type, Buffer.from(file.content, 'base64').equals(qr)]))
       .toEqual([['conference-pass', 'image/png', true], [undefined, 'image/png', true]]);
     for (const part of [message.html, message.text]) {
-      for (const fact of ['Pediatricians and Physicians (1-day)', 'Sunday 17 October 2027 only', 'Hotel Udayasamudra, Kovalam', 'https://site.test/register#registration-form']) expect(part).toContain(fact);
+      for (const fact of ['Pediatricians and Physicians (1-day)', 'Sunday 17 October 2027 only', 'Hotel Udayasamudra, Kovalam', 'View my pass', 'https://site.test/register#registration-form']) expect(part).toContain(fact);
+      expect(part).toMatch(ALREADY);
       expect(part).not.toMatch(/ISPAE27-|0123456789ABCDEF|Georgia|Times/);
     }
     expect(message.html).toContain('heading-pass.png" alt="Your conference pass"');
+    expect(message.html).toMatch(BUTTON);
+    expect(message.text).toContain('View my pass: https://site.test/register#registration-form');
   });
 
   it.each([true, false])('of a catch-up says "You are registered" with the reference, away from the QR (added by the organisers: %s)', async added => {
@@ -58,10 +65,13 @@ describe('the pass email', () => {
     const referenceCode = 'ISPAE27-MADEUPREFERENCE';
     const message = registeredEmail({ qr, category: 'International Delegates', dates: passDates('International Delegates'), referenceCode, added }, 'https://site.test', true);
     for (const part of [message.html, message.text]) {
-      for (const fact of ['You are registered', referenceCode, 'International Delegates', '15–17 October 2027', 'Hotel Udayasamudra, Kovalam', 'choose Check registration', 'https://site.test/register#registration-form']) expect(part).toContain(fact);
+      for (const fact of ['You are registered', referenceCode, 'International Delegates', '15–17 October 2027', 'Hotel Udayasamudra, Kovalam', 'View my pass', 'https://site.test/register#registration-form']) expect(part).toContain(fact);
+      expect(part).toMatch(ALREADY);
       expect(part).not.toMatch(/receipt|amount|₹|INR|USD|fee|0123456789ABCDEF|Georgia|Times/i);
       expect(part.includes('it no longer works')).toBe(added);
     }
+    expect(message.html).toMatch(BUTTON);
+    expect(message.text).toContain('View my pass: https://site.test/register#registration-form');
     expect(message.html.indexOf(referenceCode)).toBeLessThan(message.html.indexOf('Your conference pass"'));
     expect(message.html.indexOf('Your conference pass"')).toBeLessThan(message.html.indexOf('cid:conference-pass'));
     expect(JSON.stringify([message.subject, message.attachments?.map(file => file.filename)])).not.toMatch(/ISPAE27-|MADEUP/);
