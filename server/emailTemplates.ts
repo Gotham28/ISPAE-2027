@@ -172,6 +172,9 @@ ${button(link, 'View your receipt')}`, keep),
   };
 }
 
+/** Beside the button of someone registered, so that it does not look like a step they still have to take. */
+const ALREADY = "You are already registered. You don't need to do anything else. ";
+
 const QR = `<p align="center" style="margin:0 0 18px;text-align:center;"><img src="cid:conference-pass" alt="Your QR. If you cannot see it, open the attached picture." width="240" height="240" style="display:inline-block;width:240px;height:240px;border:0;background:#ffffff;${TEXT}"></p>`;
 /** Once for the picture in the text and once as a file, because some email apps show no inline picture. */
 function qrFiles(qr: Buffer) {
@@ -188,7 +191,7 @@ export function passEmail(pass: { qr: Buffer; category: string; dates: string },
   const title = 'Your conference pass';
   const intro = 'This is your pass for the 10th ISPAE Biennial Meeting 2027. Show this QR at the conference, on your phone or on paper.';
   const keep = 'The QR is also attached to this email as a picture. It is for you only, so do not forward it.';
-  const again = 'You can open your pass again on the registration page. Choose Check registration, and enter this email address and your registration reference.';
+  const again = ALREADY + 'To see or print your pass again, press View my pass, and enter this email address and your registration reference.';
   const link = site + '/register#registration-form';
   const note = canReply ? 'If this email is not meant for you, reply to tell us.' : 'If this email is not meant for you, you can ignore it.';
   const rows = [['Category', pass.category], ['Dates', pass.dates], ['Venue', EVENT_FACTS.venueFull]];
@@ -198,10 +201,10 @@ export function passEmail(pass: { qr: Buffer; category: string; dates: string },
 ${QR}
 ${details(rows)}
 ${paragraph(keep)}${paragraph(again)}
-${button(link, 'Open the registration page')}`, note),
+${button(link, 'View my pass')}`, note),
     text: [
       GREETING, intro, 'Your QR is the picture attached to this email. It is for you only, so do not forward it.',
-      rows.map(([label, value]) => `${label}: ${value}`).join('\n'), again, link, note,
+      rows.map(([label, value]) => `${label}: ${value}`).join('\n'), again, `View my pass: ${link}`, note,
     ].join('\n\n') + '\n',
     attachments: qrFiles(pass.qr),
   };
@@ -216,7 +219,7 @@ export function registeredEmail(person: { qr: Buffer; category: string; dates: s
   const title = 'You are registered';
   const intro = 'You are registered for the 10th ISPAE Biennial Meeting 2027.';
   const keep = 'Keep your reference private. It opens your registration.' + (person.added ? ' If you were given another reference before, it no longer works. Use this one.' : '');
-  const how = 'To see your registration and your pass at any time, open the registration page, choose Check registration, and enter this email address and your reference.';
+  const how = ALREADY + 'To see or print your pass again, press View my pass, and enter this email address and your reference.';
   const link = site + '/register#registration-form';
   const show = 'Show this QR at the conference, on your phone or on paper. Do not show your reference.';
   const own = 'The QR is also attached to this email as a picture. It is for you only, so do not forward this email.';
@@ -227,13 +230,13 @@ export function registeredEmail(person: { qr: Buffer; category: string; dates: s
     html: layout(site, title, 'Your registration details and your conference pass.', `${paragraph(GREETING)}${paragraph(intro)}
 ${details(rows)}
 ${paragraph(keep)}${paragraph(how)}
-${button(link, 'Check registration')}
+${button(link, 'View my pass')}
 <h2 style="margin:10px 0 14px;padding-top:22px;border-top:1px solid #e6dcc3;${HEADING}${TITLE}">${heading(site, 'Your conference pass', TITLE)}</h2>
 ${paragraph(show)}
 ${QR}
 ${paragraph(own)}`, note),
     text: [
-      GREETING, intro, rows.map(([label, value]) => `${label}: ${value}`).join('\n'), keep, how, link,
+      GREETING, intro, rows.map(([label, value]) => `${label}: ${value}`).join('\n'), keep, how, `View my pass: ${link}`,
       'Your conference pass', 'Your QR is the picture attached to this email. Show it at the conference, on your phone or on paper. Do not show your reference.',
       'The QR is for you only, so do not forward this email.', note,
     ].join('\n\n') + '\n',

@@ -116,4 +116,15 @@ describe('the registration form', () => {
     expect(page).toContain('Find registration');
     expect(page).not.toMatch(/Try again|<button[^>]*reg-submit-btn[^>]*disabled/);
   });
+
+  it.each([['#registration-form', 'Find your registration'], ['', 'Delegate details'], ['#other', 'Delegate details']])(
+    'opens the check for the link in our emails, and a new registration for everyone else: "%s"', async (hash, title) => {
+      vi.stubGlobal('window', { location: { hash } });
+      try {
+        const page = await form(true);
+        expect(page).toContain(`<h2>${title}</h2>`);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
 });

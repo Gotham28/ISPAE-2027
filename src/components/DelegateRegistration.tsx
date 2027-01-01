@@ -25,6 +25,12 @@ async function certificateProblem(file: FormDataEntryValue) {
   return accepted ? '' : `Choose your certificate again as ${CERTIFICATE_RULE}.`;
 }
 
+/**
+ * The link in our emails (server/emailTemplates.ts) and on My Conference. Whoever follows it has registered or started to,
+ * so it opens the check, not an empty new registration.
+ */
+const fromOurLink = () => typeof window !== 'undefined' && window.location.hash === '#registration-form';
+
 /** While registration is closed, only the check of an existing registration is offered. */
 export function DelegateRegistration() {
   const [state, dispatch] = useReducer(registrationState, firstState);
@@ -44,7 +50,7 @@ export function DelegateRegistration() {
     if (attempt !== attempts.current) return;
     setOfferTest(answer?.liveTest === true);
     dispatch({ type: 'settings', attempt, answer });
-    if (answer?.preview === true) setChecking(false);
+    if (answer?.preview === true && !fromOurLink()) setChecking(false);
   }, []);
   useEffect(() => {
     const tries = attempts;
@@ -56,7 +62,7 @@ export function DelegateRegistration() {
     dispatch({ type: 'edit', request });
     return request;
   }
-  const [checking, setChecking] = useState(!open);
+  const [checking, setChecking] = useState(() => !open || fromOurLink());
   const lookup = checking || !open;
   const [category, setCategory] = useState('');
   const member = category === 'ISPAE Member';
@@ -66,6 +72,10 @@ export function DelegateRegistration() {
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState<RegistrationSummary>();
   const panel = useRef<HTMLElement>(null);
+  // The browser looks for the form before the page is built, so it stays at the top.
+  useEffect(() => {
+    if (fromOurLink()) panel.current?.scrollIntoView({ behavior: 'instant' });
+  }, []);
 
   function changeMode(check: boolean) {
     requestId.current = '';
