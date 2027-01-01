@@ -67,7 +67,7 @@ const stamps = [
   { id: 'poovar', title: 'Poovar', icon: Sailboat, hint: 'View the Poovar map' },
   { id: 'science', title: 'Science', icon: Microscope, hint: 'Explore the scientific programme' },
   { id: 'learning', title: 'Learning', icon: BookOpen, hint: 'Visit PET or Workshops' },
-  { id: 'delegate', title: 'Delegate', icon: GraduationCap, hint: 'Complete or retrieve a registration' },
+  { id: 'delegate', title: 'Delegate', icon: GraduationCap, hint: 'Complete your registration' },
 ] as const;
 type Stamp = typeof stamps[number]['id'];
 const storageKey = 'ispae-keralam-passport';

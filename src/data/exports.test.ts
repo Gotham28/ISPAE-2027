@@ -16,7 +16,7 @@ const people = {
 };
 
 const payment: PaymentEntry = {
-  reference: 'ISPAE27-AAAA', category: 'ISPAE Member', registeredAt: '2027-01-01T00:00:00.000Z', status: 'partially_refunded',
+  reference: 'ISPAE27-AAAA', category: 'ISPAE Member', registeredAt: '2027-01-01T00:00:00.000Z', registered: true, status: 'partially_refunded',
   orderId: 'order_1', paymentId: 'pay_1', capturedAt: '2027-01-02T00:00:00.000Z', currency: 'INR', method: 'upi',
   attempt: 'captured', errorCode: null, orderAmount: 950000, captured: 950000, refunded: 10050, refundState: 'processed',
   receiptStatus: 'accepted', extraCapture: true,
@@ -31,12 +31,13 @@ describe('files for staff', () => {
   it('payments: exactly the allowed columns, and no person even if a row carries one', () => {
     const cells = parse(toCsv(paymentColumns, [{ ...payment, ...people }]));
     expect(cells).toEqual([
-      ['Reference', 'Category', 'Registered (UTC)', 'Status', 'Order', 'Payment', 'Method', 'Attempt', 'Error', 'Capture recorded (UTC)',
+      ['Reference', 'Category', 'Registered', 'Details saved (UTC)', 'Status', 'Order', 'Payment', 'Method', 'Attempt', 'Error', 'Capture recorded (UTC)',
         'Currency', 'Order amount', 'Captured', 'Processed refunds', 'Refund states', 'Receipt email', 'Extra capture'],
-      ['ISPAE27-AAAA', 'ISPAE Member', '2027-01-01T00:00:00.000Z', 'partially_refunded', 'order_1', 'pay_1', 'upi', 'captured', '',
+      ['ISPAE27-AAAA', 'ISPAE Member', 'Yes', '2027-01-01T00:00:00.000Z', 'partially_refunded', 'order_1', 'pay_1', 'upi', 'captured', '',
         '2027-01-02T00:00:00.000Z', 'INR', '9500', '9500', '100.5', 'processed', 'accepted', 'Yes'],
     ]);
     expect(JSON.stringify(cells)).not.toMatch(/sentinel|77123/i);
+    expect(parse(toCsv(paymentColumns, [{ ...payment, registered: false, status: 'pending' }]))[1][2]).toBe('No');
   });
 
   it('abstracts: exactly the allowed columns, and no person or free text', () => {

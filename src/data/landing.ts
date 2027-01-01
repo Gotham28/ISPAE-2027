@@ -246,7 +246,7 @@ export const ABSTRACT_GUIDELINES = {
     'Abstracts must be written in English and submitted through this website. Abstracts sent by email or any other channel are not accepted.',
     `${ABSTRACT_OPENS_ISO ? `Submissions open on ${ABSTRACT_DATES.opens}` : 'Submissions have no opening restriction'} and ${ABSTRACT_DEADLINE_ISO ? `close on ${ABSTRACT_DATES.closes}` : 'have no deadline'}. Authors will be intimated of the decision via email by ${ABSTRACT_DATES.decisions}.`,
     'Anyone can submit. You do not need to register for the meeting first. Each author can submit up to two abstracts, counted by email address.',
-    `If an abstract is accepted, its presenter must be registered and paid by ${ABSTRACT_DATES.presenter}. The presenter can be you or a co-author. Confirm the presenter under Check status, with the reference and email of that registration.`,
+    `If an abstract is accepted, its presenter must be registered and paid by ${ABSTRACT_DATES.presenter}. The presenter can be you or a co-author. Once the payment is confirmed, confirm the presenter under Check status, with the reference and email of that registration.`,
     'After submitting, save your private tracking code. Use it to check decisions and reviewer feedback.',
   ],
   eligibility: [

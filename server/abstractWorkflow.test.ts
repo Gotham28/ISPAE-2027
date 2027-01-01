@@ -158,7 +158,10 @@ describe.skipIf(!url)('abstract workflow', () => {
       INSERT INTO registrations (reference_code, name, email, contact_no, designation, institution, state_city, category, dietary)
       VALUES ('ISPAE27-AAAAAAAAAAAAAAAAAAAAAAAA', 'Asha Nair', 'asha@example.org', '9', 'Doctor', 'Secret Hospital', 'Kochi', 'ISPAE Member', 'Veg'),
              ('ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', 'Binu Das', 'binu@example.org', '9', 'Doctor', 'Other Hospital', 'Kochi', 'ISPAE Member', 'Veg')`);
-    await pool.query("INSERT INTO ispae_2027.paid_registrations (registration_id, source, paid_at) SELECT id, 'test', '2027-08-01T00:00:00+05:30' FROM registrations");
+    // The payment columns of db/payments.sql. Here everyone starts unpaid, as when the form takes payments.
+    await pool.query(`ALTER TABLE registrations ADD COLUMN payment_status text NOT NULL DEFAULT 'pending',
+      ADD COLUMN paid_at timestamptz, ADD COLUMN manual_payment_confirmed_at timestamptz`);
+    for (const { email } of [asha, binu]) await pay({ email });
   });
 
   /** An enrolled person with a live session. The passkey exchange itself is covered by the browser run. */
@@ -181,10 +184,12 @@ describe.skipIf(!url)('abstract workflow', () => {
   const asha = { reference: 'ispae27-aaaaaaaaaaaaaaaaaaaaaaaa', email: 'ASHA@example.org' };
   const binu = { reference: 'ISPAE27-BBBBBBBBBBBBBBBBBBBBBBBB', email: 'binu@example.org' };
   const wrongPairs = [{ ...asha, reference: 'ISPAE27-000000000000000000000000' }, { ...asha, email: binu.email }, { ...asha, email: 'new@example.org' }];
-  const unpay = () => pool.query('DELETE FROM ispae_2027.paid_registrations');
+  const unpay = () => pool.query("UPDATE registrations SET payment_status='pending', manual_payment_confirmed_at=NULL; DELETE FROM ispae_2027.paid_registrations");
+  /** As the organisers add someone: paid, and on the payment list with the day of the payment. */
   const pay = (person: { email: string }, paidAt = '2027-08-01T00:00:00+05:30') => pool.query(`
-    INSERT INTO ispae_2027.paid_registrations (registration_id, source, paid_at)
-    SELECT id, 'test', $2 FROM registrations WHERE lower(email)=lower($1)`, [person.email, paidAt]);
+    WITH paid AS (UPDATE registrations SET payment_status='paid', manual_payment_confirmed_at=now() WHERE lower(email)=lower($1) RETURNING id)
+    INSERT INTO ispae_2027.paid_registrations (registration_id, source, paid_at) SELECT id, 'test', $2 FROM paid
+    ON CONFLICT (registration_id) DO UPDATE SET paid_at=excluded.paid_at`, [person.email, paidAt]);
   async function confirmWithLink(target: { code: string; version: number }, registration: object) {
     const invitation = await call('presenter-invite', target);
     if (invitation.status !== 200) return invitation;
@@ -233,7 +238,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       const { code } = await submit({ email: 'Nobody.Registered@example.org' });
       expect((await call('status', { code })).body).toMatchObject({ email: 'nobody.registered@example.org', presenter_status: 'Not registered' });
       const linked = await submit(asha);
-      expect((await call('status', { code: linked.code })).body).toMatchObject({ email: 'asha@example.org', presenter_status: 'Registered, unpaid' });
+      expect((await call('status', { code: linked.code })).body).toMatchObject({ email: 'asha@example.org', presenter_status: 'Not registered' });
       expect((await rows('SELECT registration_id FROM ispae_2027.abstract_history ORDER BY id')).map(row => Boolean(row.registration_id))).toEqual([false, true]);
       const errors = new Set<unknown>();
       for (const wrong of wrongPairs) {
@@ -581,15 +586,59 @@ describe.skipIf(!url)('abstract workflow', () => {
       };
       expect(await seen()).toBe('Not registered');
       await unpay();
-      expect((await confirmWithLink({ code, version }, binu)).status).toBe(200);
-      expect(await seen()).toBe('Registered, unpaid');
+      for (const refused of [await confirmWithLink({ code, version }, binu), await call('presenter', { code, version, ...asha })]) {
+        expect([refused.status, refused.body.error]).toEqual([403, expect.stringContaining('is not paid, so the presenter is not registered yet')]);
+      }
+      expect(await state(id)).toMatchObject({ version });
       await pay(asha);
-      expect(await seen()).toBe('Registered, unpaid');
+      expect((await confirmWithLink({ code, version }, binu)).status).toBe(403);
       await pay(binu);
+      expect((await confirmWithLink({ code, version }, binu)).status).toBe(200);
       expect(await seen()).toBe('Paid');
       await unpay(); // A returned payment.
-      expect(await seen()).toBe('Registered, unpaid');
+      expect(await seen()).toBe('Not registered');
       expect(await state(id)).toMatchObject({ status: 'Accepted (oral)', version: 4 });
+    });
+
+    it('follows the payment of the registration itself, whatever the payment list says', async () => {
+      const { c, a } = await people();
+      await unpay();
+      const { code, version } = await acceptedAbstract(c, a);
+      const set = (status: string, paidAt: string | null = null) => pool.query(
+        "UPDATE registrations SET payment_status=$1, paid_at=$2 WHERE email='asha@example.org'", [status, paidAt]);
+      for (const unpaid of ['unverified', 'pending', 'refunded']) {
+        await set(unpaid);
+        expect([unpaid, (await call('presenter', { code, version, ...asha })).status]).toEqual([unpaid, 403]);
+      }
+      await set('paid', '2027-08-01T00:00:00Z');
+      expect((await call('presenter', { code, version, ...asha })).body.presenter_status).toBe('Paid');
+      await set('partially_refunded', '2027-09-15T18:30:00Z');
+      expect((await status(code)).presenter_status).toBe('Paid after deadline');
+      await set('refunded');
+      expect((await status(code)).presenter_status).toBe('Not registered');
+      // An entry in the list alone registers nobody, also one that was not removed with the refund.
+      await pay(asha);
+      for (const unpaid of ['refunded', 'pending', 'unverified']) {
+        await set(unpaid);
+        expect((await status(code)).presenter_status).toBe('Not registered');
+        expect((await call('presenter', { code, version: version + 1, ...asha })).status).toBe(403);
+      }
+      // Added by the organisers.
+      await unpay();
+      await pool.query("UPDATE registrations SET payment_status='paid', paid_at=NULL, manual_payment_confirmed_at='2027-08-01T00:00:00Z' WHERE email='asha@example.org'");
+      expect((await status(code)).presenter_status).toBe('Paid');
+      // A second payment online, after the deadline, does not make the one to the organisers late.
+      await pool.query("UPDATE registrations SET paid_at='2027-09-20T00:00:00Z' WHERE email='asha@example.org'");
+      expect((await status(code)).presenter_status).toBe('Paid');
+      // Without their confirmation, an old entry in the list does not make a late payment look on time.
+      await pay(asha);
+      await pool.query("UPDATE registrations SET manual_payment_confirmed_at=NULL WHERE email='asha@example.org'");
+      expect((await status(code)).presenter_status).toBe('Paid after deadline');
+      // Registered, but only as the companion of a delegate.
+      await pool.query("UPDATE registrations SET category='Accompanying Person' WHERE email='asha@example.org'");
+      const guest = await call('presenter', { code, version: version + 1, ...asha });
+      expect([guest.status, guest.body.error]).toEqual([403, expect.stringContaining('accompanying person cannot present')]);
+      expect((await status(code)).presenter_status).toBe('Not registered');
     });
 
     it('classifies payments at the effective deadline and after it for author and coordinator', async () => {
@@ -612,7 +661,7 @@ describe.skipIf(!url)('abstract workflow', () => {
       await paidAt('2027-09-20T18:30:00.000Z');
       await seen('Paid after deadline');
       await unpay();
-      await seen('Registered, unpaid');
+      await seen('Not registered');
     });
 
     it('may present both abstracts with one registration', async () => {
@@ -1973,11 +2022,11 @@ describe.skipIf(!url)('abstract workflow', () => {
       });
     });
 
-    it('leaves room for registration emails, waiting or sent', async () => {
+    it('counts the "finish your registration" emails that went out, not those that wait', async () => {
       await submit();
       for (let i = 0; i < SHARED_DAILY_LIMIT; i++) await addRegistration('ISPAE27-N' + i);
-      await deliver(pool, settings, { ...fast, abstractsOnly: true });
-      expect(sent).toHaveLength(0);
+      expect(await deliver(pool, settings, { ...fast, abstractsOnly: true })).toBe(1);
+      await submit();
       await pool.query("UPDATE ispae_2027.email_outbox SET status='sent', sent_at=now() - interval '1 hour' WHERE kind='registration_received'");
       expect(await deliver(pool, settings, fast)).toBe(0);
       await pool.query("UPDATE ispae_2027.email_outbox SET sent_at=now() - interval '25 hours' WHERE status='sent'");
@@ -2126,13 +2175,13 @@ describe.skipIf(!url)('abstract workflow', () => {
       it('go once on each date to every accepted abstract without a paid presenter, and to no other', async () => {
         const { c, a } = await people();
         at('2027-09-01T00:00:00Z');
-        await unpay();
-        await pay(asha);
         const from = (name: string) => ({ email: name + '@example.org' });
         const nobody = await acceptedAbstract(c, a, from('nobody'));
         const unpaid = await acceptedAbstract(c, a, from('unpaid'));
         expect((await confirmWithLink(unpaid, binu)).status).toBe(200);
-        expect((await call('status', { code: unpaid.code })).body.presenter_status).toBe('Registered, unpaid');
+        await unpay(); // Paid back after the presenter was confirmed.
+        await pay(asha);
+        expect((await call('status', { code: unpaid.code })).body.presenter_status).toBe('Not registered');
         const paid = await acceptedAbstract(c, a, from('paid'));
         expect((await confirmWithLink(paid, asha)).status).toBe(200);
         expect((await call('status', { code: paid.code })).body.presenter_status).toBe('Paid');
@@ -2185,11 +2234,11 @@ describe.skipIf(!url)('abstract workflow', () => {
       it('are dropped if the abstract no longer needs one when their turn comes', async () => {
         const { c, a } = await people();
         at('2027-09-01T00:00:00Z');
-        await unpay();
         const made = [];
         for (let i = 0; i < 5; i++) made.push(await acceptedAbstract(c, a, { email: `author${i}@example.org` }));
         const [paying, leaving, rejected, still] = made;
         expect((await confirmWithLink(paying, binu)).status).toBe(200);
+        await unpay();
         await emptyQueue();
         at(first);
         expect(await queueReminders(pool)).toBe(5);

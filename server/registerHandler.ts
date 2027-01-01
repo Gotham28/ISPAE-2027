@@ -1,11 +1,14 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { database } from './payments.js';
+import type { PoolClient } from 'pg';
+import { canPayNow, database } from './payments.js';
+import { deliverReceipt } from './paymentJobs.js';
 import { handleNodePayment, paymentState } from './paymentHandler.js';
 import { registrationQuote } from './registrationQuote.js';
+import { registeredSql, unfinishedSql } from './registered.js';
 import { paymentPreview, paymentReference, registrationOpen, validLiveTestCode } from './paymentPolicy.js';
 import { checkoutEnabled } from './razorpay.js';
-import { deliver, emailSettings, inBackground, queueRegistrationEmail } from './email.js';
+import { deliver, emailSettings, inBackground, queueFinishNow, queueRegistrationEmail } from './email.js';
 import { CERTIFICATE_MISSING, CERTIFICATE_TEXT, CertificatesUnavailable, readCertificate, saveCertificate } from './certificate.js';
 import { CONTACTS } from '../src/data/conference.js';
 import { ACCOMPANYING, categories, LIVE_TEST, meals, TRAINEE, type RegistrationSummary } from '../src/config/registration.js';
@@ -52,7 +55,7 @@ function field(value: unknown, max = 160) {
   return text;
 }
 
-const summary = 'reference_code AS "referenceCode", name, email, category, created_at AS "createdAt"';
+const summary = `reference_code AS "referenceCode", name, email, category, created_at AS "createdAt", ${registeredSql('registrations')} AS registered`;
 
 /** Registrations allowed from one connection in an hour. Hospitals and mobile networks share addresses. */
 const HOURLY_LIMIT = 20;
@@ -89,6 +92,41 @@ async function tooMany(req: IncomingMessage) {
 
 class TooMany extends Error {}
 class FeeChanged extends Error {}
+/** Nothing is saved for a category that cannot be paid online: without a payment nobody can be registered here. */
+class CannotPayOnline extends Error {
+  constructor(reason: string) {
+    const { phones, email } = CONTACTS.registration;
+    const why = reason === 'currency_pending' ? 'Online payment in US dollars is not open yet, so this category cannot register here.'
+      : reason === 'fee_pending' ? 'The fee for this category has not been announced yet, so it cannot register here.'
+      : 'This category cannot be paid online right now, so it cannot register here.';
+    super(`${why} Nothing was saved. Please contact ${phones.map(({ number }) => number).join(' or ')} or ${email}.`);
+  }
+}
+
+/**
+ * What to tell someone whose email already has a record: never anything that is in it. Queues the "Finish your
+ * registration" email if it has not gone yet.
+ */
+async function alreadyStarted(client: PoolClient, email: string): Promise<{ refusal: string; emailId: string | null }> {
+  const { rows: [found] } = await client.query<{ id: string; registered: boolean; unfinished: boolean }>(`
+    SELECT id, ${registeredSql('r')} AS registered, ${unfinishedSql('r')} AS unfinished FROM registrations r
+    WHERE lower(email)=$1 ORDER BY 2 DESC, 3 DESC, id DESC LIMIT 1`, [email]);
+  const check = 'Select Check registration and enter your saved reference';
+  const help = `If you do not have the reference, call ${CONTACTS.registration.phones[0].number}.`;
+  if (found.registered) return { refusal: `This email is already registered. ${check}.`, emailId: null };
+  if (!found.unfinished) return { refusal: `This email was used before. ${check}. ${help}`, emailId: null };
+  const started = 'A registration was started with this email but it is not paid, so you are not registered yet.';
+  if (!await canPayNow(client, found.id)) {
+    return { refusal: `${started} It cannot be paid online right now. Please call ${CONTACTS.registration.phones[0].number}.`, emailId: null };
+  }
+  const mail = paymentPreview() ? null : await queueFinishNow(client, found.id);
+  const sent = mail?.status === 'sent' ? ' The reference is also in the email we sent to this address.'
+    : mail?.waiting && emailSettings() ? ' We will also email the reference to this address.' : '';
+  return {
+    refusal: `${started} ${check} to pay.${sent} ${help}`,
+    emailId: mail?.id ?? null,
+  };
+}
 
 /** Registrations allowed for one mailbox. Normalize only verified consumer Gmail aliases. */
 const MAILBOX_LIMIT = 5;
@@ -143,10 +181,11 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
   ];
 
   if (billing) {
-    // Priced again now. A category that cannot be paid online yet has no fee, so the delegate sends none.
+    // Priced again now.
     const quote = registrationQuote(category);
     if (liveTest && !quote.available) throw new InvalidRequest('The live test is closed.');
-    if (body.period !== (quote.available ? quote.period : undefined) || body.amountPaise !== (quote.available ? quote.amountPaise : undefined)) {
+    if (!quote.available) throw new CannotPayOnline(quote.reason);
+    if (body.period !== quote.period || body.amountPaise !== quote.amountPaise) {
       throw new FeeChanged('The fee has changed or was not reviewed. Please review the fee again. If you see this again, refresh this page.');
     }
   }
@@ -175,18 +214,20 @@ async function save(req: IncomingMessage, body: Record<string, unknown>, email: 
     if (!result.rowCount) {
       const existing = await client.query<RegistrationSummary>(
         'SELECT ' + summary + ' FROM registrations WHERE reference_code=$1 AND lower(email)=$2', [reference, email]);
+      const started = existing.rowCount ? null : await alreadyStarted(client, email);
       await client.query('COMMIT');
-      return existing.rowCount ? { registration: existing.rows[0], emailId: null } : null;
+      return started ?? { registration: existing.rows[0], emailing: false };
     }
     const { rows: [{ uses }] } = await client.query<{ uses: number }>(
       `SELECT count(*)::int AS uses FROM registrations WHERE ${mailbox('email')} = ${mailbox('$1::text')}`, [email]);
     if (uses > MAILBOX_LIMIT) throw new TooMany('Too many registrations with versions of this email address. Please use each delegate’s own address.');
     const { id, ...registration } = result.rows[0];
     if (certificate) await saveCertificate(client, id, certificate);
+    // An unfinished registration. Only a confirmed payment makes it a registration (server/registered.ts).
     if (billing) await client.query("UPDATE registrations SET payment_status='pending' WHERE id=$1", [id]);
-    const emailId = liveTest || paymentPreview() ? null : await queueRegistrationEmail(client, id);
+    const emailing = liveTest || paymentPreview() ? false : await queueRegistrationEmail(client, id);
     await client.query('COMMIT');
-    return { registration, emailId };
+    return { registration, emailing };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -200,9 +241,10 @@ async function sendNow(emailId: string) {
   const settings = emailSettings();
   if (!settings) return;
   try {
-    await deliver(database(), settings, { only: emailId });
+    // Nothing sent: Razorpay may just have said that this person has paid, and their receipt is due.
+    if (!await deliver(database(), settings, { only: emailId })) await deliverReceipt();
   } catch {
-    console.error('Registration saved, but its email is still waiting.');
+    console.error('An unfinished registration has an email that is still waiting.');
   }
 }
 
@@ -223,7 +265,7 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
       const rows = await database().query<RegistrationSummary>(
         `SELECT ${summary} FROM registrations WHERE reference_code=$1 AND LOWER(email)=$2 LIMIT 1`,
         [reference, email]);
-      if (!rows.rowCount || !paymentReference(reference)) return sendJson(res, 404, { error: 'Check your reference and registered email.' });
+      if (!rows.rowCount || !paymentReference(reference)) return sendJson(res, 404, { error: 'Check your reference and email.' });
       return sendJson(res, 200, { ok: true, payments: checkoutEnabled(), registration: rows.rows[0] });
     }
     if (body.action !== 'register') throw new InvalidRequest('Choose a valid registration action.');
@@ -233,22 +275,26 @@ export async function register(req: IncomingMessage, res: ServerResponse) {
       return sendJson(res, 503, { error: 'Registration payments are temporarily unavailable. Please try again later.' });
     }
     const saved = await save(req, body, email, payments === 'enabled');
-    if (!saved) return sendJson(res, 409, {
-      error: 'This email is already registered. Select Check registration and enter your saved reference.',
-    });
-    // The delegate gets the reference at once; the email goes out after the answer.
-    if (saved.emailId) inBackground(sendNow(saved.emailId));
-    sendJson(res, 201, { ok: true, payments: payments === 'enabled', registration: { ...saved.registration, emailing: Boolean(saved.emailId && emailSettings()) } });
+    if ('refusal' in saved) {
+      // The email goes out after the answer.
+      if (saved.emailId) inBackground(sendNow(saved.emailId));
+      return sendJson(res, 409, { error: saved.refusal });
+    }
+    // The delegate gets the reference at once. An email follows only if the payment does not.
+    sendJson(res, 201, { ok: true, payments: payments === 'enabled', registration: { ...saved.registration, emailing: saved.emailing && Boolean(emailSettings()) } });
   } catch (error) {
     if (error instanceof InvalidRequest || error instanceof SyntaxError) {
       return sendJson(res, 400, { error: error instanceof InvalidRequest ? error.message : 'Invalid request.' });
+    }
+    if (error instanceof CannotPayOnline) {
+      return sendJson(res, 409, { error: error.message });
     }
     if (error instanceof FeeChanged) {
       return sendJson(res, 409, { error: error.message, reviewFee: true });
     }
     if (error instanceof CertificatesUnavailable) {
       console.error('A trainee could not register: apply db/payments.sql, which adds registration_certificates.');
-      return sendJson(res, 503, { error: `Certificates cannot be saved right now, so nothing was registered or charged. Please try again later or call ${CONTACTS.registration.phones[0].number}.` });
+      return sendJson(res, 503, { error: `Certificates cannot be saved right now, so nothing was saved or charged. Please try again later or call ${CONTACTS.registration.phones[0].number}.` });
     }
     if (error instanceof TooMany) {
       return sendJson(res, 429, { error: error.message });

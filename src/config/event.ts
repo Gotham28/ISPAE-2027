@@ -5,7 +5,7 @@
 // the organisers have approved the matching content (AGENTS.md §5.2, §5.5).
 
 export interface EventGates {
-  /** Allow delegate registration requests. Fees and payment are separate from this form. */
+  /** People can start a registration. They are registered once the payment is confirmed (server/registered.ts). */
   readonly registrationOpen: boolean;
   /** The abstract portal works: status checks, revisions and staff review. Closed, the server refuses everything. */
   readonly abstractPortalOpen: boolean;

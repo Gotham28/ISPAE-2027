@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { LIVE_TEST } from '../src/config/registration.js';
+import { isRegistered, registeredSql, unfinishedSql } from './registered.js';
 import { Pool, type PoolClient } from 'pg';
 import { feesOpen, paymentReference } from './paymentPolicy.js';
 import { registrationQuote } from './registrationQuote.js';
@@ -97,12 +98,34 @@ async function recordPayment(client: PoolClient, order: Order, payment: GatewayP
   if (!saved.rowCount) throw new PaymentError('Payment is already linked to a different order.', 409);
 }
 
+/**
+ * Someone who is registered needs no "Finish your registration" email. One that was never tried is removed: the first
+ * version of the queue has no state for an email that is set aside. A fault here never stops a payment, and
+ * deliver() checks again before it sends.
+ */
+async function removeFinishEmail(client: PoolClient, registrationId: string) {
+  await client.query('SAVEPOINT finish_email');
+  try {
+    const { rows: [{ previous }] } = await client.query<{ previous: string }>(
+      "SELECT current_setting('lock_timeout') AS previous");
+    await client.query("SELECT set_config('lock_timeout', '500ms', true)");
+    await client.query(`
+      DELETE FROM ispae_2027.email_outbox WHERE kind='registration_received' AND registration_id=$1
+        AND status='queued' AND first_attempt_at IS NULL`, [registrationId]);
+    await client.query("SELECT set_config('lock_timeout', $1, true)", [previous]);
+  } catch {
+    await client.query('ROLLBACK TO SAVEPOINT finish_email');
+    console.error('Payment saved, but a waiting email could not be removed.');
+  }
+  await client.query('RELEASE SAVEPOINT finish_email');
+}
+
 async function refreshSettlement(client: PoolClient, order: Order) {
   await client.query(`
     UPDATE payment_orders SET status='paid', reconcile_after=now() + interval '10 hours'
     WHERE id=$1 AND status <> 'paid' AND EXISTS (
       SELECT 1 FROM payment_transactions WHERE order_id=$1 AND captured_at IS NOT NULL)`, [order.id]);
-  const result = await client.query<{ changed: boolean; category: string }>(`
+  const result = await client.query<{ changed: boolean; category: string; payment_status: string }>(`
     WITH totals AS (
       SELECT min(p.captured_at) FILTER (WHERE p.refunded_minor < p.amount_minor) AS first_capture,
         CASE WHEN bool_and(p.refunded_minor=p.amount_minor) THEN 'refunded'
@@ -111,12 +134,20 @@ async function refreshSettlement(client: PoolClient, order: Order) {
       FROM payment_orders o JOIN payment_transactions p ON p.order_id=o.id
       WHERE o.registration_id=$1 AND o.mode=$2 AND p.captured_at IS NOT NULL
       HAVING count(*) > 0
-    ), changed AS (
-      SELECT (r.payment_status IS DISTINCT FROM totals.status OR r.paid_at IS DISTINCT FROM totals.first_capture) AS changed, totals.*
+    ), wanted AS (
+      -- The organisers confirmed this person's own payment. A second payment online, or its refund, never undoes that.
+      SELECT r.id, totals.first_capture,
+        CASE WHEN r.manual_payment_confirmed_at IS NOT NULL AND r.payment_status='paid' THEN 'paid' ELSE totals.status END AS status
       FROM registrations r CROSS JOIN totals WHERE r.id=$1
+    ), changed AS (
+      SELECT (r.payment_status IS DISTINCT FROM wanted.status OR r.paid_at IS DISTINCT FROM wanted.first_capture) AS changed, wanted.*
+      FROM registrations r JOIN wanted ON wanted.id=r.id
     )
-    UPDATE registrations r SET paid_at=changed.first_capture, payment_status=changed.status
-    FROM changed WHERE r.id=$1 RETURNING changed.changed, r.category`, [order.registration_id, paymentMode()]);
+    UPDATE registrations r SET paid_at=changed.first_capture, payment_status=changed.status,
+      -- The organisers gave their own payment back, so from here on only the payments online count.
+      manual_payment_confirmed_at=CASE WHEN r.payment_status <> 'refunded' THEN r.manual_payment_confirmed_at END
+    FROM changed WHERE r.id=$1 RETURNING changed.changed, r.category, r.payment_status`, [order.registration_id, paymentMode()]);
+  if (result.rowCount && isRegistered(result.rows[0])) await removeFinishEmail(client, order.registration_id);
   if (!result.rowCount || paymentMode() !== 'live' || result.rows[0].category === LIVE_TEST) return;
 
   const queued = await client.query(`
@@ -137,7 +168,7 @@ async function syncAbstractAccess(client: PoolClient, registrationId: string) {
     await client.query("SELECT set_config('lock_timeout', '500ms', true)");
     await client.query(`
       INSERT INTO ispae_2027.paid_registrations (registration_id, paid_at, source)
-      SELECT id, paid_at, 'razorpay' FROM registrations WHERE id=$1 AND category <> $2 AND payment_status IN ('paid','partially_refunded')
+      SELECT id, coalesce(paid_at, manual_payment_confirmed_at), 'razorpay' FROM registrations WHERE id=$1 AND category <> $2 AND payment_status IN ('paid','partially_refunded')
       ON CONFLICT (registration_id) DO UPDATE SET paid_at=excluded.paid_at
         WHERE paid_registrations.source='razorpay' AND paid_registrations.paid_at IS DISTINCT FROM excluded.paid_at`, [registrationId, LIVE_TEST]);
     await client.query(`
@@ -175,6 +206,47 @@ async function reconcile(client: PoolClient, order: Order) {
       CASE status WHEN 'paid' THEN interval '10 hours' ELSE interval '1 minute' END WHERE id=$1`, [order.id]);
 }
 
+/** An order that Checkout can still use. Any other needs the Secretariat. */
+const usable = (order: Order, quote: { period: string; amountPaise: number; currency: string }, category: string) =>
+  order.status === 'open' && order.tariff_period === quote.period && Number(order.amount_minor) === quote.amountPaise &&
+  order.currency === quote.currency && order.category === category;
+
+/** A database from before db/payments.sql takes no payments, and has nothing to ask about. */
+async function hasOrders(client: PoolClient) {
+  const { rows: [table] } = await client.query<{ present: boolean }>("SELECT to_regclass('payment_orders') IS NOT NULL AS present");
+  return table.present;
+}
+
+/** Whether an unpaid person would find a Pay button that works, by the same rules as checkout(). */
+export async function canPayNow(client: PoolClient, registrationId: string) {
+  if (!await hasOrders(client)) return true;
+  const { rows: [{ category }] } = await client.query<{ category: string }>('SELECT category FROM registrations WHERE id=$1', [registrationId]);
+  const quote = registrationQuote(category);
+  const order = await activeOrder(client, registrationId);
+  return checkoutEnabled() && quote.available && (!order || usable(order, quote, category));
+}
+
+/**
+ * Before someone is told to pay. Asks Razorpay once more: a payment can be captured after the browser closed, and no
+ * webhook may have come. 'settled': paid, or paid and refunded. 'unpayable': no Pay button would work. 'unclear': the
+ * bank still has a payment. 'closed': nobody can pay or be asked about now. An outage throws.
+ */
+export async function checkUnfinished(client: PoolClient, registrationId: string): Promise<'unfinished' | 'settled' | 'unpayable' | 'unclear' | 'closed'> {
+  if (!await hasOrders(client)) return 'unfinished';
+  if (!checkoutEnabled() || !feesOpen()) return 'closed';
+  await client.query('SELECT 1 FROM registrations WHERE id=$1 FOR UPDATE', [registrationId]);
+  const order = await activeOrder(client, registrationId);
+  if (order?.status === 'open') await reconcile(client, order);
+  const { rows: [now] } = await client.query<{ unfinished: boolean; authorized: boolean }>(`
+    SELECT ${unfinishedSql('r')} AS unfinished, EXISTS (
+      SELECT 1 FROM payment_orders o JOIN payment_transactions p ON p.order_id=o.id
+      WHERE o.registration_id=r.id AND p.status='authorized') AS authorized
+    FROM registrations r WHERE r.id=$1`, [registrationId]);
+  if (!now.unfinished) return 'settled';
+  if (now.authorized) return 'unclear';
+  return await canPayNow(client, registrationId) ? 'unfinished' : 'unpayable';
+}
+
 export async function reconcileScheduledOrder(orderId: string) {
   await transaction(async client => {
     const result = await client.query<Order>(`
@@ -190,7 +262,7 @@ export async function reconcileScheduledOrder(orderId: string) {
 // Return only the local receipt for the configured environment.
 async function snapshot(client: PoolClient, registration: Registration) {
   const { rows } = await client.query(`
-    SELECT r.payment_status, r.manual_payment_confirmed_at, p.captured_at AS paid_at, p.razorpay_payment_id, p.method, p.status AS attempt,
+    SELECT r.payment_status, ${registeredSql('r')} AS registered, r.manual_payment_confirmed_at, p.captured_at AS paid_at, p.razorpay_payment_id, p.method, p.status AS attempt,
       p.amount_minor, p.currency, o.status AS order_status, p.refunded_minor,
       totals.captures, totals.captured_minor, totals.refunded_minor AS total_refunded_minor
     FROM registrations r
@@ -210,14 +282,16 @@ async function snapshot(client: PoolClient, registration: Registration) {
   const row = rows[0];
   // Manual confirmation is separate from a gateway capture. Never offer a
   // new quote or manufacture a Razorpay receipt for a reconciled delegate.
+  const sentBack = Number(row.captured_minor) > 0 && Number(row.total_refunded_minor) === Number(row.captured_minor);
   const manual = paymentMode() === 'live' && row.payment_status === 'paid'
-    && !!row.manual_payment_confirmed_at && !row.order_status;
+    && !!row.manual_payment_confirmed_at && (row.order_status !== 'paid' || sentBack);
   const verified = row.order_status === 'paid' && ['captured','refunded'].includes(row.attempt);
   const pending = row.payment_status === 'pending' && !row.manual_payment_confirmed_at;
   return {
     mode: paymentMode(),
+    registered: row.registered as boolean,
     enabled: !row.manual_payment_confirmed_at && checkoutEnabled() && feesOpen(),
-    status: verified ? row.payment_status : manual ? 'manually_paid' : pending ? 'pending' : 'unverified',
+    status: manual ? 'manually_paid' : verified ? row.payment_status : pending ? 'pending' : 'unverified',
     attempt: row.attempt ?? undefined,
     quote: pending ? registrationQuote(registration.category) : undefined,
     receipt: verified ? {
@@ -237,9 +311,7 @@ async function checkout(client: PoolClient, registration: Registration, order: O
   if (!quote?.available || fields.amountPaise !== quote.amountPaise || fields.period !== quote.period) {
     throw new PaymentError('The fee has changed. Refresh the registration and review the new amount.', 409);
   }
-  if (order && (order.status !== 'open' || order.tariff_period !== quote.period ||
-      Number(order.amount_minor) !== quote.amountPaise || order.currency !== quote.currency ||
-      order.category !== registration.category)) {
+  if (order && !usable(order, quote, registration.category)) {
     throw new PaymentError('Your earlier order needs review. Contact the Secretariat before paying.', 409);
   }
 

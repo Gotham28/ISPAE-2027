@@ -4,7 +4,8 @@ import { recordAccountEvent, RequestError, type Staff } from '../database/review
 import { queueAbstractEmails, requeueDecision, sendAbstractEmails, transaction } from './email.js';
 import { isCounted, lockMailbox, placesTaken } from './authorLimit.js';
 import { RANDOM_REFERENCE } from './registerHandler.js';
-import { presenterPaid, presenterPaidOnTime } from './presenterPayment.js';
+import { mayPresent, presenterPaid, presenterPaidOnTime } from './presenterPayment.js';
+import { ACCOMPANYING } from '../src/config/registration.js';
 import { ABSTRACTS_PER_AUTHOR } from '../src/config/event.js';
 import { indianDate, isAccepted, presentBy, presenterDateOver, statuses } from '../src/data/abstracts.js';
 import type {
@@ -14,9 +15,11 @@ import type {
 
 // ---------- What each person may read ----------
 
-/** Live, so a returned payment or an extension shows at once. */
-const presenterStatus = `CASE WHEN a.registration_id IS NULL THEN 'Not registered'
-  WHEN ${presenterPaidOnTime} THEN 'Paid' WHEN ${presenterPaid} THEN 'Paid after deadline' ELSE 'Registered, unpaid' END`;
+/**
+ * Live, so a returned payment or an extension shows at once. A linked registration that is not paid is not a
+ * registration yet.
+ */
+const presenterStatus = `CASE WHEN ${presenterPaidOnTime} THEN 'Paid' WHEN ${presenterPaid} THEN 'Paid after deadline' ELSE 'Not registered' END`;
 
 /** For the queries below, which call the abstract "a". */
 const authorColumns = `a.id, a.title, a.authors, a.institution, a.email, a.category, a.preferred_format, a.body, a.status, a.feedback,
@@ -92,14 +95,22 @@ export interface AbstractContent {
 
 /**
  * The registration with this reference and this registered email. One message for every wrong pair: it never says
- * which part is wrong. Whether the registration is paid does not matter here.
+ * which part is wrong. Anyone may submit, so there it does not matter whether the registration is paid. A presenter
+ * must be registered, and not as an accompanying person: the same rule as the status and the emails.
  */
-async function registrationOf(client: PoolClient, reference: string, email: string, ownEmail = email) {
-  const result = await client.query<{ id: string }>(
-    'SELECT id FROM public.registrations WHERE reference_code=$1 AND lower(email)=$2', [reference.toUpperCase(), email.toLowerCase()]);
+async function registrationOf(client: PoolClient, reference: string, email: string, { ownEmail = email, asPresenter = false } = {}) {
+  const result = await client.query<{ id: string; guest: boolean; allowed: boolean }>(`
+    SELECT reg.id, reg.category='${ACCOMPANYING}' AS guest, ${mayPresent('reg')} AS allowed
+    FROM public.registrations reg WHERE reg.reference_code=$1 AND lower(reg.email)=$2`, [reference.toUpperCase(), email.toLowerCase()]);
   // Imported registrations have numbered references that anyone could guess, so they need a new one first.
   if (!result.rowCount || !RANDOM_REFERENCE.test(reference.toUpperCase()) || ownEmail.toLowerCase() !== email.toLowerCase()) {
     throw new RequestError('No registration matches this reference and email. Use both exactly as in the registration. If the reference is not ISPAE27- followed by 24 letters and numbers, ask the secretariat for a new one.', 403);
+  }
+  if (asPresenter && result.rows[0].guest) {
+    throw new RequestError('An accompanying person cannot present an abstract. The presenter needs a delegate registration.', 403);
+  }
+  if (asPresenter && !result.rows[0].allowed) {
+    throw new RequestError('This registration is not paid, so the presenter is not registered yet. Pay under Check registration on the Registration page, then confirm here.', 403);
   }
   return result.rows[0].id;
 }
@@ -213,7 +224,7 @@ async function setPresenter(client: PoolClient, current: PresenterAbstract, regi
 export function confirmPresenter(pool: Pool, codeHash: string, version: number, reference: string, email: string) {
   return step(pool, async client => {
     const current = await presenterAbstract(client, codeHash);
-    const registration = await registrationOf(client, reference, email, current.email);
+    const registration = await registrationOf(client, reference, email, { ownEmail: current.email, asPresenter: true });
     if (current.registration_id !== registration && current.version !== version) {
       throw new RequestError('Check the latest status before confirming the presenter.', 409);
     }
@@ -238,7 +249,7 @@ export function invitePresenter(pool: Pool, codeHash: string, version: number) {
 export function confirmInvitedPresenter(pool: Pool, inviteHash: string, reference: string, email: string) {
   return step(pool, async client => {
     const current = await presenterAbstract(client, inviteHash, true);
-    await setPresenter(client, current, await registrationOf(client, reference, email));
+    await setPresenter(client, current, await registrationOf(client, reference, email, { asPresenter: true }));
     return { confirmed: true };
   });
 }

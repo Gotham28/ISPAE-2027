@@ -40,10 +40,12 @@ export function registrationState(state: RegistrationState, step: RegistrationSt
 }
 
 /** Looking up an earlier registration never waits for this. */
-export function nextStep({ payments, quote }: RegistrationState): 'wait' | 'review' | 'register' {
+export function nextStep({ payments, quote }: RegistrationState): 'wait' | 'review' | 'register' | 'refused' {
   if (payments === 'disabled') return 'register';
   if (payments !== 'enabled') return 'wait';
-  return quote ? 'register' : 'review';
+  if (!quote) return 'review';
+  // Nobody is registered without a payment, so the details of a category that cannot be paid are not sent.
+  return quote.available ? 'register' : 'refused';
 }
 
 /** Sent with the registration. The server compares it with the fee of that moment. */

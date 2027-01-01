@@ -9,6 +9,9 @@ export type { RegistrationSummary as Registration } from './config/registration'
 export interface Payment {
   mode: Mode;
   enabled: boolean;
+  /** The one answer to "is this person registered?". Never work it out from the status. */
+  /** Missing from a server of before this rule: read it with showsRegistered(). */
+  registered?: boolean;
   status: 'unverified' | 'pending' | 'paid' | 'manually_paid' | 'partially_refunded' | 'refunded';
   attempt?: string;
   quote?: Quote;
@@ -76,7 +79,7 @@ export async function post<T>(path: string, fields: object): Promise<T> {
 
 export function message(error: unknown) {
   return error instanceof Error && !(error instanceof TypeError || error instanceof DOMException)
-    ? error.message : 'Connection interrupted. Check your registration status before retrying.';
+    ? error.message : 'Connection interrupted. Check your payment status before you try again.';
 }
 
 function loadCheckout(): Promise<RazorpayConstructor> {

@@ -16,7 +16,7 @@ const sign = (secret, value) => createHmac('sha256', secret).update(value).diges
 const testDatabaseUrl = requireIspaePaymentTestDatabase();
 // Everything the payment report may answer (AGENTS.md section 5.6). A name or an email here is a leak.
 const reportKeys = ['attempt', 'captured', 'capturedAt', 'category', 'currency', 'errorCode', 'extraCapture', 'method', 'orderAmount',
-  'orderId', 'paymentId', 'receiptStatus', 'reference', 'refundState', 'refunded', 'registeredAt', 'status'];
+  'orderId', 'paymentId', 'receiptStatus', 'reference', 'refundState', 'refunded', 'registered', 'registeredAt', 'status'];
 
 test('delegate checkout, recovery, signed events and receipts', async context => {
   context.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-19T12:00:00Z') });
@@ -122,11 +122,24 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
     assert.match(refused.error, /review the fee again/);
     assert.match(refused.error, /refresh this page/, 'A page from before this rule never sends the fee');
   }
-  // This category cannot be paid online yet, so there is no fee to send. An old one must be reviewed again.
-  const unpriced = { ...delegate, email: 'unpriced@example.org', category: 'International Delegates' };
-  await post('register', { ...unpriced, ...reviewed }, 409);
-  assert.equal((await db.query('SELECT 1 FROM registrations')).rowCount, 0);
-  await post('register', unpriced, 201);
+  // A category that cannot be paid online is refused by the server itself, with the contact, whatever fee is sent.
+  const { categories } = await app.ssrLoadModule('/src/config/registration.ts');
+  async function refusedUnsaved(category, reason) {
+    for (const fee of [{}, reviewed]) {
+      const refused = await post('register', { ...delegate, ...fee, category, isMember: false, email: 'unpriced@example.org', accompanying: 'Sample',
+        certificate: Buffer.from('%PDF-1.7 sample').toString('base64') }, 409);
+      assert.match(refused.error, reason);
+      assert.match(refused.error, /Nothing was saved\. Please contact \+91/);
+      assert.equal(refused.reviewFee, undefined);
+    }
+    assert.equal((await db.query('SELECT 1 FROM registrations')).rowCount, 0);
+    assert.equal((await db.query('SELECT 1 FROM ispae_2027.email_outbox')).rowCount, 0);
+  }
+  await refusedUnsaved('International Delegates', /US dollars is not open yet/);
+  const before = Date.now();
+  context.mock.timers.setTime(Date.parse('2027-04-01T00:00:00+05:30'));
+  for (const category of categories) await refusedUnsaved(category, /fee for this category has not been announced/);
+  context.mock.timers.setTime(before);
   // A guest says whom they come with instead of a designation and an institution.
   const guest = { ...delegate, email: 'guest@example.org', category: 'Accompanying Person', designation: '', institution: '', period: quote.period, amountPaise: 750000 };
   await post('register', guest, 400);
@@ -157,9 +170,11 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   const credentials = { ref: one.registration.referenceCode, email: delegate.email };
   assert.equal(credentials.ref, two.registration.referenceCode);
   const conflict = await post('register', { ...delegate, requestId: randomUUID() }, 409);
-  assert.ok(!JSON.stringify(conflict).includes(credentials.ref));
+  assert.match(conflict.error, /started with this email but it is not paid, so you are not registered yet/);
+  for (const saved of [credentials.ref, delegate.name, delegate.category]) assert.ok(!JSON.stringify(conflict).includes(saved));
   await post('register', { action: 'lookup', ...credentials, email: 'wrong@example.org' }, 404);
-  await post('register', { action: 'lookup', ...credentials });
+  assert.equal((await post('register', { action: 'lookup', ...credentials })).registration.registered, false);
+  assert.equal((await post('payments/status', credentials)).payment.registered, false);
   const fields = { ...credentials, period: quote.period, amountPaise: quote.amountPaise };
 
   // The same state decides for the settings answer and for a new registration, on this local site too.
@@ -241,6 +256,8 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   await event('evt_order', 'order.paid', captured);
   const paid = (await post('payments/status', credentials)).payment;
   assert.equal(paid.status, 'paid');
+  assert.equal(paid.registered, true);
+  assert.match((await post('register', { ...delegate, requestId: randomUUID() }, 409)).error, /already registered/);
   assert.equal(paid.receipt.amountMinor, 950000);
   assert.equal((await post('payments/create-order', fields)).checkout, undefined);
 
@@ -253,11 +270,14 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   await event('evt_excess', 'refund.processed', captured, { ...refund, id: 'rfnd_excess', amount: 950000 }, 409);
   const partial = (await post('payments/status', credentials)).payment;
   assert.equal(partial.status, 'partially_refunded');
+  assert.equal(partial.registered, true);
   assert.equal(partial.receipt.refundedMinor, 10000);
   attempts.set(payment.id, { ...captured, status: 'refunded', amount_refunded: 950000 });
   await event('evt_final', 'refund.processed', captured, { ...refund, id: 'rfnd_B', amount: 940000 });
   await event('evt_late', 'payment.captured', captured);
   assert.equal((await post('payments/status', credentials)).payment.status, 'refunded');
+  assert.equal((await post('payments/status', credentials)).payment.registered, false);
+  assert.match((await post('register', { ...delegate, requestId: randomUUID() }, 409)).error, /used before/);
   assert.equal((await post('payments/status', credentials)).payment.receipt.refundedMinor, 950000);
 
   const other = { ...delegate, email: 'other@example.org', requestId: randomUUID() };
@@ -304,7 +324,8 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
     },
   };
   context.after(() => { delete globalThis.window; });
-  assert.equal((await pay(browser.registration, quote)).status, 'pending');
+  const closed = await pay(browser.registration, quote);
+  assert.deepEqual([closed.status, closed.registered], ['pending', false]);
   cancel = false;
   assert.equal((await pay(browser.registration, quote)).receipt.id, 'pay_browser');
 
@@ -345,6 +366,9 @@ test('delegate checkout, recovery, signed events and receipts', async context =>
   assert.equal(mail[0].key, 'ispae-receipt/pay_later');
   assert.deepEqual(mail[0].body.to, [delayed.email]);
   assert.ok(mail[0].body.text.includes(delayed.referenceCode));
+  assert.match(mail[0].body.subject, /^You are registered for ISPAE 2027/);
+  assert.ok(mail[0].body.text.includes('You are registered for the 10th ISPAE Biennial Meeting 2027.'));
   assert.ok(mail[0].body.text.includes('INR 9500.00'));
+  for (const fact of ['INR 9500.00', delayed.referenceCode, 'pay_later', 'https://conference.example.org/register#registration-form']) assert.ok(mail[0].body.html.includes(fact), fact);
   assert.ok(mail[0].body.text.includes('https://conference.example.org/register#registration-form'));
 });

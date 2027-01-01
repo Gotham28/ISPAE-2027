@@ -1,12 +1,20 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LIVE_TEST, showsRegistered } from './config/registration';
 import type { Quote } from './paymentClient';
 import { firstState, nextStep, registrationState, reviewedFee, type RegistrationState, type RegistrationStep } from './registrationState';
 
 const quote: Quote = {
   available: true, category: 'ISPAE Member', period: 'early', validThroughIST: '2027-03-31', amountPaise: 950000, currency: 'INR', gstIncluded: true,
 };
+it('reads the payment status when an older server does not say who is registered', () => {
+  const shown = (status: string, registered?: boolean, category = 'ISPAE Member') => showsRegistered({ status, registered, category });
+  expect(['paid', 'partially_refunded', 'manually_paid'].map(status => shown(status))).toEqual([true, true, true]);
+  expect(['pending', 'unverified', 'refunded'].map(status => shown(status))).toEqual([false, false, false]);
+  expect([shown('paid', undefined, LIVE_TEST), shown('unverified', true), shown('paid', false)]).toEqual([false, true, false]);
+});
+
 const pending: Quote = { available: false, reason: 'fee_pending' };
 const after = (...steps: RegistrationStep[]): RegistrationState => steps.reduce(registrationState, firstState);
 const loaded = (answer: unknown): RegistrationStep[] => [{ type: 'load', attempt: 1 }, { type: 'settings', attempt: 1, answer }];
@@ -58,9 +66,10 @@ describe('what the registration form may do', () => {
     const reviewed = after(...ready, { type: 'quote', request: 1, quote });
     expect(nextStep(reviewed)).toBe('register');
     expect(reviewedFee(reviewed)).toEqual({ period: 'early', amountPaise: 950000 });
-    // Not payable online yet: reviewed all the same, with no fee to send.
+    // Not payable online yet: nothing may be sent, until another category is chosen.
     const unpayable = after(...ready, { type: 'quote', request: 1, quote: pending });
-    expect(nextStep(unpayable)).toBe('register');
+    expect(nextStep(unpayable)).toBe('refused');
+    expect(nextStep(registrationState(unpayable, { type: 'edit', request: 2 }))).toBe('review');
     expect(reviewedFee(unpayable)).toEqual({});
     expect(reviewedFee(after(...loaded({ state: 'disabled' })))).toEqual({});
   });

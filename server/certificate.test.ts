@@ -77,7 +77,7 @@ it('saves nothing of a trainee while the table is missing, and other categories 
   db.missing = true;
   const refused = await send({ certificate: pdf.toString('base64') });
   expect(refused.status).toBe(503);
-  expect(refused.error).toMatch(/nothing was registered or charged/);
+  expect(refused.error).toMatch(/nothing was saved or charged/);
   expect(db.queries.at(-1)![0]).toBe('ROLLBACK');
   expect((await send({ category: 'Non ISPAE Member' })).status).toBe(201);
 });
