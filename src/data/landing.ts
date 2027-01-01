@@ -45,7 +45,7 @@ const PORTRAITS: Record<string, string> = {
   'Dr Reetha G': '/images/committee/reetha-g.webp',
   'Dr Deepa Anirudhan': '/images/committee/deepa-anirudhan.webp',
   'Dr Parvathy L': '/images/committee/parvathy-l.webp',
-  'Dr Vijayalekshmi Bhatia': '/images/committee/vijayalekshmi-bhatia.webp',
+  'Dr Vijayalakshmi Bhatia': '/images/committee/vijayalakshmi-bhatia.webp',
   'Dr Rajesh T V': '/images/committee/rajesh-t-v.webp',
   'Dr Dhanya S M': '/images/committee/dhanya-s-m.webp',
   'Dr Aashima Dabas': '/images/committee/aashima-dabas.webp',
@@ -60,7 +60,7 @@ export const unbroken = (name: string) => name.replace(/(?: [A-Z])+$/, initials 
 
 /** Every committee, in the client's order. The Scientific Committee is from the client's list of 2027-01-01. */
 export const COMMITTEES: { title: string; members: CommitteeMember[] }[] = [
-  { title: 'Patrons', members: inRole('Patron', 'Dr PSN Menon', 'Dr P Raghupathy', 'Dr Vijayalekshmi Bhatia') },
+  { title: 'Patrons', members: inRole('Patron', 'Dr PSN Menon', 'Dr P Raghupathy', 'Dr Vijayalakshmi Bhatia') },
   { title: 'Advisors', members: inRole('Advisor', 'Dr Vaman Khadilkar', 'Dr Anju Virmani') },
   { title: 'Organising Committee', members: COMMITTEE_ROLES },
   {

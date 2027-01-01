@@ -38,7 +38,7 @@ const OTHER_PAGES = [
   ...(['present', 'doctor', 'laptop', 'search', 'scroll'] as const).map(name => `/images/mascot/mascot-${name}.png`),
   ...(['p-raghupathy', 'psn-menon', 'vaman-khadilkar', 'anju-virmani', 'anurag-bajpai', 'ahila-ayyavoo', 'hemchand-prasad',
     'reetha-g', 'deepa-anirudhan', 'parvathy-l', 'sheeja-m', 'sreejith-kumar-k-c',
-    'vijayalekshmi-bhatia', 'rajesh-t-v', 'dhanya-s-m', 'mahesh-maheshwari',
+    'vijayalakshmi-bhatia', 'rajesh-t-v', 'dhanya-s-m', 'mahesh-maheshwari',
     'archana-dayal-arya', 'aashima-dabas'] as const)
     .map(name => `/images/committee/${name}.webp`),
   ...([1, 3, 4, 5] as const).map(number => `/images/generated/spotlight-${number}.jpg`),
