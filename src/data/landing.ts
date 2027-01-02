@@ -51,6 +51,7 @@ const PORTRAITS: Record<string, string> = {
   'Dr Aashima Dabas': '/images/committee/aashima-dabas.webp',
   'Dr Archana Dayal Arya': '/images/committee/archana-dayal-arya.webp',
   'Dr Mahesh Maheshwari': '/images/committee/mahesh-maheshwari.webp',
+  'Dr Praveen K S': '/images/committee/praveen-k-s.webp',
 };
 const inRole = (role: string, ...names: string[]): CommitteeMember[] =>
   names.map(name => ({ role, name, photo: PORTRAITS[name] }));
