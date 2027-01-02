@@ -39,7 +39,7 @@ const OTHER_PAGES = [
   ...(['p-raghupathy', 'psn-menon', 'vaman-khadilkar', 'anju-virmani', 'anurag-bajpai', 'ahila-ayyavoo', 'hemchand-prasad',
     'reetha-g', 'deepa-anirudhan', 'parvathy-l', 'sheeja-m', 'sreejith-kumar-k-c',
     'vijayalakshmi-bhatia', 'rajesh-t-v', 'dhanya-s-m', 'mahesh-maheshwari',
-    'archana-dayal-arya', 'aashima-dabas'] as const)
+    'archana-dayal-arya', 'aashima-dabas', 'praveen-k-s'] as const)
     .map(name => `/images/committee/${name}.webp`),
   ...([1, 3, 4, 5] as const).map(number => `/images/generated/spotlight-${number}.jpg`),
 ];
